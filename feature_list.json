@@ -6,7 +6,8 @@
     "Only a passing verification command (proven to fail when the feature is reverted) moves an item to passing; evidence = {commit, screens, notes}.",
     "Order = build order. Foundation first, then auth, then handset compatibility (checkout and install depend on it).",
     "2026-11-18: FR-C9xx (real-time support chat) are intentionally blocked, not not_started - the autonomous loop stops when it runs out of not_started/active items rather than waiting on these. Unblock only once D:\\eSim/claude-progress.md confirms the web chat backend is live on beta.",
-    "2026-11-19: FR-L9xx (eSIM adapter, docs/Functional_Requirements.md section P) are intentionally blocked. Gate 1 (all items): the user's explicit go-ahead in conversation. Gate 2 (FR-L914 onward): the user confirms the lpac license plan (LGPL euicc/ only, see DECISIONS.md 2026-11-19 'eSIM adapter'). Gate 3 (FR-L910 onward, for device evidence): reader + removable eUICC + USB-host phone available. Gate 4 (FR-L917): a test activation code, or explicit OK to consume a real one. When unblocking, flip only the items whose gates are actually cleared."
+    "2026-11-19: FR-L9xx (eSIM adapter, docs/Functional_Requirements.md section P) are intentionally blocked. Gate 1 (all items): the user's explicit go-ahead in conversation. Gate 2 (FR-L914 onward): the user confirms the lpac license plan (LGPL euicc/ only, see DECISIONS.md 2026-11-19 'eSIM adapter'). Gate 3 (FR-L910 onward, for device evidence): reader + removable eUICC + USB-host phone available. Gate 4 (FR-L917): a test activation code, or explicit OK to consume a real one. When unblocking, flip only the items whose gates are actually cleared.",
+    "2026-12-06: FR-C905-C909 (support chat v2) queued not_started after the web backend shipped the AI assistant, PRODUCT_LIST cards and guest chat live on beta (D:\\eSim\\claude-progress.md 2026-11-29). FR-C905 is a live bug (confirmed 400 on beta) - build it first among these. Contract: docs/API.md section 12."
   ],
   "features": [
     {
@@ -1278,6 +1279,41 @@
       "verification": "flutter test test/features/adapter test/features/esims && bash harness.sh shot FR-L922",
       "state": "blocked",
       "blocked_reason": "Gates 1-4 (depends on FR-L917).",
+      "evidence": null
+    },
+    {
+      "id": "FR-C905",
+      "behavior": "Fix: Home 'Chat with Support' 400s for a customer with no open ticket (empty first message) -- compose-first new chat, the first real message creates the ticket",
+      "verification": "flutter test test/features/catalog test/features/support test/features/support_chat && bash harness.sh shot FR-C905",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-C906",
+      "behavior": "Chat support: AI assistant messages (sender_type AI) on the support side with an 'AI' badge + own bubble colour token, never identical to staff; '(attachment only)' bodies hidden",
+      "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-C906",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-C907",
+      "behavior": "Chat support: PRODUCT_LIST messages (shared_products, first 5 + 'Show all N') and a Buy now button on every package card -> getProduct -> /checkout/review (signed-out via pendingPurchase + login resume)",
+      "verification": "flutter test test/features/support test/features/support_chat test/features/checkout && bash harness.sh shot FR-C907",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-C908",
+      "behavior": "Chat support: guest (signed-out) chat -- guest session token in secure storage, compose-first guest ticket, guest reply/load endpoints, WS with ?token=<guest_token>, product share only",
+      "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-C908",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-C909",
+      "behavior": "Chat support: claim the guest chat into the account in navigateAfterAuth (POST /support/guest/claim, fire-and-forget, then clear the guest token)",
+      "verification": "flutter test test/features/auth test/features/support_chat",
+      "state": "not_started",
       "evidence": null
     }
   ]

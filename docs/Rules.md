@@ -12,6 +12,12 @@ app, the RN app, or a backend guarantee. Don't relax one without reading why.
 - JWT and `must_change_password` live in `flutter_secure_storage` only. Never in
   SharedPreferences, logs, crash reports, or widget state outside the auth provider.
 - Only the shared `ApiClient` adds `Authorization`. No ad-hoc headers in features.
+- The support-chat `guest_token` (FR-C908) is bearer-equivalent for its tickets:
+  `flutter_secure_storage` only, never logged, and it travels in the form/query
+  of the guest endpoints — never as an `Authorization` header. Cleared after
+  FR-C909's claim on sign-in.
+- Support chat: an AI message (`sender_type: AI`) is never rendered identically
+  to a staff reply — its own badge and bubble colour (FR-C906).
 - No refresh token exists: on 401 clear the session and route to login.
 - The 403 "Please set your own password…" always routes to Set Password.
 

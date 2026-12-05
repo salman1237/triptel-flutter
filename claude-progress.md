@@ -1,6 +1,41 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — NEXT STEPS (handoff): finish FR-L917, then support chat v2 (FR-C905–C909)
+**Where things stand when you type "continue":**
+1. **FR-L917 is `active` with uncommitted work in the tree** (profile
+   download: `profile_download.dart`, `download_profile_screen.dart`,
+   `keep_awake.dart`, native `lpa_jni.c`/`LpaBridge.kt` changes, tests,
+   and a `DECISIONS.md` entry recording the user's OK to consume a real
+   order's activation code). Per CLAUDE.md, finish it first — don't
+   discard it. It needs the phone + USB reader + eUICC card connected
+   (`bash harness.sh device-check`). If the hardware isn't available,
+   set FR-L917 `blocked` with that reason, commit what's verified, and
+   move on — blockers never stop the loop. FR-L918–L922 stay blocked on
+   FR-L917.
+2. **Then FR-C905 → C909 (all `not_started`, in that order).** The web
+   backend shipped these live on beta (built + verified from the
+   `D:\eSim` side, see `D:\eSim\claude-progress.md` 2026-11-20 and
+   2026-11-29): an AI assistant that answers in the support thread,
+   multi-package card messages, and guest chat. Spec:
+   `docs/Functional_Requirements.md` §O2. Contract (read before coding):
+   `docs/API.md` §12 — AI fields, `PRODUCT_LIST`/`shared_products`, the
+   guest endpoints, guest WS auth, the empty-body 400. Rules:
+   `docs/Rules.md` (guest token handling, AI-vs-staff rendering).
+   - **FR-C905 is a live bug, not a feature:** confirmed on beta
+     2026-12-06 with a throwaway account — Home "Chat with Support" for a
+     customer with no open ticket calls `createTicket(body: '')` and gets
+     **400 "Write a message or attach a file."**. Anyone without an open
+     ticket currently can't start a chat from Home.
+   - Live-check each against `beta.triptel.co` the same way the web side
+     did: AI replies need a few seconds after a customer message (the
+     Azure model is configured on beta). Use throwaway accounts only.
+3. After those, everything left is device/hardware-gated (FR-L918+).
+
+Nothing in the app code was changed in this handoff — only `docs/`,
+`feature_list.json` (5 new items + one `_rules` note) and this log.
+
+
 ## 2026-11-22 — FR-L916 passing: list profiles on the card, real "null"-string bug found and fixed live
 New native entry point `nativeListProfiles` (lpa_jni.c) walks lpac's
 `es10c_get_profiles_info()` linked list into a JSON array (same

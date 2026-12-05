@@ -533,7 +533,16 @@ Withdrawal object:
   - `body` may be the literal `"(attachment only)"` on a card-only message — don't show it as text (same rule the web uses).
 - `POST /support/tickets/{id}/messages` multipart `body` (optional — see note below), `shared_order_id`/`shared_product_id` (optional, mutually exclusive), `files` → updated ticket. Replying to a resolved ticket reopens it; a CLOSED ticket rejects replies (400). After a customer message, an AI reply may arrive a few seconds later over the ticket WebSocket (as a normal `message` event, preceded by `typing` events `from:"staff"`) — never poll for it.
   - ⚠️ **Real bug hit on web, fixed 2026-11-18, matters for this client's multipart encoder too:** sending `body` as an empty string used to 422 ("Field required") on both endpoints above — Starlette's multipart parser treated an empty-string value for a *required* `body` field as the field being absent entirely, not "present but empty." Fixed server-side (`body` now defaults to `""`), so sending an explicitly-empty `body` field (e.g. for a share-only message with no extra text) now works correctly — but if this client's multipart library ever *omits* a field entirely when its value is empty (several do, check the one in use), always send `body` as a field with value `""` rather than skipping it, to be safe either way.
+- ⚠️ **Every message needs content** (confirmed live 2026-12-06): `POST /support/tickets` and `POST .../messages` with no text, no file and no share answer **400 `"Write a message or attach a file."`**. `body` may be `""` only when a file or a `shared_*_id` is sent. So a "new chat" must not create a ticket until the customer's first real message (FR-C905).
 - `POST /support/tickets/{id}/close`
+- **Guest chat — signed-out customers (live on beta since 2026-11-20, backend FR-C401–C405).** No JWT anywhere in these calls; the guest token goes in the form/query, never in an `Authorization` header:
+  - `POST /support/guest/session` (no body) → `{"guest_token":"<uuid>"}`. Mint once, keep it (it's the guest's whole identity — store like the JWT, never log it). Nothing is created server-side until a ticket is.
+  - `POST /support/guest/tickets` multipart: `guest_token` (required), `subject` (≥ 3 chars), `body`, `category` (default OTHER), `guest_email` (optional), `shared_product_id` (optional), `files` → ticket + `messages` (same shape as `GET /support/tickets/{id}`, with `"is_guest": true`). There is **no** `order_id`/`shared_order_id` for guests — order ownership can't be verified without an account.
+  - `POST /support/guest/tickets/{id}/messages` multipart: `guest_token`, `body`, `shared_product_id` (optional), `files` → updated ticket.
+  - `GET /support/guest/tickets/{id}?guest_token=<token>` → ticket + `messages`. A wrong token or someone else's ticket → **404** (same as "doesn't exist", deliberately).
+  - There is no guest ticket *list* endpoint — keep the one active guest ticket id locally.
+  - Live updates: the same ticket WS below, with `?token=<guest_token>` instead of the JWT. A token that doesn't own the ticket → close **4401**.
+  - `POST /support/guest/claim` (**authed**, multipart `guest_token`) → `{"claimed": <n>}`: moves every ticket that guest token owns onto the signed-in account (messages untouched), after which that token owns nothing. Call it once right after sign-in; never block sign-in on it.
 - `GET /support/attachments/{id}` (auth) → file bytes. Download with the Bearer header (image widgets can't add it by themselves).
 
 ### Real-time chat WebSocket — ✅ LIVE, confirmed end-to-end on beta (2026-11-18)
@@ -548,6 +557,8 @@ backend-side design; this is the client-facing contract.
 
 - `WS wss://beta.triptel.co/api/v1/ws/support/tickets/{ticket_id}?token=<jwt>`
   — same ownership rule as the REST endpoints (ticket's `user_id` or staff).
+  For a guest ticket (FR-C908) pass the `guest_token` as `token` instead; the
+  server tries it as a JWT first, then as a guest token.
   A WS handshake can't carry an `Authorization` header from a browser, so
   the web client sends the token this way too — match it exactly, don't
   invent a header-based auth path for this one connection just because

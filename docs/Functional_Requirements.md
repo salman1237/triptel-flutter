@@ -220,6 +220,73 @@ not this paragraph. Replaces FR-1101–1103 above with a live version
 - **FR-C904 Home "Chat with Support" button.** Visible on Home (FR-201),
   opens FR-C902's thread (new ticket if none open).
 
+### O2. Support chat v2 — fix, AI assistant, package cards, guest chat (added 2026-12-06)
+The web backend shipped, **live on beta and verified there**: an AI
+assistant that answers in the thread (finds packages, reads the
+customer's own orders, hands off to staff), multi-package card
+messages, and guest (signed-out) chat. Backend source of truth:
+`D:\eSim\docs\Functional_Requirements.md` §H/§I/§I.2, `D:\eSim\docs\Rules.md`.
+The exact contract is in `docs/API.md` §12 — read that before coding,
+not this summary. Build in this order (FR-C905 is a live bug):
+
+- **FR-C905 Fix: "Chat with Support" fails when no ticket is open.**
+  Confirmed live on beta 2026-12-06: `_openSupportChat`
+  (`home_screen.dart`) creates the ticket with `body: ''`, and the
+  backend answers **400 "Write a message or attach a file."** — so any
+  customer without an open ticket gets an error instead of a chat. Fix:
+  open the thread screen in a compose-first "new chat" state with no
+  ticket yet; the customer's first send creates it (`POST
+  /support/tickets`, `subject` = the first line of the message cut to
+  60 chars, or "Chat with Support" when that's under 3 chars; `body` =
+  the message, never empty) and the screen then continues as the live
+  thread for the new id. A customer who already has an open ticket still
+  lands on it directly. Test must fail against the old empty-body call.
+- **FR-C906 AI assistant messages.** `SupportMessage` gains
+  `senderType` (`sender_type`: `CUSTOMER`|`STAFF`|`AI`; default
+  `CUSTOMER` when absent). An AI message renders on the support side
+  (same side as staff), author "AI Assistant", with a visible "AI" badge
+  and its own bubble colour — **never identical to a staff reply**
+  (backend Rules.md trust rule). Add the colour as a theme token (no raw
+  colours). A body that is exactly `"(attachment only)"` is never shown
+  as text (card-only messages). The AI's reply arrives over the ticket
+  WebSocket a few seconds after the customer's message, preceded by
+  `typing` events `from:"staff"` — the existing indicator covers it;
+  don't add polling. The AI may post several messages in a row (e.g.
+  up to 5 order cards) — each renders with FR-C903's existing order card.
+- **FR-C907 Package lists + Buy Now from chat.** `SupportMessage` gains
+  `sharedProducts` (`shared_products`, `[]` default); `SharedProduct`
+  gains `countryName` (`country_name`, nullable). A
+  `message_type: "PRODUCT_LIST"` message renders its body text, then its
+  cards inside the bubble: the first 5, then "Show all N" / "Show fewer".
+  **Every** package card (PRODUCT_LIST items and the existing
+  PRODUCT_SHARE card) gets a **Buy now** button: `catalogApi.getProduct(id)`
+  → `/checkout/review` with `CheckoutReviewArgs(product, countryName)`,
+  exactly as `DestinationPlansScreen._goToCheckout` does; signed-out goes
+  through the existing `pendingPurchaseProvider` + login resume. Card tap
+  (outside the button) keeps opening `/explore/{country_slug}`. Prices
+  stay EUR, formatted with `formatMoney` like the current card.
+- **FR-C908 Guest (signed-out) chat.** Mirrors web FR-C401–C406. A
+  signed-out user opening support chat gets guest mode instead of a login
+  wall: `POST /support/guest/session` once → `guest_token`, stored in
+  `flutter_secure_storage` (it is bearer-equivalent for its tickets — same
+  handling as the JWT, never logged), plus the one active guest ticket id.
+  Compose-first like FR-C905 → `POST /support/guest/tickets` (multipart:
+  `guest_token`, `subject`, `body`, `category`, optional `guest_email`);
+  replies `POST /support/guest/tickets/{id}/messages`; load `GET
+  /support/guest/tickets/{id}?guest_token=`; live updates on the same
+  ticket WebSocket with `?token=<guest_token>`. The guest token travels in
+  the form/query only — never an `Authorization` header (only `ApiClient`
+  adds that, and only for the JWT). Guests can share a package but not an
+  order (hide the order tab in the share picker for guests; the backend
+  refuses it anyway). An "email (optional)" field on the first message.
+- **FR-C909 Move the guest chat into the account on sign-in.** In
+  `navigateAfterAuth` (the one post-auth hook — login, register, Google
+  all pass through it): if a guest token is stored, `POST
+  /support/guest/claim` (authed, multipart `guest_token`) fire-and-forget —
+  never block or fail sign-in on it — then clear the guest token and
+  ticket id either way. The claimed conversation then shows up in the
+  normal ticket list / Home chat button.
+
 ## P. eSIM adapter — write a profile to a USB CCID reader (added 2026-11-19, awaiting go-ahead)
 **Why:** a traveller whose phone has no eUICC (e.g. the vivo test device)
 can still use a Triptel plan by writing the profile to a **removable eSIM
