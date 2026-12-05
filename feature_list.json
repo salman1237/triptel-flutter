@@ -1084,7 +1084,9 @@
       "state": "passing",
       "evidence": {
         "commit": "88e8d2d",
-        "screens": ["artifacts/fr-c902-thread.png (profile photo/balance redacted, repo is public)"],
+        "screens": [
+          "artifacts/fr-c902-thread.png (profile photo/balance redacted, repo is public)"
+        ],
         "notes": "TicketThreadScreen (lib/features/support/presentation/ticket_thread_screen.dart) now wires FR-C901's SupportSocket: merges live-delivered messages into the REST thread (dedup by id, sorted by createdAt), shows a bounce-dot 'Support is typing' indicator on a staff typing event (clears ~3s after the last one, API.md section 12), sends this side's own throttled typing ping while the reply field is edited, re-fetches the REST ticket on a Reconnected event, auto-scrolls on a new live message. Each message renders its real author_avatar_url via CachedNetworkImage (new nullable SupportMessage.authorAvatarUrl field), falling back to an icon on null/error -- same graceful pattern as the existing FlagAvatar. Also hardened SupportSocket.connect(): a throwing tokenProvider now schedules a reconnect instead of crashing unhandled (found while wiring this screen's new real dependency on secureStoreProvider). 18 new/changed tests: 5 new screen-level live-behavior tests (test/features/support_chat/ticket_thread_live_test.dart: live message appears without refetch, dedup once REST catches up, typing indicator shows/clears, avatar renders the real URL, reconnect re-fetches but typing/message alone never does), 1 new SupportSocket unit test for the tokenProvider hardening, the existing 12 FR-1103 REST tests updated to fake the secure-storage plugin channel. Non-vacuousness proven for reconnect-triggers-refetch, live-message dedup, and the tokenProvider try/catch -- each broken, confirmed the exact matching test(s) failed, restored. flutter analyze clean, full suite 772/772 pass (confirmed in a clean standalone run after an earlier run under concurrent background load flaked once), bash harness.sh verify green. Reviewer: PASS after device evidence was added -- the only initial gap was no on-device screenshot for a UI feature; real evidence now captured by creating an actual ticket (TKT-261119-C016E) on the connected device's real signed-in account and opening its live thread via the new screen, confirming the avatar pipeline renders a real fetched image (not just the null-fallback icon) end-to-end. One minor, non-blocking gap it flagged (_liveMessages never pruned once the REST list catches up) is recorded in DECISIONS.md's 2026-11-19 entry. Screenshot redacted (profile photo blacked out, balance figure blacked out) before being referenced here -- this repo is public and artifacts/ is gitignored (screenshots stay local, as with every other FR's evidence in this repo; only the path is recorded)."
       }
     },
@@ -1095,7 +1097,11 @@
       "state": "passing",
       "evidence": {
         "commit": "d4bae73",
-        "screens": ["artifacts/fr-c903-picker.png", "artifacts/fr-c903-pending-share.png", "artifacts/fr-c903-sent-card.png"],
+        "screens": [
+          "artifacts/fr-c903-picker.png",
+          "artifacts/fr-c903-pending-share.png",
+          "artifacts/fr-c903-sent-card.png"
+        ],
         "notes": "A picker (SegmentedPill bottom sheet, lib/features/support_chat/presentation/share_picker_sheet.dart) over the user's own GET /orders/my-esims-backed orders or GET /catalog/featured's curated packages, wired into the ticket thread's reply row (lib/features/support/presentation/ticket_thread_screen.dart): a share icon button opens it, picking one shows a clearable pending-share chip, sending passes shared_order_id/shared_product_id (mutually exclusive, structurally enforced -- a single nullable ShareSelection field) and allows a genuinely empty-text send when a share is pending (API.md section 12's documented empty-body behavior). SupportMessage gained messageType/sharedOrder/sharedProduct (new SharedOrder/SharedProduct models, amounts parsed EUR-always via Money.parseEur regardless of the API's own currency label -- CLAUDE.md hard constraint). _MessageBubble renders a rich card for ORDER_SHARE/PRODUCT_SHARE, with a readable placeholder when the shared row was since deleted (ON DELETE SET NULL). MyEsim gained a nullable orderId (API.md section 7, distinct from the eSIM profile id) -- optional so unrelated pre-existing test call sites didn't need touching. 27 new/changed tests (model parsing, the real multipart fields sent, and a 9-test FR-C903 screen group covering the picker/chip/send/rich-cards/deleted-placeholder). Non-vacuousness proven for the shared_order_id wiring and the ORDER_SHARE rendering path. flutter analyze clean, full suite 791/791 pass, bash harness.sh verify green. Reviewer: FAIL then PASS -- first pass caught that this FR's verification command was inherited unchanged from FR-C901/C902 and couldn't actually fail when FR-C903 was reverted (proven via git stash -u); fixed to 'flutter test test/features/support test/features/support_chat' and reconfirmed it fails on revert (86 tests, 2 fail when the shared_order_id wiring is broken). Two scope calls (sharing only from an open thread's reply, not ticket creation; Packages tab = featured list only, not full catalog search) recorded in DECISIONS.md's 2026-11-19 'FR-C903: two scope calls' entry per the reviewer's note. Real on-device evidence: created a real order-share in a real ticket (TKT-261119-C016E) on the connected device's signed-in account against the real beta backend -- picker shows the real order ('Bangladesh 1GB 7Days'), sent, and the resulting message renders the real rich card with the real converted price (৳376.47), confirming the Money/currency pipeline end-to-end. No personal info in these screenshots (no profile photo/balance visible)."
       }
     },
@@ -1106,7 +1112,11 @@
       "state": "passing",
       "evidence": {
         "commit": "99553b7",
-        "screens": ["artifacts/fr-c904-home.png", "artifacts/fr-c904-home2.png", "artifacts/fr-c904-opened-thread.png"],
+        "screens": [
+          "artifacts/fr-c904-home.png",
+          "artifacts/fr-c904-home2.png",
+          "artifacts/fr-c904-opened-thread.png"
+        ],
         "notes": "A PillButton ('Chat with Support', key home-chat-with-support) in HomeScreen's body (lib/features/catalog/presentation/home_screen.dart), outside both hero variants so it shows regardless of which one is rendering, gated on authState is AuthAuthenticated. Tapping calls _openSupportChat: GET /support/tickets (newest-activity-first per API.md section 12), opens the first ticket whose status != 'CLOSED' (same rule TicketThreadScreen already uses for its own CLOSED-is-the-dead-end check), or POSTs a new empty ticket (subject 'Chat with Support') if every existing ticket is CLOSED or there are none, then navigates to /support/<id>. Guarded against a rapid double-tap via a small StateProvider busy flag (disables the button and early-returns inside the handler) -- added after the reviewer caught that two taps before the first getTickets()/createTicket() resolved would both see 'no open ticket' and both create a duplicate. 7 new tests (show/hide by auth state, opens an existing OPEN ticket without creating a new one, creates a new ticket when the only one is CLOSED, creates a new ticket with zero tickets, a real server error shows the real message, and the double-tap guard creates only one ticket). Non-vacuousness proven for both the open-ticket-detection logic and the double-tap guard (needed to break both the internal guard and the UI disable simultaneously to get a real failure -- confirmed they're independently sufficient, not redundant). flutter analyze clean, full suite 798/798 pass, bash harness.sh verify green. Reviewer: PASS after the double-tap fix (the only gap found; everything else -- tests, non-vacuousness, hero-independent placement, 'open' ticket semantics, error handling, scope, and a final sweep confirming FR-C901-C904 fully covers Functional_Requirements.md section O -- checked out clean on first pass). 'Open' ticket selection rule recorded in DECISIONS.md's 2026-11-19 FR-C904 entry. Real on-device evidence: tapped the real button on the connected device's real signed-in account -- it genuinely opened a real pre-existing OPEN ticket (not creating a new one), which incidentally also showed a real PRODUCT_SHARE card from earlier real usage, corroborating FR-C903. No personal info in the screenshots. This completes the real-time chat FR set (FR-C901-C904, all passing)."
       }
     },
@@ -1128,7 +1138,11 @@
       "state": "passing",
       "evidence": {
         "commit": "637973d",
-        "screens": ["artifacts/fr-l902-4.png", "artifacts/fr-l902-5.png", "artifacts/fr-l902-6.png"],
+        "screens": [
+          "artifacts/fr-l902-4.png",
+          "artifacts/fr-l902-5.png",
+          "artifacts/fr-l902-6.png"
+        ],
         "notes": "Confirmed live on BS88823AA14C0601334 via Account -> 'Add eSIM via adapter': real camera permission prompt, live camera session (status-bar indicator), and the manual-entry -> parse -> masked-preview pipeline all work end to end with real typed input. Reviewer: PASS (31/31 tests, flutter analyze clean, harness.sh verify green)."
       }
     },
@@ -1139,7 +1153,9 @@
       "state": "passing",
       "evidence": {
         "commit": "6ef36dd",
-        "screens": ["artifacts/fr-l905-v2-result.png"],
+        "screens": [
+          "artifacts/fr-l905-v2-result.png"
+        ],
         "notes": "Native OmapiProbe.kt (android.se.omapi.SEService -> list readers -> UICC reader -> openSession() -> openLogicalChannel(ISD-R AID)) behind MethodChannel co.triptel.app/omapi, wrapped by lib/features/adapter/data/omapi_channel.dart + application/omapi_probe_result.dart (typed OmapiProbeResult/OmapiProbeReason, 12 unit tests with a faked raw map) + presentation/omapi_probe_screen.dart (Account -> 'eSIM adapter diagnostic', Android-only row gated by Platform.isAndroid). REAL BUG FOUND AND FIXED on-device: the first version blocked the MethodChannel's calling thread (the main/UI thread, Flutter's default dispatch) with CountDownLatch.await(), which starved SEService's own connection-callback dispatch on that same thread -- every real attempt logged 'bindService successful' at the OS level while the app falsely reported service_connect_timeout. Fixed by making probe() fully non-blocking (Handler(Looper.getMainLooper()) + MethodChannel.Result.success() called from the listener itself). Documented in DECISIONS.md's 2026-11-19 entry as a general lesson for any future OMAPI/system-service platform-channel code in this app. CONFIRMED REAL RESULT on the connected device (BS88823AA14C0601334, real removable eUICC card in the SIM tray): ara_m_denied -- a real java.security.AccessControlException ('SecureElementAccessControlEnforcer no APDU access allowed!'). The SIM1 reader exists and the card responds, but its ARA-M rules do not list this app's certificate -- a genuine, confirmed-not-guessed dead end for this specific card via the in-tray path, matching the prediction in DECISIONS.md (a commercial card's ARA-M most likely allows OpenEUICC/EasyEUICC's own cert, not an arbitrary third-party app's). Per section P0's own documented decision rule, FR-L910 onward fall back to the originally-scoped USB-CCID reader path (still gated on gate 3: a real reader). flutter analyze/dart format clean, full suite green, bash harness.sh verify green (Kotlin compiles). This FR did exactly its job: got a real, conclusive, non-guessed answer instead of assuming one either way."
       }
     },
@@ -1150,7 +1166,10 @@
       "state": "passing",
       "evidence": {
         "commit": "ac25d08",
-        "screens": ["artifacts/fr-l906-2.png", "artifacts/fr-l906-3.png"],
+        "screens": [
+          "artifacts/fr-l906-2.png",
+          "artifacts/fr-l906-3.png"
+        ],
         "notes": "Confirmed live on BS88823AA14C0601334: the new 'Install to a removable eSIM adapter' button opens a real Android chooser listing two independently-installed LPA apps (JMP SIM Manager, 9eSIM), built from the order's real smdp_address/matching_id via buildActivationCodeFromOrderData + the lpa: scheme. Backed out before completing a download (eSIM already IN_USE elsewhere; a real handoff would risk the one-time-install limit on a live order)."
       }
     },
@@ -1161,7 +1180,12 @@
       "state": "passing",
       "evidence": {
         "commit": "caeaa47",
-        "screens": ["artifacts/l910-account.png", "artifacts/l910-screen.png", "artifacts/l910-unplugged.png", "artifacts/l910-replugged.png"],
+        "screens": [
+          "artifacts/l910-account.png",
+          "artifacts/l910-screen.png",
+          "artifacts/l910-unplugged.png",
+          "artifacts/l910-replugged.png"
+        ],
         "notes": "Gate 3 cleared 2026-11-21: a real USB CCID reader (a USB-A 'EMV Smartcard Reader', vendor 0x2CE3/11491, product 0x9563/38243, interface class 0x0B) connected to the Pinehurst test phone via a USB-C OTG adapter and wireless adb. UsbCcidReaders.kt enumerates it correctly and the Dart adapter_screen.dart shows its real name/vendor/product ids and permission state. Confirmed live: a full hot-plug cycle (attached -> user unplugged -> screen updated to 'No reader connected' live, no restart -> user replugged -> screen showed the reader again), proving registerReceiver/unregisterReceiver (tied to MainActivity.onStart/onStop, never a manifest auto-launch per Rules.md) and the EventChannel stream both work end to end on real hardware. Reviewer: PASS (Rules.md unprivileged-only compliance, correct 0x0B filter, idempotent receiver (re)registration, RECEIVER_NOT_EXPORTED handling for API 33+, thin data layer / pure application layer, 79 tests green, flutter analyze clean, no regressions to the OMAPI/activation-input routes)."
       }
     },
@@ -1172,7 +1196,11 @@
       "state": "passing",
       "evidence": {
         "commit": "06cd996",
-        "screens": ["artifacts/l911-screen.png", "artifacts/l911-dialog.png", "artifacts/l911-granted.png"],
+        "screens": [
+          "artifacts/l911-screen.png",
+          "artifacts/l911-dialog.png",
+          "artifacts/l911-granted.png"
+        ],
         "notes": "Confirmed live on the real USB CCID reader (vendor 11491/product 38243) over wireless adb: tapping 'Grant access' triggered the real Android system dialog ('Allow Triptel to access EMV Smartcard Reader? / Cancel / OK'), driven by a real UsbManager.requestPermission() call with a mutable PendingIntent; granting it updated the card live to a green-bordered 'Access granted' with the button gone (via ref.invalidate(ccidReadersProvider), the only way the UI learns of a grant since it doesn't fire a hot-plug broadcast). Reviewer: PASS (FLAG_MUTABLE correctness, denied-vs-detached-meanwhile disambiguation via deviceList re-check + a second ACTION_USB_DEVICE_DETACHED path, Rules.md unprivileged-only compliance, 68/68 tests green including a test proven to catch a missing ref.invalidate)."
       }
     },
@@ -1183,7 +1211,12 @@
       "state": "passing",
       "evidence": {
         "commit": "f702f79",
-        "screens": ["artifacts/l912-screen.png", "artifacts/l912-powered.png", "artifacts/l912b-screen.png", "artifacts/l912b-powered.png"],
+        "screens": [
+          "artifacts/l912-screen.png",
+          "artifacts/l912-powered.png",
+          "artifacts/l912b-screen.png",
+          "artifacts/l912b-powered.png"
+        ],
         "notes": "Confirmed live on the real USB CCID reader (vendor 11491/product 38243) over wireless adb: 'Power on' ran a real PC_to_RDR_IccPowerOn and captured a real ATR (3B9F96803FC7828031E073FE211B57AA8660F0020008F4). Live testing surfaced and fixed a real parser bug: TD2's protocol nibble was 0xF (15, ISO/IEC 7816-3's 'global interface bytes follow' marker, not a real protocol) -- before the fix the screen showed 'Protocol(s) 0, 15'; after, correctly 'Protocol(s) 0' (screenshots show both states). Hand-verified the checksum XOR and TA1=0x96->Fi512/Di32 against the real bytes. Also captured the reader's real CCID class descriptor (dwFeatures=0x000404BE) and confirmed it decodes to Short+Extended APDU exchange level (bit18), replacing a hand-maintained 'TPDU quirk list' with the reader's own real descriptor -- bit citations verified against a real external source (Linux kernel CCID gadget driver header) mid-session, not memory alone. 29 JVM unit tests (bash harness.sh native-test) use these two real transcripts as fixtures; synthetic ISO-7816-3-rule-constructed cases are explicitly labeled as such, never presented as real. Reviewer: PASS (independently re-derived both real transcripts' decode by hand/script, confirmed worker-thread confinement, no FR-L913 scope creep)."
       }
     },
@@ -1194,7 +1227,11 @@
       "state": "passing",
       "evidence": {
         "commit": "a061e56",
-        "screens": ["artifacts/l913-account.png", "artifacts/l913-powered.png", "artifacts/l913-selected.png"],
+        "screens": [
+          "artifacts/l913-account.png",
+          "artifacts/l913-powered.png",
+          "artifacts/l913-selected.png"
+        ],
         "notes": "Confirmed live on the real USB CCID reader + real eUICC card: tapping 'Select ISD-R' after 'Power on' ran a real MANAGE CHANNEL open, SELECT by AID (T=0 chaining logic in place, not exercised by this particular card's response since it returned SW=9000 directly), and MANAGE CHANNEL close. Real result: SW=9000 (success), FCI=6F1F8410A0000005591010FFFFFFFF8900000100A5049F6501FFE0058203020202 -- the DF Name field inside the FCI (16 bytes) matches ApduChannel.ISD_R_AID byte-for-byte, confirming the card's own ISD-R applet genuinely answered the exact SELECT this code sent. First real APDU-level round trip to the eUICC's eSIM-management applet this session (independent of the OMAPI path FR-L905 found denied). 14 new JVM unit tests (chaining logic verified against scripted fake transports, independently re-derived against ISO/IEC 7816-3 S10.2's real rules) + 4 Dart tests. Reviewer: PASS (independently re-decoded the live FCI byte-for-byte, traced both 61xx/6Cxx test cases for real teeth, confirmed worker-thread confinement and no FR-L914 scope creep)."
       }
     },
@@ -1205,7 +1242,11 @@
       "state": "passing",
       "evidence": {
         "commit": "16f7f52",
-        "screens": ["artifacts/l914-powered.png", "artifacts/l914-eid-masked.png", "artifacts/l914-eid-revealed.png"],
+        "screens": [
+          "artifacts/l914-powered.png",
+          "artifacts/l914-eid-masked.png",
+          "artifacts/l914-eid-revealed.png"
+        ],
         "notes": "Vendored lpac's euicc/ (LGPL-2.1-only, user-confirmed license path, DECISIONS.md) + cjson/cjson-ext unmodified under third_party/lpac-euicc/ (see its VENDORED.md for exact upstream commits). Wrote this project's first native code: android/app/src/main/jni/Android.mk (ndk-build, 3-module graph: lpac-cjson -> lpac-euicc -> triptel-lpa-jni) + lpa_jni.c (JNI glue implementing euicc_apdu_interface by calling back into LpaBridge.kt, which drives the already-verified CcidTransceiver/ApduChannel). Interface shape confirmed against two independent sources before writing glue code (euicc/interface.h + euicc.c directly, and jmp-sim-manager's own shipping lpac-jni as a second source) per the FR's own required spike methodology. Confirmed live on the real USB CCID reader + real eUICC card: a full euicc_init() (MANAGE CHANNEL + SELECT ISD-R via the JNI callbacks) + es10c_get_eid() + euicc_fini() round trip returned the real EID 89086030202200000026000135090432, masked by default (per docs/Rules.md) with a working reveal/copy toggle, never sent to any API. Reviewer: PASS (license boundary clean -- only euicc/cjson/cjson-ext vendored, no AGPL src/driver/ code anywhere; JNI deadlock-avoidance independently traced thread-by-thread, confirmed genuinely deadlock-free; no FR-L915+ scope creep; 904 Dart tests + harness.sh verify green)."
       }
     },
@@ -1217,7 +1258,9 @@
       "blocked_reason": null,
       "evidence": {
         "commit": "fc4a9b4",
-        "screens": ["artifacts/FR-L915.png"],
+        "screens": [
+          "artifacts/FR-L915.png"
+        ],
         "notes": "flutter test test/features/adapter: 108 tests pass (incl. new FR-L915: chip info group + ccid_euicc_info_result_test.dart). bash harness.sh verify: green (913 tests, APK built). bash harness.sh native-test: JVM suite green. Reviewer agent: PASS, no FAIL items. Live on real device (EMV Smartcard Reader via wireless adb): Power on -> real ATR -> Select ISD-R -> Read EID -> Chip info showed real 'SGP.22 v2.2.2 . 427.4 KB free' end to end through lpac's es10c_ex_get_euiccinfo2(). Non-vacuousness proven for the detached-message case (broke the switch arm, confirmed the new widget test failed, restored)."
       }
     },
@@ -1229,7 +1272,9 @@
       "blocked_reason": null,
       "evidence": {
         "commit": "e78e03f",
-        "screens": ["artifacts/FR-L916.png"],
+        "screens": [
+          "artifacts/FR-L916.png"
+        ],
         "notes": "flutter test test/features/adapter: 127 tests pass (incl. new FR-L916: list profiles group + profile_info_test.dart). bash harness.sh verify: green (932 tests, APK built). bash harness.sh native-test: JVM suite green. Reviewer agent: PASS, no FAIL items. Live on real device (EMV Smartcard Reader via wireless adb): Power on -> Select ISD-R -> List profiles showed the real card's one profile: masked ICCID (mask-last-4), 'Carrier . Operational', 'Enabled', real name 'ESIM_ACCESS_CARRIER'. Found and fixed a real bug live: org.json.JSONObject.optString() returns the literal string 'null' for a JSON null value, so a profile with a null native field first rendered the literal word 'null' as its name; added optStringOrNull() (checks JSONObject.isNull first), applied here and retrofitted into FR-L915's readEuiccInfo2 svn field (same latent bug, not previously observed live). Re-tested live after the fix: real profile name rendered correctly. Non-vacuousness proven for the empty-list message and the ICCID masking (both broken, confirmed the relevant widget test failed, restored)."
       }
     },
@@ -1238,7 +1283,7 @@
       "behavior": "eSIM adapter: download a profile via SGP.22 ES9+ from an ActivationCode (+ confirmation code when required), with a use-it-up confirm step, live progress, keep-awake, and a pure-Dart error-mapping table",
       "verification": "flutter test test/features/adapter && bash harness.sh shot FR-L917",
       "state": "blocked",
-      "blocked_reason": "Gates 1-3 + Gate 4 (a free/test activation code, or the user's explicit OK to consume a real Triptel order's code -- real money).",
+      "blocked_reason": "Real, deep native-USB bug, not yet root-caused: the SGP.22 ES9+/ES10b orchestration is verified correct (an independent LPA app, JMP SIM Manager, completes the identical download through the identical USB reader/card/activation code immediately) but this app's own UsbCcidReaders.powerOnOnWorker() reliably fails (\"No voltage level produced a valid ATR\") on a fresh claimInterface(), before any SGP.22 traffic exists. Five real fixes landed and are kept (CCID TIME_EXTENSION handling, extended download timeout, bounded APDU retry, endpoint-halt clear, auto-power-on UX) but none was the root cause -- see DECISIONS.md 2026-11-23 entries for the full chain and the next suspect (UsbDeviceConnection.setInterface() never called).",
       "evidence": null
     },
     {

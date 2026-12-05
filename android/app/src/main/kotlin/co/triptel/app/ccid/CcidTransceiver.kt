@@ -48,10 +48,11 @@ class CcidTransceiver(
     private fun transceive(command: ByteArray, timeoutMs: Int): CcidParseResult {
         val sent = connection.bulkTransfer(bulkOut, command, command.size, timeoutMs)
         if (sent < 0) return CcidParseResult.Invalid("bulk_out_failed")
-        val buffer = ByteArray(10 + MAX_RESPONSE_DATA)
-        val read = connection.bulkTransfer(bulkIn, buffer, buffer.size, timeoutMs)
-        if (read < 10) return CcidParseResult.Invalid("short_read:$read")
-        return parseCcidResponse(buffer.copyOfRange(0, read))
+        return receiveCcidResponse {
+            val buffer = ByteArray(10 + MAX_RESPONSE_DATA)
+            val read = connection.bulkTransfer(bulkIn, buffer, buffer.size, timeoutMs)
+            if (read < 10) null else buffer.copyOfRange(0, read)
+        }
     }
 
     /**

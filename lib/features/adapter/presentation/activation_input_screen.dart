@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
@@ -14,8 +15,15 @@ import '../application/scanner_builder.dart';
 /// and a manual form (SM-DP+ address, matching ID, optional
 /// confirmation-code requirement). Shows a parsed, masked preview or a
 /// plain-language error; never throws on bad input.
+///
+/// FR-L917: when opened from the USB adapter flow with a real
+/// [deviceId], the preview also offers "Download this profile" -- the
+/// bare preview behavior (no [deviceId]) is unchanged for FR-L902's own
+/// standalone use.
 class ActivationInputScreen extends ConsumerStatefulWidget {
-  const ActivationInputScreen({super.key});
+  const ActivationInputScreen({super.key, this.deviceId});
+
+  final int? deviceId;
 
   @override
   ConsumerState<ActivationInputScreen> createState() =>
@@ -186,6 +194,18 @@ class _ActivationInputScreenState extends ConsumerState<ActivationInputScreen> {
                     Text(
                       'A confirmation code will be required.',
                       style: AppTypography.caption(color: AppColors.inkMuted),
+                    ),
+                  ],
+                  if (widget.deviceId != null) ...[
+                    const SizedBox(height: 12),
+                    PillButton(
+                      key: const ValueKey(
+                          'activation-input-download-profile-button'),
+                      label: 'Download this profile',
+                      onPressed: () => context.push(
+                        '/adapter/download',
+                        extra: (deviceId: widget.deviceId!, code: result.code),
+                      ),
                     ),
                   ],
                 ],

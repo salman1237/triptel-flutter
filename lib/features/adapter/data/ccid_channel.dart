@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 
 const _methodChannel = MethodChannel('co.triptel.app/ccid');
 const _readersChannel = EventChannel('co.triptel.app/ccid/readers');
+const _downloadProgressChannel =
+    EventChannel('co.triptel.app/ccid/download-progress');
 
 /// FR-L910: thin wrapper over the native USB CCID reader detector
 /// (`UsbCcidReaders.kt`). Returns raw signals; typed parsing happens in
@@ -54,6 +56,30 @@ abstract class CcidChannel {
   /// `{"outcome": "success"|"read_failed"|"detached"|..., "profiles": [...]}`
   /// map.
   Future<Map<String, dynamic>> listProfiles(int deviceId);
+
+  /// FR-L917: the real SGP.22 ES9+/ES10b download handshake via
+  /// lpac's `euicc/` (`es9p`/`es10b`). Requires the card to already be
+  /// powered on. Always resolves (never throws) to a raw
+  /// `{"outcome": "success"|"cancelled"|"failed"|..., "stage": ...,
+  /// "iccid": ..., "reasonCode": ..., "message": ...}` map. IMEI is
+  /// never sent.
+  Future<Map<String, dynamic>> downloadProfile(
+    int deviceId,
+    String serverAddress,
+    String matchingId,
+    String? confirmationCode,
+  );
+
+  /// Signals the in-flight download to stop at its next cancellation
+  /// checkpoint -- the native side only honors this up to and
+  /// including `preparingDownload` (DECISIONS.md). Fire-and-forget;
+  /// the actual outcome arrives via [downloadProfile]'s own result.
+  Future<void> cancelDownload();
+
+  /// Live `ProfileDownloadState` names as the download proceeds (one
+  /// subscription per in-flight download -- this app only ever runs
+  /// one at a time, `docs/Rules.md`).
+  Stream<String> watchDownloadProgress();
 }
 
 class CcidChannelImpl implements CcidChannel {
@@ -111,4 +137,33 @@ class CcidChannelImpl implements CcidChannel {
         'listProfiles', {'deviceId': deviceId});
     return raw ?? const {};
   }
+
+  @override
+  Future<Map<String, dynamic>> downloadProfile(
+    int deviceId,
+    String serverAddress,
+    String matchingId,
+    String? confirmationCode,
+  ) async {
+    final raw = await _methodChannel.invokeMapMethod<String, dynamic>(
+      'downloadProfile',
+      {
+        'deviceId': deviceId,
+        'serverAddress': serverAddress,
+        'matchingId': matchingId,
+        'confirmationCode': confirmationCode,
+      },
+    );
+    return raw ?? const {};
+  }
+
+  @override
+  Future<void> cancelDownload() async {
+    await _methodChannel.invokeMethod<void>('cancelDownload');
+  }
+
+  @override
+  Stream<String> watchDownloadProgress() => _downloadProgressChannel
+      .receiveBroadcastStream()
+      .map((raw) => raw as String);
 }

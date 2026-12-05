@@ -162,6 +162,38 @@ fun parseCcidResponse(raw: ByteArray): CcidParseResult {
     )
 }
 
+/**
+ * FR-L917: CCID rev 1.1 SS6.2.6 -- `bmCommandStatus` can report
+ * TIME_EXTENSION mid-command when the card (not the reader) needs more
+ * processing time than the default block-waiting-time allows. The
+ * reader signals this with an early, data-less response on the SAME
+ * bulk-IN endpoint, with no new command -- the host must keep reading
+ * bulk-IN until a real OK/FAILED status arrives. Confirmed live
+ * (FR-L917, profile install): the final chunk of a real download
+ * exceeded this app's single bulk-IN read, while a different LPA
+ * client using the identical USB reader and card completed the same
+ * install fine -- strong evidence this reader/firmware legitimately
+ * sends that mid-command signal for a long card-side write, which
+ * [CcidTransceiver] wasn't reading past. Pure w.r.t. [readOnce] so
+ * it's JVM-testable with a scripted fake transport -- the same pattern
+ * as `transceiveApdu`'s own T=0 chaining.
+ */
+fun receiveCcidResponse(maxTimeExtensions: Int = 30, readOnce: () -> ByteArray?): CcidParseResult {
+    repeat(maxTimeExtensions + 1) {
+        val raw = readOnce() ?: return CcidParseResult.Invalid("no_response")
+        val result = parseCcidResponse(raw)
+        if (result is CcidParseResult.Invalid) return result
+        if (result is CcidParseResult.Parsed &&
+            result.response.commandStatus != CcidCommandStatus.TIME_EXTENSION
+        ) {
+            return result
+        }
+        // TIME_EXTENSION: the card needs more time -- read again
+        // without resending the command.
+    }
+    return CcidParseResult.Invalid("time_extension_exhausted")
+}
+
 /** Hex-encodes a byte array for display/logging (e.g. a raw ATR). */
 fun ByteArray.toHex(): String = joinToString("") { "%02X".format(it) }
 

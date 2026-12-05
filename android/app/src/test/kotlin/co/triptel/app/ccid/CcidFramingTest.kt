@@ -117,4 +117,59 @@ class CcidFramingTest {
         val bytes = byteArrayOf(0x3B, 0x9F.toByte(), 0x96.toByte())
         assertEquals("3B9F96", bytes.toHex())
     }
+
+    private fun dataBlock(status: Int, data: ByteArray = ByteArray(0)): ByteArray =
+        byteArrayOf(
+            CcidMessageType.RDR_TO_PC_DATA_BLOCK.toByte(),
+            data.size.toByte(), 0, 0, 0,
+            0, 0,
+            status.toByte(), 0, 0,
+        ) + data
+
+    @Test
+    fun `a plain OK response needs no time-extension continuation`() {
+        val raw = dataBlock(status = 0, data = byteArrayOf(0x90.toByte(), 0x00))
+        var reads = 0
+        val result = receiveCcidResponse { reads++; raw }
+        assertEquals(1, reads)
+        val response = (result as CcidParseResult.Parsed).response
+        assertEquals(CcidCommandStatus.OK, response.commandStatus)
+    }
+
+    @Test
+    fun `TIME_EXTENSION keeps reading the same bulk-IN endpoint until a real status arrives`() {
+        // Confirmed live (FR-L917): a real CCID reader sent exactly
+        // this shape -- an early, data-less TIME_EXTENSION response --
+        // while the card took longer than one bulk-IN read to write
+        // the final chunk of a profile install.
+        val extension = dataBlock(status = 0b10) // bmCommandStatus = TIME_EXTENSION
+        val finalOk = dataBlock(status = 0, data = byteArrayOf(0x90.toByte(), 0x00))
+        var reads = 0
+        val result = receiveCcidResponse {
+            reads++
+            if (reads <= 2) extension else finalOk
+        }
+        assertEquals(3, reads)
+        val response = (result as CcidParseResult.Parsed).response
+        assertEquals(CcidCommandStatus.OK, response.commandStatus)
+        assertArrayEquals(byteArrayOf(0x90.toByte(), 0x00), response.data)
+    }
+
+    @Test
+    fun `an endless TIME_EXTENSION is bounded, not an infinite loop`() {
+        val extension = dataBlock(status = 0b10)
+        val result = receiveCcidResponse(maxTimeExtensions = 3) { extension }
+        assertEquals(CcidParseResult.Invalid("time_extension_exhausted"), result)
+    }
+
+    @Test
+    fun `a null read (real transport timeout) during extension is a typed failure`() {
+        val extension = dataBlock(status = 0b10)
+        var reads = 0
+        val result = receiveCcidResponse {
+            reads++
+            if (reads == 1) extension else null
+        }
+        assertEquals(CcidParseResult.Invalid("no_response"), result)
+    }
 }

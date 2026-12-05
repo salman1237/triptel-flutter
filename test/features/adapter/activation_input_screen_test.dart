@@ -12,6 +12,7 @@ Widget _app({
   ClipboardReader? clipboardReader,
   GalleryQrDecoder? galleryQrDecoder,
   ScannerBuilder? scannerBuilder,
+  int? deviceId,
 }) =>
     ProviderScope(
       overrides: [
@@ -25,7 +26,7 @@ Widget _app({
                   const SizedBox.shrink(key: ValueKey('stub-scanner')),
         ),
       ],
-      child: const MaterialApp(home: ActivationInputScreen()),
+      child: MaterialApp(home: ActivationInputScreen(deviceId: deviceId)),
     );
 
 void main() {
@@ -245,6 +246,52 @@ void main() {
           find.text("That doesn't look like an eSIM activation code (should "
               'start with LPA:).'),
           findsOneWidget);
+    });
+  });
+
+  group('FR-L917: download entry from the USB adapter flow', () {
+    testWidgets(
+        'no deviceId (FR-L902 standalone use): no "Download this profile" '
+        'button even with a valid parsed code', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final smdpField =
+          find.byKey(const ValueKey('activation-input-smdp-field'));
+      await tester.enterText(smdpField, 'smdp.example.invalid');
+      final submit =
+          find.byKey(const ValueKey('activation-input-manual-submit-button'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('activation-input-preview')),
+          findsOneWidget);
+      expect(
+          find.byKey(
+              const ValueKey('activation-input-download-profile-button')),
+          findsNothing);
+    });
+
+    testWidgets(
+        'a real deviceId (opened from the adapter screen): a valid parsed '
+        'code shows "Download this profile"', (tester) async {
+      await tester.pumpWidget(_app(deviceId: 2));
+      await tester.pumpAndSettle();
+
+      final smdpField =
+          find.byKey(const ValueKey('activation-input-smdp-field'));
+      await tester.enterText(smdpField, 'smdp.example.invalid');
+      final submit =
+          find.byKey(const ValueKey('activation-input-manual-submit-button'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      final downloadButton = find
+          .byKey(const ValueKey('activation-input-download-profile-button'));
+      await tester.ensureVisible(downloadButton);
+      expect(downloadButton, findsOneWidget);
     });
   });
 }

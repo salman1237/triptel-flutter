@@ -1296,3 +1296,79 @@ JNI call that reads an optional string field cJSON serialized via
 `cJSON_AddStringOrNullToObject` must go through `optStringOrNull`, not
 bare `optString(...).ifEmpty { null }` -- grep `UsbCcidReaders.kt` for
 every call site before adding a new one.
+
+## 2026-11-22 — FR-L917 gate 4: user OK'd consuming a real order's activation code
+Asked the user how to proceed on FR-L917's own explicit gate (feature_list.json:
+"a free/test activation code, or the user's explicit OK to consume a real
+Triptel order's code -- real money"). **Decision:** user chose to use a real
+order's code (not a free/test code, not deferring the live-download test).
+**Why recorded:** this is exactly the "ask before deciding" case CLAUDE.md
+calls out ("anything touching real money beyond what a feature's own
+verification needs") -- the user's explicit choice is the authorization to
+consume a real order's eSIM for this FR's live-device proof. **How to apply:**
+proceed to pick one of the user's own real Triptel orders (via the app's own
+"My eSIMs"/account data, not a hand-typed code) for the real download test;
+this consumes that order's activation code permanently, so don't repeat this
+consumption for a different FR without asking again.
+
+## 2026-11-23 -- FR-L917: GSMA root CI1 pinned as an additional (not replacement) TLS trust anchor
+The real SM-DP+ server's ES9+ TLS certificate chains to GSMA's own "RSP2 Root
+CI1" -- confirmed live via `openssl s_client -showcerts` against the real
+server -- which isn't in Android's system trust store, so the first real
+download attempt failed with `CertPathValidatorException`. **Decision:** built
+a custom `X509TrustManager` (`LpaBridge.kt`) that tries the system default
+trust managers first and falls back to one pinned root (the real PEM
+extracted from the live server) only on `CertificateException` -- additive
+trust, never a downgrade of the system store. **Why recorded:** this is a
+real, reproducible gap for any SGP.22 client on stock Android, not specific to
+this app's bug; the fix must stay additive so it can never be used to make an
+otherwise-untrusted connection succeed. **How to apply:** if the SM-DP+
+rotates to a cert chaining to a different/newer GSMA root, re-extract and
+update `GSMA_RSP2_ROOT_CI1_PEM`, don't just widen trust further.
+
+## 2026-11-23 -- FR-L917: CCID TIME_EXTENSION handling + bounded APDU/endpoint-halt retries added, but the live power-on bug is NOT the cause
+Across 6 real download attempts this session, the install consistently failed
+at the same point (the final `LoadBoundProfilePackage` chunk, after 18+
+successful exchanges) with two different low-level signatures: a CCID
+"command OK, zero ICC data" response, and later a genuine ~10s transport
+timeout. Added, in order: (1) `receiveCcidResponse()` in `CcidFraming.kt`
+correctly handling CCID's documented `TIME_EXTENSION` status (keep reading
+the same bulk-IN endpoint without resending), (2) a 60s timeout specifically
+on the profile-download APDU path (`LpaBridge.transmit`), (3) a single
+bounded retry in `ApduChannel.kt`'s `transceiveApdu()` for a non-null-but-
+too-short response. All three are real, independently-tested fixes for real
+CCID-spec edge cases (see their own JVM tests) and are kept, but none of them
+turned out to be this bug's root cause -- confirmed by a clean apples-to-apples
+test: a different, independent LPA app (JMP SIM Manager) completed the exact
+same install through the exact same USB reader, same card, same activation
+code, immediately. **Why recorded:** so a future session doesn't re-attempt
+these same three fixes against this bug again -- they're real improvements,
+already shipped, but this specific failure lives elsewhere (most likely in
+this app's own `openSession()`/`powerOnOnWorker()` USB initialization, since
+the failure now reproduces as low as the very first `IccPowerOn` after a
+fresh `claimInterface()`, before any SGP.22 traffic exists at all).
+
+## 2026-11-23 -- FR-L917: endpoint-halt clear added (real USB practice) but didn't fix the live "no ATR" bug either; feature parked as blocked
+Hypothesis: `openSession()`'s `claimInterface()` doesn't clear a stale
+halt/toggle state a previous claimant (another app, or this app's own earlier
+session) may have left on the bulk endpoints, so the very first `IccPowerOn`
+gets no response. Added `CLEAR_FEATURE(ENDPOINT_HALT)` on both bulk endpoints
+right after claiming the interface (`UsbCcidReaders.kt`) -- correct, standard
+USB bulk-transfer practice regardless, so kept -- but power-on still failed
+the same way on a guaranteed-fresh process (force-stopped and relaunched, not
+just navigated away from). **Decision:** stop guessing further at the native
+USB layer for now; FR-L917 is parked `blocked` (not `passing`) until the real
+root cause is found (next suspect, not yet tried: `openSession()` never calls
+`UsbDeviceConnection.setInterface()` to select an active alternate setting --
+common for composite USB devices to default to a non-functional one).
+**Separately, the user asked for and got a real, verified UX fix regardless
+of the underlying bug:** `_ReaderCard` no longer shows a manual "Power on"
+button on the happy path -- `AdapterScreen` now auto-triggers `powerOnOnWorker`
+the instant access is granted (matching how other LPA apps, e.g. 9eSIM/JMP SIM
+Manager, behave), showing a live "Powering on..." spinner, and only shows a
+button again (labeled "Retry power on") if it actually fails. This genuinely
+improves the experience independent of whether the underlying bug is ever
+fixed, so it's kept and tested (`adapter_screen_test.dart`) even though the
+feature itself stays blocked. **How to apply:** the next session resuming
+FR-L917 should start from `setInterface()`, not repeat any of the five fixes
+already tried and ruled out above.

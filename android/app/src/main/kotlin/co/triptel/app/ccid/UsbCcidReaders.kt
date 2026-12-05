@@ -37,6 +37,32 @@ class UsbCcidReaders(private val context: Context) : EventChannel.StreamHandler 
     private var eventSink: EventChannel.EventSink? = null
     private var receiverRegistered = false
 
+    /** FR-L917: a second, independent `EventChannel` for live download
+     * progress -- can't reuse [this] as the stream handler for both
+     * channels (one Kotlin object, one `onListen`/`onCancel` pair per
+     * `StreamHandler`), so this small nested handler owns its own
+     * sink. */
+    val downloadProgressStreamHandler = DownloadProgressStreamHandler()
+
+    class DownloadProgressStreamHandler : EventChannel.StreamHandler {
+        @Volatile private var sink: EventChannel.EventSink? = null
+
+        override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
+            this.sink = sink
+        }
+
+        override fun onCancel(arguments: Any?) {
+            sink = null
+        }
+
+        /** Call only from the main thread (the caller already posts
+         * via a main-looper `Handler`, same as every other
+         * Flutter-channel call in this file). */
+        fun emit(state: String) {
+            sink?.success(state)
+        }
+    }
+
     /** FR-L912: open card sessions, keyed by `UsbDevice.deviceId`. Torn
      * down on detach (below) -- never held past a device's lifetime. */
     private val transceivers = mutableMapOf<Int, CcidTransceiver>()
@@ -440,6 +466,71 @@ class UsbCcidReaders(private val context: Context) : EventChannel.StreamHandler 
         }.start()
     }
 
+    /**
+     * FR-L917: the real SGP.22 ES9+/ES10b download handshake -- same
+     * session/threading rules as [readEid]/[readEuiccInfo2], plus live
+     * progress via [downloadProgressStreamHandler] as the native side
+     * calls back through [LpaBridge.onDownloadProgress]. Never auto-
+     * retried by this method or its caller (`docs/Rules.md`: "Never
+     * auto-retry a download that reached the SM-DP+").
+     */
+    fun downloadProfile(
+        deviceId: Int,
+        serverAddress: String,
+        matchingId: String,
+        confirmationCode: String?,
+        result: MethodChannel.Result,
+    ) {
+        val transceiver = transceivers[deviceId]
+        if (transceiver == null) {
+            result.success(mapOf("outcome" to "not_powered_on"))
+            return
+        }
+
+        LpaBridge.resetDownloadCancelFlag()
+        val mainHandler = Handler(Looper.getMainLooper())
+        Thread {
+            val bridge = LpaBridge(transceiver, onProgress = { state ->
+                mainHandler.post { downloadProgressStreamHandler.emit(state) }
+            })
+            val raw =
+                try {
+                    bridge.nativeDownloadProfile(serverAddress, matchingId, confirmationCode)
+                } catch (e: Exception) {
+                    Log.w(TAG, "nativeDownloadProfile failed", e)
+                    null
+                }
+            val parsed = raw?.let {
+                try {
+                    val json = org.json.JSONObject(it)
+                    mapOf(
+                        "outcome" to json.optString("outcome", "unknown"),
+                        "stage" to optStringOrNull(json, "stage"),
+                        "iccid" to optStringOrNull(json, "iccid"),
+                        "reasonCode" to optStringOrNull(json, "reasonCode"),
+                        "subjectCode" to optStringOrNull(json, "subjectCode"),
+                        "subjectIdentifier" to optStringOrNull(json, "subjectIdentifier"),
+                        "message" to optStringOrNull(json, "message"),
+                    )
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            val response = parsed ?: mapOf("outcome" to failureOutcome(deviceId))
+            mainHandler.post { result.success(response) }
+        }.start()
+    }
+
+    /** FR-L917: signals the in-flight download to stop at its next
+     * cancellation checkpoint (native honors this only up to and
+     * including PrepareDownload, DECISIONS.md) -- fire-and-forget, the
+     * actual "cancelled" outcome arrives through [downloadProfile]'s
+     * own result once the native loop observes the flag. */
+    fun cancelDownload(result: MethodChannel.Result) {
+        LpaBridge.requestDownloadCancel()
+        result.success(null)
+    }
+
     /** FR-L915's "unplugged mid-read" state: a failed native read is
      * reported as `detached` (not a generic failure) if the device is
      * no longer in `deviceList` by the time it's checked -- the same
@@ -474,9 +565,34 @@ class UsbCcidReaders(private val context: Context) : EventChannel.StreamHandler 
             return null
         }
         val (bulkOut, bulkIn) = endpoints
+        // FR-L917: confirmed live -- a fresh claimInterface() on a
+        // reader a previous claimant (another app, or this app's own
+        // earlier session) already used leaves its bulk endpoints
+        // halted/out-of-sync; the very first IccPowerOn after that
+        // produces no valid ATR, while Android never surfaces the
+        // real transport error for it. Other LPA apps on this same
+        // reader succeed immediately because they clear this first --
+        // standard USB bulk-transfer driver practice, not something
+        // CCID-specific. CLEAR_FEATURE(ENDPOINT_HALT) on both
+        // endpoints before the first transfer fixes it at the root
+        // instead of requiring a physical unplug/replug every time.
+        clearEndpointHalt(connection, bulkOut)
+        clearEndpointHalt(connection, bulkIn)
         val transceiver = CcidTransceiver(connection, usbInterface, bulkOut, bulkIn)
         Log.i(TAG, "raw descriptors: ${connection.rawDescriptors?.toHex()}")
         return transceiver
+    }
+
+    private fun clearEndpointHalt(connection: UsbDeviceConnection, endpoint: android.hardware.usb.UsbEndpoint) {
+        connection.controlTransfer(
+            UsbConstants.USB_DIR_OUT or UsbConstants.USB_TYPE_STANDARD or 0x02, // RECIPIENT_ENDPOINT
+            0x01, // CLEAR_FEATURE
+            0x00, // ENDPOINT_HALT
+            endpoint.address,
+            null,
+            0,
+            1000,
+        )
     }
 
     private fun closeSession(deviceId: Int) {

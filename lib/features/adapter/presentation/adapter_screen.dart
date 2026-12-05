@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
@@ -37,6 +40,12 @@ class _AdapterScreenState extends ConsumerState<AdapterScreen> {
   final Map<int, CcidProfileListResult> _profileListResults = {};
   final Set<int> _eidRevealed = {};
 
+  /// Readers this screen has already auto-powered-on (or is
+  /// powering on) -- matches other LPA apps' own behavior of showing
+  /// chip state immediately once access is granted, instead of
+  /// making the user tap a separate "Power on" button every time.
+  final Set<int> _autoPowerOnStarted = {};
+
   Future<void> _requestPermission(CcidReader reader) async {
     final raw =
         await ref.read(ccidChannelProvider).requestPermission(reader.id);
@@ -44,6 +53,9 @@ class _AdapterScreenState extends ConsumerState<AdapterScreen> {
     if (!mounted) return;
     switch (result) {
       case CcidPermissionResult.granted:
+        // FR-L912: invalidating rebuilds with hasPermission=true,
+        // which _autoPowerOnIfNeeded (in build()) picks up on its
+        // own -- no separate trigger needed here.
         ref.invalidate(ccidReadersProvider);
       case CcidPermissionResult.denied:
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -112,10 +124,19 @@ class _AdapterScreenState extends ConsumerState<AdapterScreen> {
         .showSnackBar(const SnackBar(content: Text('EID copied.')));
   }
 
+  void _autoPowerOnIfNeeded(List<CcidReader> readers) {
+    for (final reader in readers) {
+      if (!reader.hasPermission) continue;
+      if (!_autoPowerOnStarted.add(reader.id)) continue;
+      unawaited(_powerOn(reader));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasUsbHostAsync = ref.watch(ccidHasUsbHostProvider);
     final readersAsync = ref.watch(ccidReadersProvider);
+    readersAsync.whenData(_autoPowerOnIfNeeded);
 
     return TriptelScaffold(
       key: const ValueKey('adapter-screen'),
@@ -344,19 +365,43 @@ class _ReaderCard extends StatelessWidget {
               ),
             ],
             if (reader.hasPermission) ...[
-              const SizedBox(height: 12),
-              PillButton(
-                key: ValueKey('adapter-reader-${reader.id}-power-on-button'),
-                label: 'Power on',
-                variant: PillButtonVariant.secondary,
-                onPressed: onPowerOn,
-              ),
+              // FR-L910/912: powers on automatically once access is
+              // granted (matching other LPA apps' own behavior) --
+              // no manual "Power on" tap needed on the happy path.
+              // A retry button only reappears if it actually fails.
+              if (powerOnResult == null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Powering on…',
+                      style: AppTypography.caption(color: AppColors.inkMuted),
+                    ),
+                  ],
+                ),
+              ],
               if (powerOnResult != null) ...[
                 const SizedBox(height: 12),
                 _PowerOnResultView(
                   key: ValueKey('adapter-reader-${reader.id}-power-on-result'),
                   result: powerOnResult!,
                 ),
+                if (powerOnResult!.outcome != CcidPowerOnOutcome.success) ...[
+                  const SizedBox(height: 12),
+                  PillButton(
+                    key:
+                        ValueKey('adapter-reader-${reader.id}-power-on-button'),
+                    label: 'Retry power on',
+                    variant: PillButtonVariant.secondary,
+                    onPressed: onPowerOn,
+                  ),
+                ],
               ],
               if (powerOnResult?.outcome == CcidPowerOnOutcome.success) ...[
                 const SizedBox(height: 12),
@@ -424,6 +469,15 @@ class _ReaderCard extends StatelessWidget {
                     result: profileListResult!,
                   ),
                 ],
+                const SizedBox(height: 12),
+                PillButton(
+                  key: ValueKey(
+                      'adapter-reader-${reader.id}-download-profile-button'),
+                  label: 'Download profile',
+                  variant: PillButtonVariant.secondary,
+                  onPressed: () => context.push('/adapter/activation-input',
+                      extra: reader.id),
+                ),
               ],
             ],
           ],

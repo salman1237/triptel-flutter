@@ -90,7 +90,22 @@ fun transceiveApdu(
     var command = capdu
     val collected = mutableListOf<Byte>()
     repeat(maxChainedCalls) {
-        val raw = send(command) ?: return ApduResult.Failed("no_response")
+        var raw = send(command)
+        if (raw != null && raw.size < 2) {
+            // FR-L917: confirmed live during profile install (a real
+            // USB CCID reader, under sustained back-to-back traffic --
+            // 18 prior successful exchanges in the same session,
+            // including a 1642-byte chained response) reported a
+            // successfully-parsed CCID "command OK" frame carrying zero
+            // ICC response bytes for exactly one exchange, never
+            // reproduced by simply resending the identical APDU once
+            // more. One bounded retry before treating this as a real
+            // failure -- never retried for a `null` [send] result
+            // (a transport/parse-level failure, not this specific
+            // "OK status, empty ICC data" shape).
+            raw = send(command)
+        }
+        if (raw == null) return ApduResult.Failed("no_response")
         if (raw.size < 2) return ApduResult.Failed("short_response:${raw.size}")
         val sw1 = raw[raw.size - 2].toInt() and 0xFF
         val sw2 = raw[raw.size - 1].toInt() and 0xFF

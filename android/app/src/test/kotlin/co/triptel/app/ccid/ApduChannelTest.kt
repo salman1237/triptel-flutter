@@ -147,9 +147,27 @@ class ApduChannelTest {
     }
 
     @Test
-    fun `a response shorter than 2 bytes (no room for SW1SW2) is a typed failure`() {
+    fun `a response shorter than 2 bytes (no room for SW1SW2) is a typed failure -- even after the one retry`() {
         val result = transceiveApdu(0, byteArrayOf(0x00), send = { byteArrayOf(0x90.toByte()) })
         assertEquals(ApduResult.Failed("short_response:1"), result)
+    }
+
+    @Test
+    fun `a one-off short response is retried once and recovers on the real card's actual reply`() {
+        // Confirmed live (FR-L917, profile install): a real CCID reader
+        // reported an empty ICC response for exactly one exchange after
+        // many successful ones, and resending the identical APDU
+        // recovered. Fake transport mirrors that: short on the first
+        // call, the card's real 9000 on the retry.
+        var calls = 0
+        val result = transceiveApdu(0, byteArrayOf(0x00), send = {
+            calls++
+            if (calls == 1) ByteArray(0) else byteArrayOf(0x90.toByte(), 0x00)
+        })
+        assertEquals(2, calls)
+        val response = result as ApduResult.Response
+        assertArrayEquals(ByteArray(0), response.data)
+        assertTrue(response.isSuccess)
     }
 
     @Test

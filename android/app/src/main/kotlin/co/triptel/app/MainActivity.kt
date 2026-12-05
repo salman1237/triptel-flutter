@@ -3,6 +3,7 @@ package co.triptel.app
 import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.euicc.EuiccManager
+import android.view.WindowManager
 import co.triptel.app.ccid.UsbCcidReaders
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -86,11 +87,45 @@ class MainActivity : FlutterActivity() {
                         usbCcidReaders.listProfiles(deviceId, result)
                     }
                 }
+                "downloadProfile" -> {
+                    val deviceId = call.argument<Int>("deviceId")
+                    val serverAddress = call.argument<String>("serverAddress")
+                    val matchingId = call.argument<String>("matchingId")
+                    if (deviceId == null || serverAddress == null || matchingId == null) {
+                        result.error(
+                            "invalid_argument",
+                            "deviceId, serverAddress and matchingId are required",
+                            null)
+                    } else {
+                        usbCcidReaders.downloadProfile(
+                            deviceId, serverAddress, matchingId,
+                            call.argument<String>("confirmationCode"), result)
+                    }
+                }
+                "cancelDownload" -> usbCcidReaders.cancelDownload(result)
                 else -> result.notImplemented()
             }
         }
+        // FR-L917: "screen kept awake" during a profile download --
+        // a plain `Window` flag, not worth a package dependency for.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KEEP_AWAKE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "enable" -> {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        result.success(null)
+                    }
+                    "disable" -> {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, CCID_READERS_CHANNEL)
             .setStreamHandler(usbCcidReaders)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, CCID_DOWNLOAD_PROGRESS_CHANNEL)
+            .setStreamHandler(usbCcidReaders.downloadProgressStreamHandler)
     }
 
     override fun onStart() {
@@ -135,5 +170,7 @@ class MainActivity : FlutterActivity() {
         private const val OMAPI_CHANNEL = "co.triptel.app/omapi"
         private const val CCID_CHANNEL = "co.triptel.app/ccid"
         private const val CCID_READERS_CHANNEL = "co.triptel.app/ccid/readers"
+        private const val CCID_DOWNLOAD_PROGRESS_CHANNEL = "co.triptel.app/ccid/download-progress"
+        private const val KEEP_AWAKE_CHANNEL = "co.triptel.app/keep-awake"
     }
 }

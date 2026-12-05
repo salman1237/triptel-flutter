@@ -119,6 +119,20 @@ class _FakeCcidChannel implements CcidChannel {
     return _listProfilesResult;
   }
 
+  @override
+  Future<Map<String, dynamic>> downloadProfile(
+          int deviceId,
+          String serverAddress,
+          String matchingId,
+          String? confirmationCode) async =>
+      const {'outcome': 'success'};
+
+  @override
+  Future<void> cancelDownload() async {}
+
+  @override
+  Stream<String> watchDownloadProgress() => const Stream.empty();
+
   /// Simulates a real hot-plug broadcast (attach/detach) -- delivered to
   /// whatever's currently subscribed.
   void emit(List<Map<String, dynamic>> readers) {
@@ -133,6 +147,15 @@ Widget _app(_FakeCcidChannel channel) => ProviderScope(
       overrides: [ccidChannelProvider.overrideWithValue(channel)],
       child: const MaterialApp(home: AdapterScreen()),
     );
+
+/// A granted reader, same shape every group below starts from.
+const _grantedReader = {
+  'id': 2,
+  'name': 'EMV Smartcard Reader',
+  'vendorId': 11491,
+  'productId': 38243,
+  'hasPermission': true,
+};
 
 void main() {
   group('FR-L910: USB CCID reader detection', () {
@@ -182,15 +205,7 @@ void main() {
     testWidgets('a granted reader shows "Access granted"', (tester) async {
       final channel = _FakeCcidChannel(hasUsbHost: true);
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(find.text('Access granted'), findsOneWidget);
@@ -246,15 +261,7 @@ void main() {
         (tester) async {
       final channel = _FakeCcidChannel(hasUsbHost: true);
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('adapter-reader-2-grant-button')),
@@ -263,7 +270,8 @@ void main() {
 
     testWidgets(
         'tapping "Grant access" requests permission for the real device id, '
-        'and a granted result refreshes the reader list', (tester) async {
+        'auto-powers on, and a granted result refreshes the reader list',
+        (tester) async {
       final channel = _FakeCcidChannel(
         hasUsbHost: true,
         permissionResult: const {'result': 'granted'},
@@ -292,6 +300,10 @@ void main() {
       expect(find.text('Access granted'), findsOneWidget);
       expect(find.byKey(const ValueKey('adapter-reader-2-grant-button')),
           findsNothing);
+      // FR-L912: granting access powers on automatically -- no
+      // separate "Power on" tap needed, matching other LPA apps.
+      expect(channel.powerOnCalls, 1);
+      expect(channel.lastPowerOnDeviceId, 2);
     });
 
     testWidgets('a denied result shows a clear, retryable message',
@@ -356,29 +368,33 @@ void main() {
 
   group('FR-L912: power on the card', () {
     testWidgets(
-        'a granted reader shows a "Power on" button, no result shown yet',
+        'a granted reader powers on automatically -- no manual tap needed',
         (tester) async {
-      final channel = _FakeCcidChannel(hasUsbHost: true);
-      await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
+      final channel = _FakeCcidChannel(
+        hasUsbHost: true,
+        powerOnResult: const {
+          'outcome': 'success',
+          'atrHex': '3B9F96801FC78031E073FE211B64D0009000FA',
+          'protocols': [0, 1],
+          'preferredProtocol': 1,
+          'checksumValid': true,
+          'voltage': 'V5_0',
         },
-      ]);
+      );
+      await tester.pumpWidget(_app(channel));
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('adapter-reader-2-power-on-button')),
-          findsOneWidget);
+      expect(channel.powerOnCalls, 1);
+      expect(channel.lastPowerOnDeviceId, 2);
       expect(find.byKey(const ValueKey('adapter-reader-2-power-on-result')),
+          findsOneWidget);
+      // Success -- no retry button shown.
+      expect(find.byKey(const ValueKey('adapter-reader-2-power-on-button')),
           findsNothing);
     });
 
-    testWidgets('an ungranted reader shows no "Power on" button',
-        (tester) async {
+    testWidgets('an ungranted reader never calls power on', (tester) async {
       final channel = _FakeCcidChannel(hasUsbHost: true);
       await tester.pumpWidget(_app(channel));
       channel.emit([
@@ -392,6 +408,7 @@ void main() {
       ]);
       await tester.pumpAndSettle();
 
+      expect(channel.powerOnCalls, 0);
       expect(find.byKey(const ValueKey('adapter-reader-2-power-on-button')),
           findsNothing);
     });
@@ -411,21 +428,7 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
-      await tester.pumpAndSettle();
-
-      final button =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(channel.powerOnCalls, 1);
@@ -436,7 +439,8 @@ void main() {
       expect(find.textContaining('V5_0'), findsOneWidget);
     });
 
-    testWidgets('a power-on failure shows the real native reason',
+    testWidgets(
+        'a power-on failure shows the real native reason and a retry button',
         (tester) async {
       final channel = _FakeCcidChannel(
         hasUsbHost: true,
@@ -448,41 +452,31 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
-      await tester.pumpAndSettle();
-
-      final button =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(find.textContaining('ICC_MUTE'), findsOneWidget);
+      final retryButton =
+          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
+      expect(retryButton, findsOneWidget);
+
+      await tester.ensureVisible(retryButton);
+      await tester.tap(retryButton);
+      await tester.pumpAndSettle();
+
+      expect(channel.powerOnCalls, 2);
     });
   });
 
   group('FR-L913: select ISD-R', () {
     testWidgets('no "Select ISD-R" button before a successful power-on',
         (tester) async {
-      final channel = _FakeCcidChannel(hasUsbHost: true);
+      final channel = _FakeCcidChannel(
+        hasUsbHost: true,
+        powerOnResult: const {'outcome': 'power_on_failed', 'reason': 'x'},
+      );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('adapter-reader-2-select-isdr-button')),
@@ -490,8 +484,8 @@ void main() {
     });
 
     testWidgets(
-        'after a successful power-on, tapping "Select ISD-R" shows the '
-        'real status word and FCI', (tester) async {
+        'after an automatic successful power-on, tapping "Select ISD-R" '
+        'shows the real status word and FCI', (tester) async {
       final channel = _FakeCcidChannel(
         hasUsbHost: true,
         selectIsdRResult: const {
@@ -503,21 +497,7 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
-      await tester.pumpAndSettle();
-
-      final powerOnButton =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(powerOnButton);
-      await tester.tap(powerOnButton);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       final selectButton =
@@ -542,21 +522,7 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
-      await tester.pumpAndSettle();
-
-      final powerOnButton =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(powerOnButton);
-      await tester.tap(powerOnButton);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       final selectButton =
@@ -570,27 +536,14 @@ void main() {
   });
 
   group('FR-L914: read EID', () {
-    Future<void> powerOnReader(WidgetTester tester) async {
-      final powerOnButton =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(powerOnButton);
-      await tester.tap(powerOnButton);
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('no "Read EID" button before a successful power-on',
         (tester) async {
-      final channel = _FakeCcidChannel(hasUsbHost: true);
+      final channel = _FakeCcidChannel(
+        hasUsbHost: true,
+        powerOnResult: const {'outcome': 'power_on_failed', 'reason': 'x'},
+      );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('adapter-reader-2-read-eid-button')),
@@ -598,8 +551,8 @@ void main() {
     });
 
     testWidgets(
-        'after power-on, tapping "Read EID" shows the real EID masked by '
-        'default', (tester) async {
+        'after an automatic power-on, tapping "Read EID" shows the real '
+        'EID masked by default', (tester) async {
       final channel = _FakeCcidChannel(
         hasUsbHost: true,
         readEidResult: const {
@@ -608,17 +561,8 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final readButton =
           find.byKey(const ValueKey('adapter-reader-2-read-eid-button'));
@@ -643,17 +587,8 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final readButton =
           find.byKey(const ValueKey('adapter-reader-2-read-eid-button'));
@@ -677,17 +612,8 @@ void main() {
         readEidResult: const {'outcome': 'read_failed'},
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final readButton =
           find.byKey(const ValueKey('adapter-reader-2-read-eid-button'));
@@ -700,27 +626,14 @@ void main() {
   });
 
   group('FR-L915: chip info', () {
-    Future<void> powerOnReader(WidgetTester tester) async {
-      final powerOnButton =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(powerOnButton);
-      await tester.tap(powerOnButton);
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('no "Chip info" button before a successful power-on',
         (tester) async {
-      final channel = _FakeCcidChannel(hasUsbHost: true);
+      final channel = _FakeCcidChannel(
+        hasUsbHost: true,
+        powerOnResult: const {'outcome': 'power_on_failed', 'reason': 'x'},
+      );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('adapter-reader-2-chip-info-button')),
@@ -728,8 +641,8 @@ void main() {
     });
 
     testWidgets(
-        'after power-on, tapping "Chip info" shows the real SGP.22 '
-        'version and free memory', (tester) async {
+        'after an automatic power-on, tapping "Chip info" shows the real '
+        'SGP.22 version and free memory', (tester) async {
       final channel = _FakeCcidChannel(
         hasUsbHost: true,
         readEuiccInfo2Result: const {
@@ -740,17 +653,8 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final chipInfoButton =
           find.byKey(const ValueKey('adapter-reader-2-chip-info-button'));
@@ -772,17 +676,8 @@ void main() {
         readEuiccInfo2Result: const {'outcome': 'detached'},
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final chipInfoButton =
           find.byKey(const ValueKey('adapter-reader-2-chip-info-button'));
@@ -795,27 +690,14 @@ void main() {
   });
 
   group('FR-L916: list profiles', () {
-    Future<void> powerOnReader(WidgetTester tester) async {
-      final powerOnButton =
-          find.byKey(const ValueKey('adapter-reader-2-power-on-button'));
-      await tester.ensureVisible(powerOnButton);
-      await tester.tap(powerOnButton);
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('no "List profiles" button before a successful power-on',
         (tester) async {
-      final channel = _FakeCcidChannel(hasUsbHost: true);
+      final channel = _FakeCcidChannel(
+        hasUsbHost: true,
+        powerOnResult: const {'outcome': 'power_on_failed', 'reason': 'x'},
+      );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
 
       expect(
@@ -824,8 +706,8 @@ void main() {
     });
 
     testWidgets(
-        'after power-on, tapping "List profiles" shows the real masked '
-        'ICCID, provider, name, and enabled state', (tester) async {
+        'after an automatic power-on, tapping "List profiles" shows the '
+        'real masked ICCID, provider, name, and enabled state', (tester) async {
       final channel = _FakeCcidChannel(
         hasUsbHost: true,
         listProfilesResult: const {
@@ -843,17 +725,8 @@ void main() {
         },
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final listButton =
           find.byKey(const ValueKey('adapter-reader-2-list-profiles-button'));
@@ -879,17 +752,8 @@ void main() {
         listProfilesResult: const {'outcome': 'success', 'profiles': []},
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final listButton =
           find.byKey(const ValueKey('adapter-reader-2-list-profiles-button'));
@@ -908,17 +772,8 @@ void main() {
         listProfilesResult: const {'outcome': 'detached'},
       );
       await tester.pumpWidget(_app(channel));
-      channel.emit([
-        {
-          'id': 2,
-          'name': 'EMV Smartcard Reader',
-          'vendorId': 11491,
-          'productId': 38243,
-          'hasPermission': true,
-        },
-      ]);
+      channel.emit([_grantedReader]);
       await tester.pumpAndSettle();
-      await powerOnReader(tester);
 
       final listButton =
           find.byKey(const ValueKey('adapter-reader-2-list-profiles-button'));
@@ -927,6 +782,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('The reader was unplugged mid-read.'), findsOneWidget);
+    });
+  });
+
+  group('FR-L917: download profile entry point', () {
+    testWidgets('no "Download profile" button before a successful power-on',
+        (tester) async {
+      final channel = _FakeCcidChannel(
+        hasUsbHost: true,
+        powerOnResult: const {'outcome': 'power_on_failed', 'reason': 'x'},
+      );
+      await tester.pumpWidget(_app(channel));
+      channel.emit([_grantedReader]);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(
+              const ValueKey('adapter-reader-2-download-profile-button')),
+          findsNothing);
+    });
+
+    testWidgets(
+        'after an automatic successful power-on, the "Download profile" '
+        'button appears', (tester) async {
+      final channel = _FakeCcidChannel(hasUsbHost: true);
+      await tester.pumpWidget(_app(channel));
+      channel.emit([_grantedReader]);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(
+              const ValueKey('adapter-reader-2-download-profile-button')),
+          findsOneWidget);
     });
   });
 }

@@ -1,6 +1,38 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — FR-L917 parked `blocked` (deep live-USB bug, root cause not found); moving to FR-C905 per user instruction
+Spent a long live-device session chasing a real, reproducible bug: the real
+SGP.22 ES9+/ES10b download sequence (built, native JNI glue, confirm/progress/
+cancel UI, pure-Dart error-mapping table -- all still in the tree,
+uncommitted until this entry) works correctly end to end -- confirmed by a
+clean apples-to-apples test: **a different, independent LPA app (JMP SIM
+Manager) completed the identical install through the identical USB reader,
+same card, same activation code, immediately** -- but this app's own
+`UsbCcidReaders.powerOnOnWorker()` reliably fails ("No voltage level produced
+a valid ATR") on a freshly claimed USB interface, before any SGP.22 traffic
+exists at all, reproducing even on a guaranteed-fresh process (force-stopped
+and relaunched). Five real, independently-tested fixes landed along the way
+and are kept because they're correct regardless: CCID `TIME_EXTENSION`
+handling (`CcidFraming.kt`'s new `receiveCcidResponse()`), a 60s timeout on
+the profile-download APDU path, a bounded single retry in `ApduChannel.kt`'s
+`transceiveApdu()` for a short-but-non-null response, an endpoint-halt clear
+in `openSession()`, and (per explicit user ask once the parity with 9eSIM/JMP
+SIM Manager was pointed out) removing the manual "Power on" button entirely --
+`AdapterScreen` now auto-triggers power-on the instant USB access is granted,
+showing a live "Powering on..." spinner, with a "Retry power on" button
+appearing only on real failure. None of the five was the actual root cause.
+Full chain + the next suspect (`UsbDeviceConnection.setInterface()` is never
+called -- common cause for a composite USB device defaulting to a
+non-functional altsetting) recorded in DECISIONS.md's four 2026-11-23 FR-L917
+entries. **FR-L917 set `blocked`** in feature_list.json (not `passing` --
+the feature doesn't work yet) with that summary as its `blocked_reason`;
+FR-L918-L922 stay blocked on it as before. All of this is committed in this
+same session before moving on, per CLAUDE.md ("blockers never stop the loop").
+**Next, per explicit user instruction: FR-C905** (Home "Chat with Support"
+400s for a customer with no open ticket -- see the 2026-12-06 handoff entry
+below for the full FR-C905-C909 context a prior session already prepared).
+
 ## 2026-12-06 — NEXT STEPS (handoff): finish FR-L917, then support chat v2 (FR-C905–C909)
 **Where things stand when you type "continue":**
 1. **FR-L917 is `active` with uncommitted work in the tree** (profile
