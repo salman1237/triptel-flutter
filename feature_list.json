@@ -1439,22 +1439,31 @@
     },
     {
       "id": "FR-R04",
-      "behavior": "Welcome onboarding (p01): first launch only, 3 slides, Get Started / Skip, persisted, skipped on deep links",
+      "behavior": "Welcome onboarding (p01): first launch only, 3 swipeable slides, Get Started on every slide, persisted, never blocks deep links",
       "verification": "flutter test test/features/onboarding && bash harness.sh shot FR-R04",
-      "state": "not_started",
+      "state": "passing",
+      "evidence": {
+        "commit": "7d13002",
+        "screens": [
+          "artifacts/fr-r04-welcome-1.png",
+          "artifacts/fr-r04-welcome-3.png",
+          "artifacts/fr-r04-after-get-started.png",
+          "artifacts/fr-r04-relaunch-no-welcome.png"
+        ],
+        "notes": "harness verify green (1012 tests, analyze clean, APK built). Non-vacuous: with the /home redirect disabled 2 of 4 welcome_flow tests fail. On device: fresh flag -> welcome; Get Started -> Home; relaunch -> Home directly."
+      }
+    },
+    {
+      "id": "FR-R06",
+      "behavior": "Browse packages (p03): /browse with Countries/Regional/Global chips, search, continent chips (static ISO table)",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R06",
+      "state": "active",
       "evidence": null
     },
     {
       "id": "FR-R05",
       "behavior": "Home v2 (p02): greeting, search -> Browse, featured GradientBanner, Countries/Regional/Global tiles, popular DestinationCards with real From price, compact usage card",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R05",
-      "state": "not_started",
-      "evidence": null
-    },
-    {
-      "id": "FR-R06",
-      "behavior": "Browse packages (p03): /browse with Countries/Regional/Global chips, search, continent chips (static ISO table)",
-      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R06",
       "state": "not_started",
       "evidence": null
     },

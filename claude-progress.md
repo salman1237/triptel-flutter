@@ -1,6 +1,34 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-07 — Screenbook redesign (FR-R01–R23, docs §Q): R01–R04 shipped
+User asked for the client's `splash_screen.mp4` as the splash and a redesign
+following `Triptel_UI_UX_Screenbook.pdf` (now in `docs/design-reference/`),
+feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
+- **FR-R01** video splash (`VideoSplash`, muted, play-once, 8 s guard,
+  init-error → continue) before the bootstrap gate. `e13a26f`/`3fc0dfb`/`491b810`.
+- **FR-R02** design system v2: screenbook tokens + shared widgets
+  (FilterChips, GradientBanner, CategoryTile, DestinationCard, SectionHeader,
+  IconTileRow/Group, StepIndicator, SpotIllustration; gradient PillButton).
+- **FR-R03** five tabs — Support gets its own tab (`/support-home`);
+  support rows + Track dialog left Account. `50d2053`/`e4fbb86`.
+- **FR-R04** first-launch welcome (3 slides, Get Started on each, local
+  `onboarding.seen` flag; only a cold start on `/home` redirects, deep links
+  pass). `7d13002`. Device: welcome → Get Started → Home → relaunch skips it.
+- **Gotcha:** the global `appRouter` keeps its location across tests in one
+  file — reset with `appRouter.go('/home')`. App-level tests now seed
+  `SharedPreferences` with `onboarding.seen: true`.
+- **Order change:** FR-R06 (Browse) moved ahead of FR-R05 (Home v2), because
+  Home's search pill and category tiles target `/browse`.
+
+**Next step:** finish FR-R06 (Browse). Already written but uncommitted:
+`continents.dart`, global/regional helpers in `country_grouping.dart`,
+`browse_screen.dart`, 11 passing tests, and the updated Home test. Left to do:
+add the `/browse` route (`?tab=`), point Home's search pill / Buy data /
+usage-card Buy more at it, verify, take the device screenshot, commit. Then
+FR-R05: Home v2, which also deletes `explore_sheet.dart` once its featured
+card has moved to the GradientBanner.
+
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
 existing pending-purchase logic: reads the stored guest token, calls
