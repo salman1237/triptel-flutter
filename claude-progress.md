@@ -1,6 +1,40 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — FR-C908 shipped: guest (signed-out) chat. Device left signed out
+Home's "Chat with Support" no longer hides for a signed-out customer --
+`_openSupportChat` checks auth state and routes to guest mode: resumes the
+stored guest ticket id if there is one (`/support/guest/<id>`), else a
+fresh guest compose (`/support/guest`), never calling the authed
+`getTickets()`. `SecureStore` gains the guest token + the one active guest
+ticket id (stored like the JWT per Rules.md, never logged -- there's no
+guest ticket list endpoint, so this id is the only way the app knows which
+conversation to resume). `SupportApi` gains the five guest endpoints
+(`startGuestSession`/`createGuestTicket`/`replyToGuestTicket`/
+`getGuestTicket`/`claimGuestTickets` -- the last one for FR-C909, wired up
+next). `TicketThreadScreen` takes `isGuest`: an "Email (optional)" field in
+compose mode, guest endpoints throughout, the socket authenticating via the
+guest token instead of the JWT, and no Close button (no guest close
+endpoint exists). The share picker hides "My orders" for guests. 21 new
+tests, non-vacuousness proven via git-stash revert, full suite (900+
+tests) green, `flutter analyze` clean, `bash harness.sh verify` green --
+**this time confirmed with an explicit exit-code capture**, after an
+earlier `| tail` pipe in this same session silently passed through a real
+failure as exit 0 (see DECISIONS.md's new entry -- a two-warning `flutter
+analyze` issue, now fixed). **Verified live on the real device against
+beta**: signed out, confirmed the button stayed visible, started a fresh
+guest compose with the email field, sent a real message, and it created a
+real guest ticket (`TKT-261206-419DD`, no 400/401) that continued as a live
+thread with no Close button -- then confirmed re-opening Chat with Support
+resumed that exact same ticket. Committed `6f5a2a7`, pushed. **The device
+is now signed out of the real `triptelcom` test account** -- this session
+had no stored credentials to sign back in with; whoever picks this up next
+should either sign back in manually or treat a signed-out device as the
+starting state. **Next: FR-C909** (move the guest chat into the account on
+sign-in -- wire `claimGuestTickets` into `navigateAfterAuth`, fire-and-forget,
+never blocking sign-in; spec in `docs/Functional_Requirements.md` §O2). This
+completes the support chat v2 build order except for FR-C909 itself.
+
 ## 2026-12-06 — FR-C907 shipped: package lists + Buy Now from chat
 `SupportMessage` gains `sharedProducts` (`PRODUCT_LIST`); `SharedProduct`
 gains a nullable `countryName`. The old `_SharedProductCard` was refactored

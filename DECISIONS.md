@@ -1386,3 +1386,20 @@ needing to special-case a share-as-first-message path nobody asked for.
 chat" (e.g. a Buy-now-adjacent "ask about this" entry point), that's new
 scope, not a gap in FR-C905 -- build it as its own compose-with-share variant
 rather than bolting it onto `_NewChatCompose`.
+
+## 2026-12-06 -- gotcha: `bash harness.sh verify | tail -40` can hide a real failure behind exit code 0
+While verifying FR-C908, a backgrounded `bash harness.sh verify 2>&1 | tail -40`
+reported back as having exited 0, but its actual output was only 8 lines --
+`flutter analyze`'s 2 warnings, then nothing else (no `dart format`/`flutter
+test`/`flutter build` output, no `VERIFY: green`). `harness.sh` itself has
+`set -euo pipefail` and `flutter analyze` returning any issue (even a mere
+warning, not just an error) exits non-zero, which aborted the script right
+there -- but the *outer* shell invocation's own pipe (`harness.sh verify |
+tail -40`) has no `pipefail` of its own, so the reported exit code was
+`tail`'s (always 0), not `harness.sh`'s real one. **How to apply:** never
+trust a bare `cmd | tail -N`'s reported exit code as that command's real
+success/failure -- either capture the exit code explicitly (`cmd; echo
+"EXIT:$?"`, as done for the retry) or pipe through `tee` to a log file and
+check `${PIPESTATUS[0]}`. This cost one full wasted install-and-device-test
+cycle before the real (trivial, 2-warning) failure was found by rerunning
+`flutter analyze` directly.
