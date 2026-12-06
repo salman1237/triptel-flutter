@@ -13,7 +13,6 @@ import '../../esims/application/my_esims_providers.dart';
 import '../../support/application/open_support_chat.dart';
 import '../application/catalog_providers.dart';
 import '../application/home_usage_card_shape.dart';
-import 'explore_sheet.dart';
 import 'home_usage_card.dart';
 
 /// FR-201 Home: dark hero (search entry + quick actions), promo cards,
@@ -120,7 +119,7 @@ class _DefaultHero extends StatelessWidget {
               Expanded(
                 child: GestureDetector(
                   key: const ValueKey('home-search-entry'),
-                  onTap: () => showExploreSheet(context),
+                  onTap: () => context.push('/browse'),
                   child: const AbsorbPointer(
                     child: SearchPill(hintText: 'Find your destination'),
                   ),
@@ -135,7 +134,7 @@ class _DefaultHero extends StatelessWidget {
               _QuickAction(
                 icon: Icons.add_circle_outline,
                 label: 'Buy data',
-                onTap: () => showExploreSheet(context),
+                onTap: () => context.push('/browse'),
               ),
             ],
           ),
@@ -169,7 +168,7 @@ class _SignedInHero extends ConsumerWidget {
       esim: activeEsim,
       status: status,
       onViewEsim: () => context.push('/my-esims/${activeEsim.id}'),
-      onBuyMore: () => showExploreSheet(context),
+      onBuyMore: () => context.push('/browse'),
     );
   }
 }

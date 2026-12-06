@@ -23,3 +23,16 @@ Map<String, List<Country>> groupByFirstLetter(List<Country> countries) {
   }
   return groups;
 }
+
+/// FR-R06 Browse "Global" tab: regional pseudo-countries whose name starts
+/// with "Global" (case-insensitive; beta on 2026-12-07 lists "Global139"
+/// and "Global (120+ areas)").
+bool isGlobalEntry(Country c) =>
+    c.isRegional && c.nameEn.toLowerCase().startsWith('global');
+
+List<Country> globalTabEntries(List<Country> all) =>
+    all.where(isGlobalEntry).toList();
+
+/// FR-R06 Browse "Regional" tab: the other regional pseudo-countries.
+List<Country> regionalNonGlobalEntries(List<Country> all) =>
+    all.where((c) => c.isRegional && !isGlobalEntry(c)).toList();

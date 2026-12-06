@@ -7,6 +7,7 @@ import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
 import '../features/auth/presentation/set_password_screen.dart';
 import '../features/auth/presentation/suspended_screen.dart';
+import '../features/catalog/presentation/browse_screen.dart';
 import '../features/catalog/presentation/destination_plans_screen.dart';
 import '../features/catalog/presentation/home_screen.dart';
 import '../features/checkout/presentation/checkout_review_screen.dart';
@@ -105,6 +106,12 @@ final appRouter = GoRouter(
         return DownloadProfileScreen(
             deviceId: extra.deviceId, code: extra.code);
       },
+    ),
+    // FR-R06: full-screen package browser; `?tab=countries|regional|global`.
+    GoRoute(
+      path: '/browse',
+      builder: (context, state) => BrowseScreen(
+          initialTab: BrowseTab.fromQuery(state.uri.queryParameters['tab'])),
     ),
     GoRoute(
       path: '/explore/:slug',

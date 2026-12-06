@@ -256,6 +256,10 @@ Widget _app({
             Text('plans-placeholder-${state.pathParameters['slug']}'),
       ),
       GoRoute(
+        path: '/browse',
+        builder: (context, state) => const Text('browse-placeholder'),
+      ),
+      GoRoute(
         path: '/support/chat',
         builder: (context, state) => const Text('support-chat-placeholder'),
       ),
@@ -331,17 +335,17 @@ void main() {
     expect(find.text('Buy data'), findsOneWidget);
   });
 
-  testWidgets('Buy data opens the FR-202 explore sheet', (tester) async {
+  testWidgets('FR-R06: Buy data opens the Browse screen', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Buy data'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Search countries'), findsOneWidget);
+    expect(find.text('browse-placeholder'), findsOneWidget);
   });
 
-  testWidgets('tapping the search pill also opens the explore sheet',
+  testWidgets('FR-R06: tapping the search pill also opens Browse',
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -349,7 +353,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-search-entry')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Search countries'), findsOneWidget);
+    expect(find.text('browse-placeholder'), findsOneWidget);
   });
 
   testWidgets(

@@ -1,6 +1,22 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R06 Browse: search follows the selected tab; Cyprus under Europe
+- **Search results are narrowed to the selected tab** (Countries / Regional /
+  Global, same split as the unfiltered list). The first version searched
+  everything while one tab chip stayed highlighted, so the highlighted tab
+  didn't match the list (the reviewer caught it on device). Continent chips
+  are hidden while searching and don't filter results.
+  Revisit if: users search on one tab and expect a match from another. Then
+  show no tab as selected while searching, rather than going back to the old
+  mismatch.
+- **A new query clears the old results immediately**: a spinner shows during
+  the 400 ms debounce, and a response for an older query is dropped
+  (`value != _query`).
+- **Continent table = UN M49, except Cyprus → Europe**: it's an EU member, so
+  travellers look for it there. Turkey, Georgia, Armenia and Azerbaijan stay in
+  Asia per M49. Revisit if: support hears that a country is hard to find.
+
 ## 2026-11-22 — FR-L914: `readEid()` spawns a plain `Thread`, deliberately never `CcidTransceiver.executor`
 `LpaBridge`'s five methods (`connect`/`disconnect`/`logicalChannelOpen`/
 `logicalChannelClose`/`transmit`) each do
