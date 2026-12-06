@@ -1399,7 +1399,7 @@
       "id": "FR-R01",
       "behavior": "Video splash: splash_screen.mp4 full-bleed, muted, once; proceed when video ended AND bootstrap resolved; static-logo fallback if the video fails",
       "verification": "flutter test test/features/bootstrap && bash harness.sh shot FR-R01",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
