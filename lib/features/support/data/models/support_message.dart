@@ -17,6 +17,7 @@ class SupportMessage {
     this.messageType = 'TEXT',
     this.sharedOrder,
     this.sharedProduct,
+    this.senderType = 'CUSTOMER',
   });
 
   final String id;
@@ -25,6 +26,13 @@ class SupportMessage {
   final String author;
   final DateTime createdAt;
   final List<SupportAttachment> attachments;
+
+  /// `CUSTOMER`|`STAFF`|`AI` (API.md section 12, FR-C906) -- defaults to
+  /// `CUSTOMER` for messages sent before the AI assistant shipped, same
+  /// pattern as [messageType]. An AI message has `is_staff: false` but
+  /// still renders on the support side -- never derive "is this a support
+  /// message" from [isStaff] alone, check [senderType] too.
+  final String senderType;
 
   /// `null` for messages sent before the real-time chat feature shipped
   /// (API.md section 12) or when the author has no avatar set.
@@ -59,5 +67,6 @@ class SupportMessage {
             ? null
             : SharedProduct.fromJson(
                 json['shared_product'] as Map<String, dynamic>),
+        senderType: json['sender_type'] as String? ?? 'CUSTOMER',
       );
 }

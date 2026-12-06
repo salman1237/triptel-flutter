@@ -710,19 +710,30 @@ class _MessageBubble extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // FR-C906: an AI message has is_staff: false (API.md section 12) but
+    // still renders on the support side, same as a staff reply -- never
+    // use isStaff alone to decide which side/icon/bubble colour to use.
+    final isAi = message.senderType == 'AI';
+    final isSupportSide = message.isStaff || isAi;
     final align =
-        message.isStaff ? CrossAxisAlignment.start : CrossAxisAlignment.end;
+        isSupportSide ? CrossAxisAlignment.start : CrossAxisAlignment.end;
     final fallbackIcon = Container(
       width: 28,
       height: 28,
       decoration: const BoxDecoration(
           color: AppColors.lilac100, shape: BoxShape.circle),
       child: Icon(
-        message.isStaff ? Icons.support_agent : Icons.person,
+        isAi
+            ? Icons.smart_toy_outlined
+            : (message.isStaff ? Icons.support_agent : Icons.person),
         size: 16,
         color: AppColors.primary,
       ),
     );
+    // FR-C906: card-only AI messages carry this literal body -- never
+    // shown as text (same rule the web uses, API.md section 12).
+    final showBody =
+        message.body.isNotEmpty && message.body != '(attachment only)';
     // Same pattern as `FlagAvatar` -- a broken/unreachable avatar URL
     // falls back to the icon rather than surfacing a raw image error.
     final avatar = KeyedSubtree(
@@ -749,13 +760,21 @@ class _MessageBubble extends ConsumerWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
-            children: message.isStaff
+            children: isSupportSide
                 ? [
                     avatar,
                     const SizedBox(width: 6),
                     Text(message.author,
                         style:
                             AppTypography.caption(color: AppColors.inkMuted)),
+                    if (isAi) ...[
+                      const SizedBox(width: 6),
+                      const StatusChip(
+                        key: ValueKey('ticket-message-ai-badge'),
+                        label: 'AI',
+                        tone: StatusTone.info,
+                      ),
+                    ],
                   ]
                 : [
                     Text(message.author,
@@ -766,11 +785,15 @@ class _MessageBubble extends ConsumerWidget {
                   ],
           ),
           const SizedBox(height: 2),
-          if (message.body.isNotEmpty)
+          if (showBody)
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: message.isStaff ? AppColors.surface : AppColors.lilac100,
+                color: isAi
+                    ? AppColors.aiBubble
+                    : (message.isStaff
+                        ? AppColors.surface
+                        : AppColors.lilac100),
                 borderRadius: BorderRadius.circular(AppRadius.smallTag),
               ),
               child: Text(message.body, style: AppTypography.body()),

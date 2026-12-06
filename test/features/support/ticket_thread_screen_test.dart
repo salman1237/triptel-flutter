@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:triptel/core/network/api_exception.dart';
+import 'package:triptel/core/theme/tokens.dart';
 import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/support/application/support_attachment_opener.dart';
 import 'package:triptel/features/support/application/support_image_picker.dart';
@@ -748,6 +749,145 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('plans-placeholder-japan'), findsOneWidget);
+    });
+  });
+
+  group('FR-C906: AI assistant messages', () {
+    testWidgets(
+        'an AI message shows an AI badge and renders on the support side',
+        (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: 'I can help with that.',
+            isStaff: false,
+            senderType: 'AI',
+            author: 'AI Assistant',
+            createdAt: DateTime.utc(2026, 12, 6),
+            attachments: const [],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI Assistant'), findsOneWidget);
+      expect(find.text('I can help with that.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ticket-message-ai-badge')),
+          findsOneWidget);
+      // Support-side alignment: the message column starts at the leading
+      // edge, same as a staff reply -- not the trailing edge a CUSTOMER
+      // message (is_staff: false too) would use.
+      final column = tester.widget<Column>(find.descendant(
+        of: find.byKey(const ValueKey('ticket-message-m1')),
+        matching: find.byType(Column),
+      ));
+      expect(column.crossAxisAlignment, CrossAxisAlignment.start);
+    });
+
+    testWidgets(
+        'an AI message bubble is never the same colour as a staff bubble',
+        (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm-staff',
+            body: 'From a real agent.',
+            isStaff: true,
+            author: 'Support',
+            createdAt: DateTime.utc(2026, 12, 6, 9),
+            attachments: const [],
+          ),
+          SupportMessage(
+            id: 'm-ai',
+            body: 'From the assistant.',
+            isStaff: false,
+            senderType: 'AI',
+            author: 'AI Assistant',
+            createdAt: DateTime.utc(2026, 12, 6, 9, 1),
+            attachments: const [],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      Color bubbleColor(String text) => (tester
+              .widget<Container>(find
+                  .ancestor(
+                    of: find.text(text),
+                    matching: find.byType(Container),
+                  )
+                  .first)
+              .decoration as BoxDecoration)
+          .color!;
+
+      final staffColor = bubbleColor('From a real agent.');
+      final aiColor = bubbleColor('From the assistant.');
+      expect(aiColor, isNot(staffColor));
+      expect(aiColor, AppColors.aiBubble);
+      expect(staffColor, AppColors.surface);
+    });
+
+    testWidgets(
+        'a card-only AI message hides the literal "(attachment only)" body',
+        (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: '(attachment only)',
+            isStaff: false,
+            senderType: 'AI',
+            author: 'AI Assistant',
+            messageType: 'PRODUCT_SHARE',
+            sharedProduct: const SharedProduct(
+              id: 'product-1',
+              title: 'Japan 3GB 15Days',
+              dataAmountGb: 3,
+              validityDays: 15,
+              isUnlimited: false,
+              retailPrice: Money(1899),
+              countrySlug: 'japan',
+            ),
+            createdAt: DateTime.utc(2026, 12, 6),
+            attachments: const [],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      expect(find.text('(attachment only)'), findsNothing);
+      expect(find.text('Japan 3GB 15Days'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a plain message with no sender_type (pre-AI-feature data) still '
+        'renders as a normal customer message', (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: 'hello',
+            isStaff: false,
+            author: 'You',
+            createdAt: DateTime.utc(2026, 11, 1),
+            attachments: const [],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('ticket-message-ai-badge')), findsNothing);
+      final column = tester.widget<Column>(find.descendant(
+        of: find.byKey(const ValueKey('ticket-message-m1')),
+        matching: find.byType(Column),
+      ));
+      expect(column.crossAxisAlignment, CrossAxisAlignment.end);
     });
   });
 

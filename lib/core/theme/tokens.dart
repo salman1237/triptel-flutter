@@ -21,6 +21,12 @@ class AppColors {
   static const danger = Color(0xFFE5484D);
   static const promo = Color(0xFFC026D3);
 
+  /// FR-C906: the AI assistant's chat bubble -- a light tint of [sky]
+  /// (the same "info" tone `StatusChip`'s AI badge uses), deliberately
+  /// distinct from both the staff bubble ([surface]) and the customer's
+  /// own ([lilac100]) so an AI reply is never visually mistaken for staff.
+  static const aiBubble = Color(0xFFE3F3FE);
+
   /// Gradient pair for `PromoBanner` only (2026-11-17 UI refresh,
   /// Design_System.md §6) — a deeper shade of `warning` for real
   /// promotional offers, never used for status/warning meaning.

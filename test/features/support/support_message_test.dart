@@ -18,6 +18,26 @@ void main() {
     expect(message.sharedOrder, isNull);
     expect(message.sharedProduct, isNull);
     expect(message.authorAvatarUrl, isNull);
+    expect(message.senderType, 'CUSTOMER');
+  });
+
+  test(
+      'SupportMessage.fromJson parses sender_type AI for the AI assistant '
+      '(API.md section 12, FR-C906)', () {
+    final message = SupportMessage.fromJson(const {
+      'id': 'm-ai',
+      'body': 'I can help with that.',
+      'is_staff': false,
+      'sender_type': 'AI',
+      'author': 'AI Assistant',
+      'author_avatar_url': null,
+      'created_at': '2026-12-06T08:00:00Z',
+      'attachments': [],
+    });
+
+    expect(message.senderType, 'AI');
+    expect(message.isStaff, isFalse);
+    expect(message.author, 'AI Assistant');
   });
 
   test(
