@@ -1344,8 +1344,14 @@
       "id": "FR-C906",
       "behavior": "Chat support: AI assistant messages (sender_type AI) on the support side with an 'AI' badge + own bubble colour token, never identical to staff; '(attachment only)' bodies hidden",
       "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-C906",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "2944a6c",
+        "screens": [
+          "artifacts/fr-c906-ai-message.png"
+        ],
+        "notes": "SupportMessage gains senderType (sender_type: CUSTOMER|STAFF|AI, default CUSTOMER for pre-AI-feature messages, same pattern as messageType). The backend contract gives an AI message is_staff: false (API.md section 12), so _MessageBubble (ticket_thread_screen.dart) now derives isSupportSide = isStaff || senderType == 'AI' and uses that everywhere alignment/icon/avatar-position previously used isStaff alone -- an AI message renders on the support (left) side like a staff reply, never on the customer's own side. Author row shows a sky-toned StatusChip('AI') next to 'AI Assistant' (reuses the existing shared StatusChip/StatusTone.info component, no new badge widget). New aiBubble theme token (tokens.dart, a light tint of the existing sky colour) gives the AI's bubble its own background, distinct from both the staff bubble (surface/white) and the customer's own (lilac100) -- never identical to a staff reply, per Rules.md's trust rule. A body that is exactly the literal '(attachment only)' is hidden as text (showBody check), same as the web. 11 new tests: 2 model (support_message_test.dart: senderType defaults to CUSTOMER, parses 'AI') + 9 widget (ticket_thread_screen_test.dart's new FR-C906 group: AI badge + support-side alignment, bubble colour distinct from and never equal to the staff colour, attachment-only body hidden behind a real PRODUCT_SHARE card, legacy messages with no sender_type field still render as a normal CUSTOMER message/right-aligned/no badge) plus the full existing suite. Non-vacuousness proven: git-stash-reverted the three implementation files (tokens.dart, support_message.dart, ticket_thread_screen.dart) and confirmed every new test fails to compile/fails against the old code, then restored. flutter analyze clean, full suite green, bash harness.sh verify green (including a real debug APK build). Real on-device evidence against beta: installed the freshly built APK, opened the real ticket TKT-261206-09992 (same one from FR-C905's live verification), and its real AI reply -- genuine troubleshooting steps plus an ORDER_SHARE card, not a fixture -- renders with the 'AI' badge, the light-blue aiBubble background, and support-side alignment exactly as specified."
+      }
     },
     {
       "id": "FR-C907",

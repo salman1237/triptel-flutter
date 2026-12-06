@@ -1,6 +1,29 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — FR-C906 shipped: AI assistant message rendering
+`SupportMessage` gains `senderType` (`sender_type: CUSTOMER|STAFF|AI`,
+default `CUSTOMER`). The backend gives an AI message `is_staff: false`, so
+`_MessageBubble` (`ticket_thread_screen.dart`) now derives
+`isSupportSide = isStaff || senderType == 'AI'` and uses that everywhere
+alignment/icon/avatar-position used to key off `isStaff` alone -- an AI
+reply renders on the support side like staff, never the customer's own
+side. Author row gets a sky-toned `StatusChip('AI')` (reused, no new
+widget); new `aiBubble` theme token (light sky tint) gives it its own
+bubble colour, never identical to a staff reply. A literal
+`"(attachment only)"` body is hidden as text. 11 new tests (2 model + 9
+widget), non-vacuousness proven via git-stash revert, full suite/analyze/
+verify green (including a real debug APK build). **Verified live on the
+real device**: installed the fresh build, opened the real ticket from
+FR-C905's testing (TKT-261206-09992) and its genuine AI reply (order
+troubleshooting steps + an ORDER_SHARE card) rendered with the badge, the
+new bubble colour, and correct support-side alignment -- not a fixture,
+the real beta AI pipeline. Committed `2944a6c`, pushed. **Next: FR-C907**
+(package lists + Buy Now from chat -- `PRODUCT_LIST` messages, `sharedProducts`
+on `SupportMessage`, `countryName` on `SharedProduct`, "Show all N" folding,
+Buy Now on every card; spec in `docs/Functional_Requirements.md` §O2,
+contract in `docs/API.md` §12).
+
 ## 2026-12-06 — FR-C905 shipped: compose-first new chat fixes Home's 400
 Fixed the confirmed-live bug: `_openSupportChat` (`home_screen.dart`) no
 longer ever calls `createTicket` itself -- it only reads `getTickets()` and
