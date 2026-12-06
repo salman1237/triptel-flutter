@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:triptel/features/support/presentation/support_home_screen.dart';
 import 'package:triptel/app/app_shell.dart';
 import 'package:triptel/features/account/presentation/account_screen.dart';
@@ -77,6 +78,10 @@ Future<void> _pumpApp(WidgetTester tester) async {
 }
 
 void main() {
+  // FR-R04: these tests aren't about the first-launch welcome.
+  setUp(
+      () => SharedPreferences.setMockInitialValues({'onboarding.seen': true}));
+
   testWidgets('FR-004/FR-R03: the 5-tab shell starts on Home and switches tabs',
       (tester) async {
     await _pumpApp(tester);

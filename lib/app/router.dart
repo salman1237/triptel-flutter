@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../features/account/presentation/account_screen.dart';
 import '../features/account/presentation/profile_screen.dart';
@@ -22,6 +23,8 @@ import '../features/esims/presentation/esim_receipt_screen.dart';
 import '../features/esims/presentation/my_esims_screen.dart';
 import '../features/guides/presentation/esim_setup_guide_screen.dart';
 import '../features/kyc/presentation/kyc_screen.dart';
+import '../features/onboarding/application/onboarding_providers.dart';
+import '../features/onboarding/presentation/welcome_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/legal/presentation/legal_documents_screen.dart';
 import '../features/support/presentation/new_ticket_screen.dart';
@@ -46,7 +49,22 @@ import 'app_shell.dart';
 /// `/track/:token` route is FR-007's deep-link target.
 final appRouter = GoRouter(
   initialLocation: '/home',
+  // FR-R04: a first launch that lands on Home sees the welcome first. Only
+  // '/home' is redirected, so a deep link (e.g. /track/<token>) opens
+  // straight through; the flag is loaded before the router is shown
+  // (BootstrapGate waits for it).
+  redirect: (context, state) {
+    if (state.matchedLocation != '/home') return null;
+    final seen = ProviderScope.containerOf(context, listen: false)
+        .read(onboardingSeenProvider)
+        .valueOrNull;
+    return seen == false ? '/welcome' : null;
+  },
   routes: [
+    GoRoute(
+      path: '/welcome',
+      builder: (context, state) => const WelcomeScreen(),
+    ),
     GoRoute(
       path: '/track/:token',
       builder: (context, state) =>

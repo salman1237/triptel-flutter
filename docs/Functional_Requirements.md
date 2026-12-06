@@ -555,10 +555,12 @@ Page refs (pNN) are screenbook pages. Build in this order:
   Account** (p15/p25 — the screenbook's support pages add Support as a tab;
   the earlier pages show four because they predate it). The Support tab hosts
   FR-R17; Support/help rows leave Account.
-- **FR-R04 Welcome (p01).** First launch only: 3 slides (logo, headline,
-  subtitle, illustration, page dots), "Get Started" → Home, "Skip". Copy is the
-  screenbook's own (p01, p02 banner line, p25 headline). Persisted locally,
-  never shown twice; never shown when the app opens on a deep link (`/track`).
+- **FR-R04 Welcome (p01).** First launch only: 3 swipeable slides (logo,
+  headline, subtitle, illustration, page dots) with "Get Started" on every
+  slide (as on p01, so no separate Skip) → Home. Copy is the screenbook's own
+  (p01, p17, p25). Persisted locally, never shown twice; only a cold start
+  landing on Home redirects to it, so a deep link (`/track`) opens straight
+  through.
 - **FR-R05 Home v2 (p02).** Logo row with the currency pill (FR-005) on the
   right (no bell — no notifications backend). Greeting "Hi, {first name} 👋"
   from `/auth/me` (`full_name`, else `username`), "Hi there 👋" signed out;

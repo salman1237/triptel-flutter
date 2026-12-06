@@ -19,7 +19,7 @@ void main() {
   testWidgets(
       'FR-109: becoming suspended while already past the login screen '
       'still navigates to /suspended (AuthRouteBridge)', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'onboarding.seen': true});
     final container = ProviderContainer(
       overrides: [
         bootstrapProvider.overrideWith(

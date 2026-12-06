@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../onboarding/application/onboarding_providers.dart';
 import '../application/bootstrap_providers.dart';
 import 'maintenance_screen.dart';
 import 'splash_screen.dart';
@@ -40,9 +41,14 @@ class _BootstrapGateState extends ConsumerState<BootstrapGate> {
     // Watched before the splash check so bootstrap starts loading at once,
     // in parallel with the clip.
     final bootstrap = ref.watch(bootstrapProvider);
+    // FR-R04: the router's welcome redirect reads this synchronously, so
+    // it must be loaded before the app (and its router) is shown.
+    final onboarding = ref.watch(onboardingSeenProvider);
     if (!_splashDone) {
       return ref.read(splashBuilderProvider)(_onSplashFinished);
     }
+
+    if (onboarding.isLoading) return const SplashScreen();
 
     return bootstrap.when(
       loading: () => const SplashScreen(),

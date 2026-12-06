@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:triptel/features/bootstrap/application/bootstrap_providers.dart';
 import 'package:triptel/features/bootstrap/data/models/bootstrap_data.dart';
@@ -9,6 +10,10 @@ import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/main.dart';
 
 void main() {
+  // FR-R04: these tests aren't about the first-launch welcome.
+  setUp(
+      () => SharedPreferences.setMockInitialValues({'onboarding.seen': true}));
+
   testWidgets('TriptelApp renders without crashing',
       (WidgetTester tester) async {
     await tester.pumpWidget(

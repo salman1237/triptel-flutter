@@ -21,7 +21,7 @@ class _FakeTrackingApi implements TrackingApi {
 void main() {
   testWidgets('FR-007: a pending tracking token navigates to TrackingScreen',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'onboarding.seen': true});
     final container = ProviderContainer(
       overrides: [
         bootstrapProvider.overrideWith(
