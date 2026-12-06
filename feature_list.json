@@ -1427,8 +1427,15 @@
       "id": "FR-R03",
       "behavior": "Navigation v2: 5 tabs Home / My eSIMs / Wallet / Support / Account; support rows leave Account",
       "verification": "flutter test test/app && bash harness.sh shot FR-R03",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "50d2053",
+        "screens": [
+          "artifacts/fr-r03-support-tab.png",
+          "artifacts/fr-r03-account-no-support-rows.png"
+        ],
+        "notes": "AppShell now has 5 tabs (Home, My eSIMs, Wallet, Support, Account) with a /support-home StatefulShellBranch -> SupportHomeScreen. Support tab: 'Chat with Support' gradient CTA via the shared openSupportChat (lib/features/support/application/open_support_chat.dart -- extracted from home_screen.dart, same guest/signed-in routing and double-tap guard), IconTileGroup rows My conversations (signed-in only), Check device compatibility, Setup guide, Contact us (FR-1104 sheet), Track an eSIM (dialog moved to lib/features/tracking/presentation/track_esim_dialog.dart). Account lost those rows; the Android-only adapter rows (rested by the user) keep their keys in their own 'eSIM adapter' group. Tests: shell_test asserts and taps the Support tab; new support_home_screen_test (7: guest chat routing, conversations row signed-in only, compat, guide, contact sheet, track link+token, track cancel); account test now asserts none of the moved row keys remain. Non-vacuous: removing the Support tab from AppShell fails shell_test. Full suite 1008 green, harness verify green. Device: 5-tab bar with Support selected, Support tab content, and Account's remaining groups incl. 'eSIM adapter'. FR-R17 later layers the screenbook hero/search/tiles onto this tab."
+      }
     },
     {
       "id": "FR-R04",
