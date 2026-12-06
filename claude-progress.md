@@ -21,13 +21,21 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
 - **Order change:** FR-R06 (Browse) moved ahead of FR-R05 (Home v2), because
   Home's search pill and category tiles target `/browse`.
 
-**Next step:** finish FR-R06 (Browse). Already written but uncommitted:
-`continents.dart`, global/regional helpers in `country_grouping.dart`,
-`browse_screen.dart`, 11 passing tests, and the updated Home test. Left to do:
-add the `/browse` route (`?tab=`), point Home's search pill / Buy data /
-usage-card Buy more at it, verify, take the device screenshot, commit. Then
-FR-R05: Home v2, which also deletes `explore_sheet.dart` once its featured
-card has moved to the GradientBanner.
+- **FR-R06** Browse (`/browse?tab=`): Countries/Regional/Global tabs,
+  debounced search narrowed to the selected tab, continent chips (UN M49,
+  Cyprus → Europe), real regional coverage counts. The reviewer failed it 3x
+  (no test for the late-response guard, stale rows during the debounce,
+  search ignoring the tab); all fixed, each proven by reverting it. `ec63836`.
+  Home's search pill, Buy data and Buy more now open Browse. The explore
+  sheet (and its FR-202b featured Global card) is unreachable until FR-R05.
+
+**Next step:** FR-R05 Home v2 (p02): greeting from `/auth/me`, search pill
+→ /browse, GradientBanner from `GET /catalog/featured` (this replaces the
+explore sheet's featured card, so then delete `explore_sheet.dart` and its
+test), Countries/Regional/Global CategoryTiles → `/browse?tab=…`, popular
+DestinationCards with a real "From" price (min retail_price over that
+destination's products), compact usage card; Chat with Support and the
+compatibility promo move off Home (they're on the Support tab already).
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

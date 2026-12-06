@@ -1457,14 +1457,24 @@
       "id": "FR-R06",
       "behavior": "Browse packages (p03): /browse with Countries/Regional/Global chips, search, continent chips (static ISO table)",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R06",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "ec63836",
+        "screens": [
+          "artifacts/fr-r06-browse-countries.png",
+          "artifacts/fr-r06-browse-asia.png",
+          "artifacts/fr-r06-browse-regional.png",
+          "artifacts/fr-r06-browse-global.png",
+          "artifacts/fr-r06-browse-search.png"
+        ],
+        "notes": "harness verify green (1026 tests, analyze clean, APK built). Reviewer FAIL x3 fixed (late-response guard untested, stale rows during debounce, search ignoring tab); each fix proven by reverting it -> a test fails. On device against beta: 202 countries, Asia filter, Regional/Global with real coverage counts, search narrowed to tab."
+      }
     },
     {
       "id": "FR-R05",
       "behavior": "Home v2 (p02): greeting, search -> Browse, featured GradientBanner, Countries/Regional/Global tiles, popular DestinationCards with real From price, compact usage card",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R05",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
