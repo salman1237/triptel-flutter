@@ -1399,15 +1399,29 @@
       "id": "FR-R01",
       "behavior": "Video splash: splash_screen.mp4 full-bleed, muted, once; proceed when video ended AND bootstrap resolved; static-logo fallback if the video fails",
       "verification": "flutter test test/features/bootstrap && bash harness.sh shot FR-R01",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "3fc0dfb",
+        "screens": [
+          "artifacts/fr-r01-splash-start.png",
+          "artifacts/fr-r01-splash-mid.png",
+          "artifacts/fr-r01-after-splash-home.png"
+        ],
+        "notes": "VideoSplash (lib/features/bootstrap/presentation/video_splash.dart) plays assets/branding/splash_screen.mp4 once, muted, centred on white; BootstrapGate watches bootstrapProvider first (so it loads in parallel) and only leaves the splash when the clip has ended AND bootstrap has resolved -- a slower bootstrap shows the static logo SplashScreen. Init failure hands over immediately; an 8 s guard cuts off a stalled player. splashBuilderProvider lets tests inject a fake splash. 7 new tests (3 gate ordering incl. parallel bootstrap start and idempotent finish, 4 player paths incl. a clip stopping a few frames short, init failure, stall guard), non-vacuous (removing the gating fails all gate tests). Full suite 997 green, harness verify green. Device (Pinehurst BS88823AA14C0601334, cold start of the installed debug build): 1.7 s in shows the animated mark, 3.5 s shows the wordmark forming, after the clip the Home tab -- the real clip, in the app, not a preview. Native launch background was already white, matching the clip's first frame (no flash). New dependency video_player 2.10.0 (DECISIONS.md 2026-12-07)."
+      }
     },
     {
       "id": "FR-R02",
       "behavior": "Design system v2: gradient PillButton, FilterChips, GradientBanner, CategoryTile, DestinationCard, SectionHeader, IconTileRow, StepIndicator, SpotIllustration",
       "verification": "flutter test test/core && bash harness.sh shot FR-R02",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "e13a26f",
+        "screens": [
+          "artifacts/fr-r02-gradient-cta.png"
+        ],
+        "notes": "PillButton primary is now a primary -> primaryBright gradient pill with a soft purple shadow, faded to 45 % when disabled (DecoratedBox keyed pill-button-gradient around a transparent ElevatedButton, so every existing ElevatedButton-based test and tap still works). New shared widgets in core/widgets/, exported from widgets.dart: TintedIcon, FilterChips, GradientBanner, CategoryTile, DestinationCard, SectionHeader, IconTileRow/IconTileGroup, StepIndicator, SpotIllustration (composed in code). New tokens primaryBright, bannerSky, rewardStart/rewardEnd (Design_System.md section 7). 11 new widget tests in test/core/widgets/screenbook_widgets_test.dart, non-vacuous (making the gradient flat or the selected chip white fails them). Full suite 1007 green, harness verify green. Device: Account tab's 'Invite friends' renders as the gradient pill on the real build. The other new widgets are wired into screens by FR-R03 onward and get their device evidence there."
+      }
     },
     {
       "id": "FR-R03",
