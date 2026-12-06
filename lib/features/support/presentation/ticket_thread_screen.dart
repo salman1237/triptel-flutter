@@ -44,10 +44,18 @@ const _typingSendThrottle = Duration(seconds: 2);
 /// REST-only version with the now-live chat contract (same `SupportTicket`/
 /// `SupportMessage` backend, not a new system -- Functional_Requirements.md
 /// section O).
+///
+/// FR-C905: a `null` [ticketId] is the compose-first "new chat" state (no
+/// ticket exists yet -- Home's "Chat with Support" lands here instead of
+/// calling `createTicket(body: '')`, which the backend 400s on). The
+/// customer's first send creates the ticket for real
+/// (`SupportApi.createTicket`, never an empty body); this screen then
+/// continues as the live thread for the new id, same as if it had been
+/// opened with one from the start.
 class TicketThreadScreen extends ConsumerStatefulWidget {
-  const TicketThreadScreen({super.key, required this.ticketId});
+  const TicketThreadScreen({super.key, this.ticketId});
 
-  final String ticketId;
+  final String? ticketId;
 
   @override
   ConsumerState<TicketThreadScreen> createState() => _TicketThreadScreenState();
@@ -67,12 +75,24 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   DateTime? _lastTypingSentAt;
   StreamSubscription<SupportSocketEvent>? _socketSub;
 
+  /// `null` until FR-C905's compose-first first send creates the real
+  /// ticket -- everything below falls back to [widget.ticketId] via this
+  /// getter so the rest of the class never has to branch on which one.
+  String? _ticketId;
+  String? get _currentTicketId => _ticketId ?? widget.ticketId;
+
   @override
   void initState() {
     super.initState();
-    final socket = ref.read(supportSocketProvider(widget.ticketId));
-    _socketSub = socket.events.listen(_onSocketEvent);
+    final id = widget.ticketId;
+    if (id != null) _connectSocket(id);
     _replyController.addListener(_onReplyTextChanged);
+  }
+
+  void _connectSocket(String ticketId) {
+    final socket = ref.read(supportSocketProvider(ticketId));
+    _socketSub?.cancel();
+    _socketSub = socket.events.listen(_onSocketEvent);
   }
 
   void _onSocketEvent(SupportSocketEvent event) {
@@ -96,20 +116,23 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       case SupportSocketReconnected():
         // The socket is never the only source of truth (API.md section
         // 12) -- re-fetch to catch anything sent while disconnected.
-        ref.invalidate(supportTicketProvider(widget.ticketId));
+        final id = _currentTicketId;
+        if (id != null) ref.invalidate(supportTicketProvider(id));
       case SupportSocketStatusChanged():
         break; // no connection-status UI for this FR
     }
   }
 
   void _onReplyTextChanged() {
+    final id = _currentTicketId;
+    if (id == null) return; // FR-C905: no ticket/socket yet in compose mode
     final now = DateTime.now();
     if (_lastTypingSentAt != null &&
         now.difference(_lastTypingSentAt!) < _typingSendThrottle) {
       return;
     }
     _lastTypingSentAt = now;
-    ref.read(supportSocketProvider(widget.ticketId)).sendTyping();
+    ref.read(supportSocketProvider(id)).sendTyping();
   }
 
   void _scrollToBottom() {
@@ -154,10 +177,18 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   void _clearShare() => setState(() => _pendingShare = null);
 
   Future<void> _reply() async {
-    // A share-only message with no extra text is valid (API.md section
-    // 12's documented empty-`body` fix) -- only block a genuinely empty
-    // send (no text, no share).
-    if (_replyController.text.trim().isEmpty && _pendingShare == null) {
+    final ticketId = _currentTicketId;
+    if (ticketId == null) {
+      // FR-C905: compose mode never offers sharing, so the only way to
+      // send something is text and/or a file.
+      if (_replyController.text.trim().isEmpty && _attachmentPaths.isEmpty) {
+        setState(() => _error = 'Write a message first.');
+        return;
+      }
+    } else if (_replyController.text.trim().isEmpty && _pendingShare == null) {
+      // A share-only message with no extra text is valid (API.md section
+      // 12's documented empty-`body` fix) -- only block a genuinely empty
+      // send (no text, no share).
       setState(() => _error = 'Write a reply first.');
       return;
     }
@@ -166,18 +197,23 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       _error = null;
     });
     try {
-      final share = _pendingShare;
-      await ref.read(supportApiProvider).replyToTicket(
-            widget.ticketId,
-            body: _replyController.text.trim(),
-            filePaths: List.of(_attachmentPaths),
-            sharedOrderId:
-                share is ShareOrderSelection ? share.esim.orderId : null,
-            sharedProductId:
-                share is ShareProductSelection ? share.package.productId : null,
-          );
-      ref.invalidate(supportTicketsProvider);
-      ref.invalidate(supportTicketProvider(widget.ticketId));
+      if (ticketId == null) {
+        await _createTicketFromFirstMessage();
+      } else {
+        final share = _pendingShare;
+        await ref.read(supportApiProvider).replyToTicket(
+              ticketId,
+              body: _replyController.text.trim(),
+              filePaths: List.of(_attachmentPaths),
+              sharedOrderId:
+                  share is ShareOrderSelection ? share.esim.orderId : null,
+              sharedProductId: share is ShareProductSelection
+                  ? share.package.productId
+                  : null,
+            );
+        ref.invalidate(supportTicketsProvider);
+        ref.invalidate(supportTicketProvider(ticketId));
+      }
       if (!mounted) return;
       _replyController.clear();
       setState(() {
@@ -192,12 +228,37 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     }
   }
 
+  /// FR-C905: the customer's first message in compose mode creates the
+  /// real ticket (`body` is never empty here -- guarded in [_reply]) --
+  /// `subject` is the message's first line, cut to 60 chars, or the
+  /// generic fallback when that first line is too short to be a useful
+  /// subject on its own.
+  Future<void> _createTicketFromFirstMessage() async {
+    final text = _replyController.text.trim();
+    final firstLine = text.split('\n').first.trim();
+    final subject = firstLine.length >= 3
+        ? (firstLine.length > 60 ? firstLine.substring(0, 60) : firstLine)
+        : 'Chat with Support';
+    final created = await ref.read(supportApiProvider).createTicket(
+          subject: subject,
+          body: text,
+          category: 'OTHER',
+          filePaths: List.of(_attachmentPaths),
+        );
+    ref.invalidate(supportTicketsProvider);
+    if (!mounted) return;
+    setState(() => _ticketId = created.id);
+    _connectSocket(created.id);
+  }
+
   Future<void> _close() async {
+    final ticketId = _currentTicketId;
+    if (ticketId == null) return;
     setState(() => _closing = true);
     try {
-      await ref.read(supportApiProvider).closeTicket(widget.ticketId);
+      await ref.read(supportApiProvider).closeTicket(ticketId);
       ref.invalidate(supportTicketsProvider);
-      ref.invalidate(supportTicketProvider(widget.ticketId));
+      ref.invalidate(supportTicketProvider(ticketId));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -208,10 +269,30 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ticketAsync = ref.watch(supportTicketProvider(widget.ticketId));
+    final ticketId = _currentTicketId;
+    if (ticketId == null) {
+      // FR-C905: compose-first -- no ticket to fetch or connect a socket
+      // for yet.
+      return TriptelScaffold(
+        key: const ValueKey('ticket-thread-screen'),
+        appBar: AppBar(title: const Text('Chat with Support')),
+        scrollable: false,
+        body: _NewChatCompose(
+          replyController: _replyController,
+          attachmentPaths: _attachmentPaths,
+          sending: _sending,
+          error: _error,
+          onAddAttachment: _addAttachment,
+          onRemoveAttachment: _removeAttachment,
+          onSend: _reply,
+        ),
+      );
+    }
+
+    final ticketAsync = ref.watch(supportTicketProvider(ticketId));
     // Keeps the autoDispose socket alive (and connected) for as long as
     // this screen is on-screen; torn down automatically once it isn't.
-    ref.watch(supportSocketProvider(widget.ticketId));
+    ref.watch(supportSocketProvider(ticketId));
 
     return TriptelScaffold(
       key: const ValueKey('ticket-thread-screen'),
@@ -239,12 +320,114 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
         AsyncError() => Center(
             child: ErrorState(
               message: "We couldn't load this ticket.",
-              onRetry: () =>
-                  ref.invalidate(supportTicketProvider(widget.ticketId)),
+              onRetry: () => ref.invalidate(supportTicketProvider(ticketId)),
             ),
           ),
         _ => const Center(child: CircularProgressIndicator()),
       },
+    );
+  }
+}
+
+/// FR-C905: the compose-first state -- no ticket, no messages, no status
+/// chip/Close button/share picker (nothing to share from yet), just a
+/// prompt and the same reply row shape as [_Thread]'s. Reuses `_Thread`'s
+/// `ticket-reply-*` keys since it's conceptually the same control, only
+/// before any ticket exists.
+class _NewChatCompose extends StatelessWidget {
+  const _NewChatCompose({
+    required this.replyController,
+    required this.attachmentPaths,
+    required this.sending,
+    required this.error,
+    required this.onAddAttachment,
+    required this.onRemoveAttachment,
+    required this.onSend,
+  });
+
+  final TextEditingController replyController;
+  final List<String> attachmentPaths;
+  final bool sending;
+  final String? error;
+  final VoidCallback onAddAttachment;
+  final void Function(int) onRemoveAttachment;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Send a message to start a conversation with support.',
+                key: const ValueKey('new-chat-placeholder'),
+                textAlign: TextAlign.center,
+                style: AppTypography.body(color: AppColors.inkMuted),
+              ),
+            ),
+          ),
+        ),
+        if (error != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(error!,
+                style: AppTypography.caption(color: AppColors.danger)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        for (var i = 0; i < attachmentPaths.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(attachmentPaths[i].split('/').last,
+                      style: AppTypography.caption()),
+                ),
+                IconButton(
+                  key: ValueKey('ticket-reply-remove-attachment-$i'),
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => onRemoveAttachment(i),
+                ),
+              ],
+            ),
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('ticket-reply-field'),
+                controller: replyController,
+                decoration: const InputDecoration(hintText: 'Message...'),
+                minLines: 1,
+                maxLines: 4,
+              ),
+            ),
+            if (attachmentPaths.length < _maxAttachments)
+              IconButton(
+                key: const ValueKey('ticket-reply-add-attachment-button'),
+                icon: const Icon(Icons.attach_file),
+                onPressed: onAddAttachment,
+              ),
+            IconButton(
+              key: const ValueKey('ticket-reply-send-button'),
+              icon: sending
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send),
+              onPressed: sending ? null : onSend,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 }

@@ -1372,3 +1372,17 @@ fixed, so it's kept and tested (`adapter_screen_test.dart`) even though the
 feature itself stays blocked. **How to apply:** the next session resuming
 FR-L917 should start from `setInterface()`, not repeat any of the five fixes
 already tried and ruled out above.
+
+## 2026-12-06 -- FR-C905: compose-first new chat deliberately excludes the share picker
+`TicketThreadScreen`'s compose-first mode (no `ticketId` yet) reuses
+`_Thread`'s reply row (text field, attachment picker, send) but does **not**
+show the share-a-product button (`_pendingShare`/the share icon FR-C903 added)
+until a ticket actually exists. **Why:** sharing a product only makes sense
+once there's a ticket id to attach the share message to -- there's nothing to
+POST it against before `_createTicketFromFirstMessage()` runs, and the first
+message's own text/attachment already covers "start a conversation" without
+needing to special-case a share-as-first-message path nobody asked for.
+**How to apply:** if a future FR wants "share a product straight into a new
+chat" (e.g. a Buy-now-adjacent "ask about this" entry point), that's new
+scope, not a gap in FR-C905 -- build it as its own compose-with-share variant
+rather than bolting it onto `_NewChatCompose`.

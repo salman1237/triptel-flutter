@@ -10,8 +10,10 @@ import '../features/catalog/presentation/destination_plans_screen.dart';
 import '../features/catalog/presentation/home_screen.dart';
 import '../features/checkout/presentation/checkout_review_screen.dart';
 import '../features/compatibility/presentation/compatibility_result_screen.dart';
+import '../features/adapter/application/activation_code.dart';
 import '../features/adapter/presentation/activation_input_screen.dart';
 import '../features/adapter/presentation/adapter_screen.dart';
+import '../features/adapter/presentation/download_profile_screen.dart';
 import '../features/adapter/presentation/omapi_probe_screen.dart';
 import '../features/compatibility/presentation/supported_devices_screen.dart';
 import '../features/esims/presentation/esim_detail_screen.dart';
@@ -72,10 +74,19 @@ final appRouter = GoRouter(
         builder: (context, state) => const OmapiProbeScreen()),
     GoRoute(
         path: '/adapter/activation-input',
-        builder: (context, state) => const ActivationInputScreen()),
+        builder: (context, state) =>
+            ActivationInputScreen(deviceId: (state.extra as int?))),
     GoRoute(
         path: '/adapter/usb',
         builder: (context, state) => const AdapterScreen()),
+    GoRoute(
+      path: '/adapter/download',
+      builder: (context, state) {
+        final extra = state.extra as ({int deviceId, ActivationCode code});
+        return DownloadProfileScreen(
+            deviceId: extra.deviceId, code: extra.code);
+      },
+    ),
     GoRoute(
       path: '/explore/:slug',
       builder: (context, state) =>
@@ -153,6 +164,13 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/support/new',
       builder: (context, state) => const NewTicketScreen(),
+    ),
+    GoRoute(
+      // FR-C905: Home's "Chat with Support" compose-first entry when no
+      // ticket is open yet -- distinct from '/support/new' (FR-1102's
+      // formal category/subject/body ticket form).
+      path: '/support/chat',
+      builder: (context, state) => const TicketThreadScreen(),
     ),
     GoRoute(
       path: '/support/:id',

@@ -18,16 +18,20 @@ import 'explore_sheet.dart';
 import 'home_usage_card.dart';
 
 /// Guards [_openSupportChat] against a rapid double-tap: without this, two
-/// taps before the first `getTickets()` call resolves would both see "no
-/// open ticket" and both call `createTicket`, creating two duplicate
-/// tickets from one tap -- same class of bug `TicketThreadScreen`'s own
+/// taps before the first `getTickets()` call resolves would both race to
+/// push a route -- same class of bug `TicketThreadScreen`'s own
 /// `_sending`/`_closing` flags already guard against for its buttons.
 final _openingSupportChatProvider = StateProvider<bool>((ref) => false);
 
-/// FR-C904: opens the signed-in user's own open ticket thread (FR-C902,
-/// live chat), or starts a new empty ticket first if none is open
-/// (anything but CLOSED counts as open -- a RESOLVED/ANSWERED ticket can
-/// still be replied to, same rule `TicketThreadScreen` itself uses).
+/// FR-C904/FR-C905: opens the signed-in user's own open ticket thread
+/// (FR-C902, live chat), or FR-C905's compose-first "new chat" screen if
+/// none is open (anything but CLOSED counts as open -- a RESOLVED/
+/// ANSWERED ticket can still be replied to, same rule `TicketThreadScreen`
+/// itself uses). Never calls `createTicket` from here anymore: that used
+/// to send `body: ''`, which the backend 400s on ("Write a message or
+/// attach a file.") for any customer with no open ticket -- confirmed
+/// live on beta 2026-12-06. The real ticket is now only ever created by
+/// the customer's own first message, inside the compose-first screen.
 Future<void> _openSupportChat(BuildContext context, WidgetRef ref) async {
   if (ref.read(_openingSupportChatProvider)) return;
   ref.read(_openingSupportChatProvider.notifier).state = true;
@@ -40,19 +44,9 @@ Future<void> _openSupportChat(BuildContext context, WidgetRef ref) async {
         break;
       }
     }
-    final String ticketId;
-    if (openTicketId != null) {
-      ticketId = openTicketId;
-    } else {
-      final created = await ref.read(supportApiProvider).createTicket(
-            subject: 'Chat with Support',
-            body: '',
-            category: 'OTHER',
-          );
-      ticketId = created.id;
-    }
     if (!context.mounted) return;
-    context.push('/support/$ticketId');
+    context.push(
+        openTicketId != null ? '/support/$openTicketId' : '/support/chat');
   } on ApiException catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)

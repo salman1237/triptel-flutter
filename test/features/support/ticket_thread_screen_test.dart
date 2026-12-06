@@ -41,18 +41,29 @@ SupportTicket _ticket({
     );
 
 class _FakeSupportApi implements SupportApi {
-  _FakeSupportApi({SupportTicket? ticket, this.replyError})
+  _FakeSupportApi({SupportTicket? ticket, this.replyError, this.createError})
       : ticket = ticket ?? _ticket();
   SupportTicket ticket;
   final ApiException? replyError;
+  final ApiException? createError;
   String? lastReplyBody;
   List<String>? lastReplyFiles;
   String? lastReplySharedOrderId;
   String? lastReplySharedProductId;
   bool closeCalled = false;
 
+  // FR-C905: compose-first ticket creation.
+  int createTicketCalls = 0;
+  String? lastCreateSubject;
+  String? lastCreateBody;
+  List<String>? lastCreateFiles;
+  SupportTicket? createdTicket;
+
   @override
-  Future<SupportTicket> getTicket(String id) async => ticket;
+  Future<SupportTicket> getTicket(String id) async =>
+      (createdTicket != null && createdTicket!.id == id)
+          ? createdTicket!
+          : ticket;
 
   @override
   Future<SupportTicket> replyToTicket(
@@ -116,8 +127,31 @@ class _FakeSupportApi implements SupportApi {
     required String body,
     required String category,
     List<String> filePaths = const [],
-  }) =>
-      throw UnimplementedError();
+  }) async {
+    createTicketCalls++;
+    lastCreateSubject = subject;
+    lastCreateBody = body;
+    lastCreateFiles = filePaths;
+    if (createError != null) throw createError!;
+    createdTicket = SupportTicket(
+      id: 'new-ticket-1',
+      reference: 'TKT-NEW-1',
+      subject: subject,
+      category: category,
+      status: 'OPEN',
+      messages: [
+        SupportMessage(
+          id: 'm-first',
+          body: body,
+          isStaff: false,
+          author: 'You',
+          createdAt: DateTime.utc(2026, 12, 6),
+          attachments: const [],
+        ),
+      ],
+    );
+    return createdTicket!;
+  }
 
   @override
   Future<List<SupportTicket>> getTickets() => throw UnimplementedError();
@@ -714,6 +748,144 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('plans-placeholder-japan'), findsOneWidget);
+    });
+  });
+
+  group('FR-C905: compose-first new chat (no ticket yet)', () {
+    Widget composeApp(_FakeSupportApi api) => ProviderScope(
+          overrides: [supportApiProvider.overrideWithValue(api)],
+          child: const MaterialApp(home: TicketThreadScreen()),
+        );
+
+    testWidgets('shows a compose prompt, no messages, no ticket chrome',
+        (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('new-chat-placeholder')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ticket-reply-field')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ticket-close-button')), findsNothing);
+      expect(api.createTicketCalls, 0);
+    });
+
+    testWidgets(
+        'sending with no text and no attachment shows a client error, '
+        'never calls createTicket', (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Write a message first.'), findsOneWidget);
+      expect(api.createTicketCalls, 0);
+    });
+
+    testWidgets(
+        'sending a real first message creates the ticket (never an empty '
+        'body) and the screen continues as that ticket\'s live thread',
+        (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const ValueKey('ticket-reply-field')),
+          'My eSIM stopped working after I landed.');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.createTicketCalls, 1);
+      expect(api.lastCreateBody, 'My eSIM stopped working after I landed.');
+      expect(api.lastCreateSubject, 'My eSIM stopped working after I landed.');
+      // Continues as the real thread for the new id -- the compose
+      // placeholder is gone, the first message now shows as a real
+      // message bubble (and, since subject == body here, also as the
+      // thread's title), and ticket chrome (Close button) is back.
+      expect(find.byKey(const ValueKey('new-chat-placeholder')), findsNothing);
+      expect(find.text('My eSIM stopped working after I landed.'),
+          findsNWidgets(2));
+      expect(find.byKey(const ValueKey('ticket-close-button')), findsOneWidget);
+    });
+
+    testWidgets(
+        'a short first line falls back to the generic "Chat with Support" '
+        'subject', (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'hi');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.lastCreateSubject, 'Chat with Support');
+      expect(api.lastCreateBody, 'hi');
+    });
+
+    testWidgets('a long first line is cut to 60 characters for the subject',
+        (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+
+      final longLine = 'A' * 90;
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), longLine);
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.lastCreateSubject, 'A' * 60);
+      expect(api.lastCreateBody, longLine);
+    });
+
+    testWidgets(
+        'a real server error on creation shows the real message and '
+        'stays in compose mode, not crashed', (tester) async {
+      final api = _FakeSupportApi(
+        createError: const ApiException(
+            statusCode: 400, message: 'Write a message or attach a file.'),
+      );
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'Hello');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Write a message or attach a file.'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('new-chat-placeholder')), findsOneWidget);
+    });
+
+    testWidgets(
+        'an attachment-only first message (no text) is allowed to '
+        'send', (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          supportApiProvider.overrideWithValue(api),
+          supportImagePickerProvider
+              .overrideWithValue(() async => '/tmp/first-photo.jpg'),
+        ],
+        child: const MaterialApp(home: TicketThreadScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+          find.byKey(const ValueKey('ticket-reply-add-attachment-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.createTicketCalls, 1);
+      expect(api.lastCreateBody, '');
+      expect(api.lastCreateFiles, ['/tmp/first-photo.jpg']);
+      expect(api.lastCreateSubject, 'Chat with Support');
     });
   });
 }

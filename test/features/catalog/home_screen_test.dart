@@ -137,9 +137,11 @@ class _FakeSupportApi implements SupportApi {
   Duration? getTicketsDelay;
   SupportTicket? lastCreated;
   int createTicketCalls = 0;
+  int getTicketsCalls = 0;
 
   @override
   Future<List<SupportTicket>> getTickets() async {
+    getTicketsCalls++;
     if (getTicketsDelay != null) await Future.delayed(getTicketsDelay!);
     if (getTicketsError != null) throw getTicketsError!;
     return tickets;
@@ -215,6 +217,10 @@ Widget _app({
         path: '/explore/:slug',
         builder: (context, state) =>
             Text('plans-placeholder-${state.pathParameters['slug']}'),
+      ),
+      GoRoute(
+        path: '/support/chat',
+        builder: (context, state) => const Text('support-chat-placeholder'),
       ),
       GoRoute(
         path: '/support/:id',
@@ -420,8 +426,9 @@ void main() {
       expect(api.lastCreated, isNull);
     });
 
-    testWidgets('tapping it with only a CLOSED ticket starts a new one instead',
-        (tester) async {
+    testWidgets(
+        'tapping it with only a CLOSED ticket opens the compose-first new '
+        'chat screen instead, without creating a ticket yet', (tester) async {
       final api = _FakeSupportApi(tickets: [
         const SupportTicket(
           id: 'closed-1',
@@ -440,13 +447,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home-chat-with-support')));
       await tester.pumpAndSettle();
 
-      expect(
-          find.text('support-thread-placeholder-new-ticket'), findsOneWidget);
-      expect(api.lastCreated, isNotNull);
+      expect(find.text('support-chat-placeholder'), findsOneWidget);
+      // FR-C905: no `body: ''` ticket creation from Home anymore -- the
+      // backend 400s on that (confirmed live 2026-12-06).
+      expect(api.createTicketCalls, 0);
     });
 
-    testWidgets('tapping it with no tickets at all starts a new one',
-        (tester) async {
+    testWidgets(
+        'tapping it with no tickets at all opens the compose-first new '
+        'chat screen, without creating a ticket yet', (tester) async {
       final api = _FakeSupportApi();
       await tester.pumpWidget(_app(
         auth: const AuthAuthenticated(_token),
@@ -457,9 +466,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home-chat-with-support')));
       await tester.pumpAndSettle();
 
-      expect(
-          find.text('support-thread-placeholder-new-ticket'), findsOneWidget);
-      expect(api.lastCreated?.subject, 'Chat with Support');
+      expect(find.text('support-chat-placeholder'), findsOneWidget);
+      expect(api.createTicketCalls, 0);
     });
 
     testWidgets('a real server error shows the real message, never crashes',
@@ -480,9 +488,8 @@ void main() {
       expect(find.text('Server error.'), findsOneWidget);
     });
 
-    testWidgets(
-        'a rapid double-tap with no existing tickets creates only one new '
-        'ticket, not two', (tester) async {
+    testWidgets('a rapid double-tap calls getTickets only once, not twice',
+        (tester) async {
       final api = _FakeSupportApi(
         getTicketsDelay: const Duration(milliseconds: 50),
       );
@@ -496,11 +503,11 @@ void main() {
       await tester.tap(button);
       await tester.pump(const Duration(milliseconds: 10));
       // The button must already be disabled while the first tap's
-      // getTickets()/createTicket() is still in flight.
+      // getTickets() is still in flight.
       await tester.tap(button, warnIfMissed: false);
       await tester.pumpAndSettle();
 
-      expect(api.createTicketCalls, 1);
+      expect(api.getTicketsCalls, 1);
     });
   });
 }
