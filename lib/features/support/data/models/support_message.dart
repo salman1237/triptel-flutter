@@ -18,6 +18,7 @@ class SupportMessage {
     this.sharedOrder,
     this.sharedProduct,
     this.senderType = 'CUSTOMER',
+    this.sharedProducts = const [],
   });
 
   final String id;
@@ -47,6 +48,11 @@ class SupportMessage {
   final SharedOrder? sharedOrder;
   final SharedProduct? sharedProduct;
 
+  /// FR-C907: `message_type: "PRODUCT_LIST"` only (AI, for now) -- one
+  /// message, several package cards, in display order. `[]` on every
+  /// other message type.
+  final List<SharedProduct> sharedProducts;
+
   factory SupportMessage.fromJson(Map<String, dynamic> json) => SupportMessage(
         id: json['id'] as String,
         body: json['body'] as String,
@@ -68,5 +74,9 @@ class SupportMessage {
             : SharedProduct.fromJson(
                 json['shared_product'] as Map<String, dynamic>),
         senderType: json['sender_type'] as String? ?? 'CUSTOMER',
+        sharedProducts: [
+          for (final p in (json['shared_products'] as List? ?? const []))
+            SharedProduct.fromJson(p as Map<String, dynamic>),
+        ],
       );
 }

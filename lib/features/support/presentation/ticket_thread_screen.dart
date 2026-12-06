@@ -12,6 +12,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../catalog/application/catalog_providers.dart';
+import '../../checkout/presentation/checkout_review_screen.dart';
 import '../../support_chat/application/support_chat_providers.dart';
 import '../../support_chat/data/support_socket.dart';
 import '../../support_chat/presentation/share_picker_sheet.dart';
@@ -814,6 +816,14 @@ class _MessageBubble extends ConsumerWidget {
                 sharedProduct: message.sharedProduct,
               ),
             ),
+          if (message.messageType == 'PRODUCT_LIST')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: _ProductListCards(
+                key: ValueKey('ticket-product-list-${message.id}'),
+                products: message.sharedProducts,
+              ),
+            ),
           for (final attachment in message.attachments)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -910,18 +920,117 @@ class _SharedOrderCard extends ConsumerWidget {
 /// FR-C903: a `PRODUCT_SHARE` message's rich card. [sharedProduct] is
 /// `null` when the shared product was since deleted (same reasoning as
 /// [_SharedOrderCard]).
-class _SharedProductCard extends ConsumerWidget {
+class _SharedProductCard extends StatelessWidget {
   const _SharedProductCard({super.key, required this.sharedProduct});
 
   final SharedProduct? sharedProduct;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final product = sharedProduct;
     if (product == null) {
       return _DeletedShareNotice(
           label: 'This shared package is no longer available.');
     }
+    return _ProductCard(
+      key: const ValueKey('ticket-shared-product-tap'),
+      product: product,
+    );
+  }
+}
+
+/// FR-C907: up to 20 package cards inside one AI `PRODUCT_LIST` message --
+/// the first 5, then a "Show all N" / "Show fewer" toggle (same cap the
+/// web folds behind, API.md section 12).
+class _ProductListCards extends StatefulWidget {
+  const _ProductListCards({super.key, required this.products});
+
+  final List<SharedProduct> products;
+
+  @override
+  State<_ProductListCards> createState() => _ProductListCardsState();
+}
+
+class _ProductListCardsState extends State<_ProductListCards> {
+  static const _collapsedCount = 5;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final products = widget.products;
+    final showToggle = products.length > _collapsedCount;
+    final visible =
+        _expanded ? products : products.take(_collapsedCount).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final product in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _ProductCard(
+              key: ValueKey('ticket-product-list-card-${product.id}'),
+              product: product,
+            ),
+          ),
+        if (showToggle)
+          TextButton(
+            key: const ValueKey('ticket-product-list-toggle'),
+            onPressed: () => setState(() => _expanded = !_expanded),
+            child: Text(
+              _expanded ? 'Show fewer' : 'Show all ${products.length}',
+              style: AppTypography.caption(color: AppColors.primary),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A single package card -- used both for FR-C903's `PRODUCT_SHARE` share
+/// and FR-C907's `PRODUCT_LIST` cards. Tapping the card (outside the Buy
+/// Now button) opens the destination's plans screen, same as before;
+/// **Buy now** re-fetches the real, current product (price/availability
+/// may have changed since the card was posted) and goes straight to
+/// checkout, exactly as `DestinationPlansScreen._goToCheckout` does.
+class _ProductCard extends ConsumerStatefulWidget {
+  const _ProductCard({super.key, required this.product});
+
+  final SharedProduct product;
+
+  @override
+  ConsumerState<_ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends ConsumerState<_ProductCard> {
+  bool _buying = false;
+
+  Future<void> _buyNow() async {
+    if (_buying) return;
+    setState(() => _buying = true);
+    final product = widget.product;
+    try {
+      final fullProduct =
+          await ref.read(catalogApiProvider).getProduct(product.id);
+      if (!mounted) return;
+      context.push(
+        '/checkout/review',
+        extra: CheckoutReviewArgs(
+          product: fullProduct,
+          countryName: product.countryName ?? fullProduct.titleEn,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _buying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
     final rateAsync = ref.watch(selectedCurrencyRateProvider);
     final currencyAsync = ref.watch(currencyPreferenceProvider);
     final priceText = switch ((rateAsync, currencyAsync)) {
@@ -933,7 +1042,6 @@ class _SharedProductCard extends ConsumerWidget {
         ? 'Unlimited'
         : '${product.dataAmountGb.toStringAsFixed(product.dataAmountGb % 1 == 0 ? 0 : 1)} GB';
     return InkWell(
-      key: const ValueKey('ticket-shared-product-tap'),
       borderRadius: BorderRadius.circular(AppRadius.smallTag),
       onTap: () => context.push('/explore/${product.countrySlug}'),
       child: Container(
@@ -943,23 +1051,36 @@ class _SharedProductCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(AppRadius.smallTag),
           border: Border.all(color: AppColors.lilac200),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.sim_card_outlined, color: AppColors.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(product.title, style: AppTypography.body()),
-                  Text('$dataLabel · ${product.validityDays} days',
-                      style: AppTypography.caption(color: AppColors.inkMuted)),
-                ],
-              ),
+            Row(
+              children: [
+                const Icon(Icons.sim_card_outlined, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(product.title, style: AppTypography.body()),
+                      Text('$dataLabel · ${product.validityDays} days',
+                          style:
+                              AppTypography.caption(color: AppColors.inkMuted)),
+                    ],
+                  ),
+                ),
+                if (priceText.isNotEmpty)
+                  Text(priceText, style: AppTypography.body()),
+                const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+              ],
             ),
-            if (priceText.isNotEmpty)
-              Text(priceText, style: AppTypography.body()),
-            const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+            const SizedBox(height: 8),
+            PillButton(
+              key: ValueKey('ticket-product-buy-now-${product.id}'),
+              label: 'Buy now',
+              variant: PillButtonVariant.secondary,
+              onPressed: _buying ? null : _buyNow,
+            ),
           ],
         ),
       ),

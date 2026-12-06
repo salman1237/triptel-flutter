@@ -25,6 +25,25 @@ void main() {
     // (CLAUDE.md hard constraint).
     expect(product.retailPrice.eurCents, 1899);
     expect(product.countrySlug, 'japan');
+    expect(product.countryName, isNull);
+  });
+
+  test(
+      'SharedProduct.fromJson parses country_name when present '
+      '(API.md section 12, FR-C907)', () {
+    final product = SharedProduct.fromJson(const {
+      'id': 'product-1',
+      'title': 'Japan 3GB 15Days',
+      'data_amount_gb': '3.00',
+      'validity_days': 15,
+      'is_unlimited': false,
+      'retail_price': '18.9900',
+      'currency': 'USD',
+      'country_slug': 'japan',
+      'country_name': 'Japan',
+    });
+
+    expect(product.countryName, 'Japan');
   });
 
   test('SharedProduct.fromJson defaults isUnlimited to false when absent', () {

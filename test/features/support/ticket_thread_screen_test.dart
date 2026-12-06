@@ -18,7 +18,12 @@ import 'package:triptel/features/support/data/support_api.dart';
 import 'package:triptel/features/support/presentation/ticket_thread_screen.dart';
 import 'package:triptel/core/money/money.dart';
 import 'package:triptel/features/catalog/application/catalog_providers.dart';
+import 'package:triptel/features/catalog/data/catalog_api.dart';
+import 'package:triptel/features/catalog/data/models/country.dart';
+import 'package:triptel/features/catalog/data/models/destination.dart';
 import 'package:triptel/features/catalog/data/models/featured_package.dart';
+import 'package:triptel/features/catalog/data/models/product.dart';
+import 'package:triptel/features/checkout/presentation/checkout_review_screen.dart';
 import 'package:triptel/features/esims/application/my_esims_providers.dart';
 import 'package:triptel/features/esims/data/models/my_esim.dart';
 import 'package:triptel/features/support/data/models/shared_order.dart';
@@ -159,6 +164,35 @@ class _FakeSupportApi implements SupportApi {
 
   @override
   Future<List<SupportCategory>> getCategories() => throw UnimplementedError();
+}
+
+/// FR-C907: a minimal fake for Buy Now's `catalogApi.getProduct(id)` call.
+class _FakeCatalogApi implements CatalogApi {
+  _FakeCatalogApi({this.productsById = const {}, this.getProductError});
+  final Map<String, Product> productsById;
+  final ApiException? getProductError;
+
+  @override
+  Future<Product> getProduct(String productId) async {
+    if (getProductError != null) throw getProductError!;
+    return productsById[productId]!;
+  }
+
+  @override
+  Future<List<Country>> getCountries(
+          {String? search, bool popularOnly = false}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<FeaturedPackage>> getFeaturedPackages() =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<String>> getCoverageCountries(String iso2) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Destination> getDestination(String slug) => throw UnimplementedError();
 }
 
 Widget _app(
@@ -745,7 +779,11 @@ void main() {
       await tester.pumpWidget(_app(api));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('ticket-shared-product-tap')));
+      // FR-C907 added a Buy Now button inside the same card -- tap the
+      // title text (part of the card's own tap target, outside the
+      // button's smaller one) rather than the card's geometric centre,
+      // which now falls on the button instead.
+      await tester.tap(find.text('Japan 3GB 15Days'));
       await tester.pumpAndSettle();
 
       expect(find.text('plans-placeholder-japan'), findsOneWidget);
@@ -888,6 +926,203 @@ void main() {
         matching: find.byType(Column),
       ));
       expect(column.crossAxisAlignment, CrossAxisAlignment.end);
+    });
+  });
+
+  group('FR-C907: package lists + Buy Now from chat', () {
+    SharedProduct product(String id, String title) => SharedProduct(
+          id: id,
+          title: title,
+          dataAmountGb: 3,
+          validityDays: 15,
+          isUnlimited: false,
+          retailPrice: Money(1899),
+          countrySlug: 'japan',
+          countryName: 'Japan',
+        );
+
+    testWidgets(
+        'a PRODUCT_LIST message renders its body then a card per product',
+        (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: "Here's what I found:",
+            isStaff: false,
+            senderType: 'AI',
+            author: 'AI Assistant',
+            messageType: 'PRODUCT_LIST',
+            createdAt: DateTime.utc(2026, 12, 6),
+            attachments: const [],
+            sharedProducts: [
+              product('p1', 'Japan 3GB 15Days'),
+              product('p2', 'Japan 5GB 30Days'),
+            ],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Here's what I found:"), findsOneWidget);
+      expect(find.text('Japan 3GB 15Days'), findsOneWidget);
+      expect(find.text('Japan 5GB 30Days'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ticket-product-list-toggle')),
+          findsNothing);
+    });
+
+    testWidgets(
+        'more than 5 products fold behind "Show all N", which expands and '
+        'collapses', (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: '',
+            isStaff: false,
+            senderType: 'AI',
+            author: 'AI Assistant',
+            messageType: 'PRODUCT_LIST',
+            createdAt: DateTime.utc(2026, 12, 6),
+            attachments: const [],
+            sharedProducts: [
+              for (var i = 1; i <= 7; i++) product('p$i', 'Package $i'),
+            ],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+
+      for (var i = 1; i <= 5; i++) {
+        expect(find.text('Package $i'), findsOneWidget);
+      }
+      expect(find.text('Package 6'), findsNothing);
+      expect(find.text('Package 7'), findsNothing);
+      expect(find.text('Show all 7'), findsOneWidget);
+
+      final toggle = find.byKey(const ValueKey('ticket-product-list-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      for (var i = 1; i <= 7; i++) {
+        expect(find.text('Package $i'), findsOneWidget);
+      }
+      expect(find.text('Show fewer'), findsOneWidget);
+
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Package 6'), findsNothing);
+      expect(find.text('Show all 7'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Buy now on a PRODUCT_SHARE card fetches the real product and goes '
+        'to checkout review', (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: 'Check this one',
+            isStaff: true,
+            author: 'Support',
+            createdAt: DateTime.utc(2026, 11, 19),
+            attachments: const [],
+            messageType: 'PRODUCT_SHARE',
+            sharedProduct: product('product-1', 'Japan 3GB 15Days'),
+          ),
+        ]),
+      );
+      final router = GoRouter(
+        initialLocation: '/support/$_ticketId',
+        routes: [
+          GoRoute(
+            path: '/support/:id',
+            builder: (context, state) =>
+                TicketThreadScreen(ticketId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/checkout/review',
+            builder: (context, state) {
+              final args = state.extra as CheckoutReviewArgs;
+              return Text(
+                  'checkout-placeholder-${args.product.id}-${args.countryName}');
+            },
+          ),
+        ],
+      );
+      final fetchedProduct = Product(
+        id: 'product-1',
+        countryId: 1,
+        titleEn: 'Japan 3GB 15Days',
+        dataAmountGb: 3,
+        validityDays: 15,
+        retailPrice: Money(1899),
+        isUnlimited: false,
+        isActive: true,
+        isFeatured: false,
+      );
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          supportApiProvider.overrideWithValue(api),
+          catalogApiProvider.overrideWithValue(
+              _FakeCatalogApi(productsById: {'product-1': fetchedProduct})),
+          myEsimsProvider.overrideWith((ref) async => const []),
+          featuredPackagesProvider.overrideWith((ref) async => const []),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester
+          .tap(find.byKey(const ValueKey('ticket-product-buy-now-product-1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('checkout-placeholder-product-1-Japan'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a Buy now server error shows the real message, stays on the thread',
+        (tester) async {
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: 'Check this one',
+            isStaff: true,
+            author: 'Support',
+            createdAt: DateTime.utc(2026, 11, 19),
+            attachments: const [],
+            messageType: 'PRODUCT_SHARE',
+            sharedProduct: product('product-1', 'Japan 3GB 15Days'),
+          ),
+        ]),
+      );
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          supportApiProvider.overrideWithValue(api),
+          catalogApiProvider.overrideWithValue(_FakeCatalogApi(
+              getProductError: ApiException(
+                  message: 'That package is no longer available.'))),
+          myEsimsProvider.overrideWith((ref) async => const []),
+          featuredPackagesProvider.overrideWith((ref) async => const []),
+        ],
+        child: const MaterialApp(home: TicketThreadScreen(ticketId: _ticketId)),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester
+          .tap(find.byKey(const ValueKey('ticket-product-buy-now-product-1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('That package is no longer available.'), findsOneWidget);
+      expect(find.byType(TicketThreadScreen), findsOneWidget);
     });
   });
 

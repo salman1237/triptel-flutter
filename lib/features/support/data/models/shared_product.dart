@@ -12,6 +12,7 @@ class SharedProduct {
     required this.isUnlimited,
     required this.retailPrice,
     required this.countrySlug,
+    this.countryName,
   });
 
   final String id;
@@ -27,6 +28,12 @@ class SharedProduct {
   /// Same slug `GET /catalog/countries` computes (API.md section 12).
   final String countrySlug;
 
+  /// FR-C907: `null` on older messages from before this field shipped --
+  /// Buy Now falls back to the real product's own title in that case
+  /// (`CheckoutReviewArgs.countryName` is required but, same as the rest
+  /// of this screen, never actually shown on the checkout page itself).
+  final String? countryName;
+
   factory SharedProduct.fromJson(Map<String, dynamic> json) => SharedProduct(
         id: json['id'] as String,
         title: json['title'] as String,
@@ -35,5 +42,6 @@ class SharedProduct {
         isUnlimited: json['is_unlimited'] as bool? ?? false,
         retailPrice: Money.parseEur(json['retail_price'].toString()),
         countrySlug: json['country_slug'] as String,
+        countryName: json['country_name'] as String?,
       );
 }

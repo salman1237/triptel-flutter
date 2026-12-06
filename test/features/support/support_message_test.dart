@@ -115,6 +115,54 @@ void main() {
     expect(message.messageType, 'PRODUCT_SHARE');
     expect(message.sharedProduct, isNotNull);
     expect(message.sharedProduct!.title, 'Japan 3GB 15Days');
+    expect(message.sharedProduct!.countryName, isNull);
     expect(message.sharedOrder, isNull);
+    expect(message.sharedProducts, isEmpty);
+  });
+
+  test(
+      'SupportMessage.fromJson parses a PRODUCT_LIST message with its '
+      'real shared_products, in order (API.md section 12, FR-C907)', () {
+    final message = SupportMessage.fromJson(const {
+      'id': 'm5',
+      'body': "Here's what I found:",
+      'is_staff': false,
+      'sender_type': 'AI',
+      'author': 'AI Assistant',
+      'message_type': 'PRODUCT_LIST',
+      'shared_products': [
+        {
+          'id': 'product-1',
+          'title': 'Japan 3GB 15Days',
+          'data_amount_gb': '3.00',
+          'validity_days': 15,
+          'is_unlimited': false,
+          'retail_price': '18.99',
+          'currency': 'EUR',
+          'country_slug': 'japan',
+          'country_name': 'Japan',
+        },
+        {
+          'id': 'product-2',
+          'title': 'Japan 5GB 30Days',
+          'data_amount_gb': '5.00',
+          'validity_days': 30,
+          'is_unlimited': false,
+          'retail_price': '24.99',
+          'currency': 'EUR',
+          'country_slug': 'japan',
+          'country_name': 'Japan',
+        },
+      ],
+      'created_at': '2026-12-06T10:00:00Z',
+      'attachments': [],
+    });
+
+    expect(message.messageType, 'PRODUCT_LIST');
+    expect(message.sharedProducts, hasLength(2));
+    expect(message.sharedProducts[0].id, 'product-1');
+    expect(message.sharedProducts[0].countryName, 'Japan');
+    expect(message.sharedProducts[1].id, 'product-2');
+    expect(message.sharedProduct, isNull);
   });
 }
