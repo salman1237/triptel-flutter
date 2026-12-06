@@ -26,6 +26,7 @@ import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/legal/presentation/legal_documents_screen.dart';
 import '../features/support/presentation/new_ticket_screen.dart';
 import '../features/support/presentation/report_problem_screen.dart';
+import '../features/support/presentation/support_home_screen.dart';
 import '../features/support/presentation/support_ticket_list_screen.dart';
 import '../features/support/presentation/ticket_thread_screen.dart';
 import '../features/tracking/presentation/tracking_screen.dart';
@@ -40,7 +41,7 @@ import '../features/withdrawals/presentation/withdrawal_receipt_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_request_screen.dart';
 import 'app_shell.dart';
 
-/// FR-004's 4-tab shell, one branch per tab so each keeps its own navigation
+/// FR-004/FR-R03's 5-tab shell, one branch per tab so each keeps its own navigation
 /// stack (Architecture.md: `go_router` `StatefulShellRoute`). The top-level
 /// `/track/:token` route is FR-007's deep-link target.
 final appRouter = GoRouter(
@@ -225,6 +226,13 @@ final appRouter = GoRouter(
             GoRoute(
                 path: '/wallet',
                 builder: (context, state) => const WalletScreen())
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+                path: '/support-home',
+                builder: (context, state) => const SupportHomeScreen()),
           ],
         ),
         StatefulShellBranch(

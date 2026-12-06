@@ -5,7 +5,7 @@
 | Layer | Choice |
 |---|---|
 | Framework | Flutter 3.27.1 / Dart 3.6 (installed on this machine), Android + iOS |
-| Navigation | `go_router` (StatefulShellRoute for the 4 tabs) |
+| Navigation | `go_router` (StatefulShellRoute for the 5 tabs: /home · /my-esims · /wallet · /support-home · /account — FR-R03) |
 | State | `flutter_riverpod` — providers per feature; `AsyncValue` for loading/error |
 | HTTP | `dio` with one shared client (base URL, Bearer interceptor, error mapping) |
 | Secure storage | `flutter_secure_storage` — JWT + `must_change_password` only |

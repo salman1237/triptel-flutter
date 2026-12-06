@@ -17,50 +17,15 @@ import '../../auth/application/auth_state.dart';
 import '../../auth/data/models/auth_token.dart';
 import '../../kyc/application/kyc_providers.dart';
 import '../../kyc/application/kyc_status_label.dart';
-import '../../support/presentation/contact_shortcuts_sheet.dart';
 import '../../wallet/application/wallet_balance.dart';
 import '../../wallet/application/wallet_providers.dart';
 import '../application/app_version_provider.dart';
-import '../application/track_input.dart';
 
-/// FR-1001: Eskimo Account pattern -- greeting card (name, wallet balance,
-/// reward credit) + Invite CTA, then grouped rows (Account/Settings/
-/// Support/About), Sign out. Profile -> FR-1002's real screen, Identity
-/// verification -> FR-1003's real screen, Help/Support tickets ->
-/// FR-1101's real screen, Contact us -> FR-1104's WhatsApp/phone/email
-/// shortcuts sheet, Legal documents -> FR-1201's real list/reader.
+/// FR-1001: greeting card (name, wallet balance, reward credit) + Invite
+/// CTA, then grouped rows (Account/Settings/eSIM adapter/About), Sign out.
+/// Support/help rows live in the Support tab since FR-R03.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
-
-  Future<void> _showTrackDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final token = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Track an eSIM'),
-        content: TextField(
-          key: const ValueKey('track-esim-field'),
-          controller: controller,
-          decoration: const InputDecoration(
-              labelText: 'Tracking link or token',
-              hintText: 'triptel.co/track/...'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            key: const ValueKey('track-esim-submit'),
-            onPressed: () => Navigator.of(dialogContext)
-                .pop(resolveTrackingToken(controller.text)),
-            child: const Text('Track'),
-          ),
-        ],
-      ),
-    );
-    if (token != null && context.mounted) context.push('/track/$token');
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,8 +34,7 @@ class AccountScreen extends ConsumerWidget {
     return TriptelScaffold(
       key: const ValueKey('account-tab'),
       body: switch (auth.value) {
-        AuthAuthenticated(token: final token) =>
-          _AuthedBody(token: token, onTrack: () => _showTrackDialog(context)),
+        AuthAuthenticated(token: final token) => _AuthedBody(token: token),
         _ => Padding(
             padding: const EdgeInsets.all(AppSpacing.gutter),
             child: Column(
@@ -107,10 +71,9 @@ class AccountScreen extends ConsumerWidget {
 }
 
 class _AuthedBody extends ConsumerWidget {
-  const _AuthedBody({required this.token, required this.onTrack});
+  const _AuthedBody({required this.token});
 
   final AuthToken token;
-  final VoidCallback onTrack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -212,44 +175,14 @@ class _AuthedBody extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 24),
-          Text('Support',
-              style: AppTypography.label(color: AppColors.inkMuted)),
-          const SizedBox(height: 8),
-          ListGroup(
-            children: [
-              ListRow(
-                key: const ValueKey('account-compatibility-row'),
-                icon: Icons.phone_iphone_outlined,
-                title: 'Check device compatibility',
-                onTap: () => context.push('/compatibility/devices'),
-              ),
-              ListRow(
-                key: const ValueKey('account-setup-guide-row'),
-                icon: Icons.menu_book_outlined,
-                title: 'Setup guide',
-                onTap: () => context.push('/guides/esim-setup-guide'),
-              ),
-              ListRow(
-                key: const ValueKey('account-support-row'),
-                icon: Icons.support_agent_outlined,
-                title: 'Help / Support tickets',
-                onTap: () => context.push('/support'),
-              ),
-              ListRow(
-                key: const ValueKey('account-contact-row'),
-                icon: Icons.contact_support_outlined,
-                title: 'Contact us',
-                onTap: () => showContactShortcutsSheet(context),
-              ),
-              ListRow(
-                key: const ValueKey('account-track-row'),
-                icon: Icons.location_searching,
-                title: 'Track an eSIM',
-                onTap: onTrack,
-              ),
-              // FR-L905: Android-only diagnostic (OMAPI/USB adapter
-              // hardware doesn't exist on iOS) -- never shown there.
-              if (Platform.isAndroid) ...[
+          // FR-L9xx adapter tools (rested by the user 2026-12-07, left as
+          // they were). Support rows moved to the Support tab (FR-R03).
+          if (Platform.isAndroid) ...[
+            Text('eSIM adapter',
+                style: AppTypography.label(color: AppColors.inkMuted)),
+            const SizedBox(height: 8),
+            ListGroup(
+              children: [
                 ListRow(
                   key: const ValueKey('account-adapter-diagnostic-row'),
                   icon: Icons.sim_card_outlined,
@@ -269,9 +202,9 @@ class _AuthedBody extends ConsumerWidget {
                   onTap: () => context.push('/adapter/usb'),
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 24),
+            ),
+            const SizedBox(height: 24),
+          ],
           Text('About', style: AppTypography.label(color: AppColors.inkMuted)),
           const SizedBox(height: 8),
           ListGroup(

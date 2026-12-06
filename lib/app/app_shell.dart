@@ -3,8 +3,9 @@ import 'package:go_router/go_router.dart';
 import '../core/theme/tokens.dart';
 import '../core/theme/typography.dart';
 
-/// FR-004: 4-tab shell (Home · My eSIMs · Wallet · Account). Refer lives
-/// inside Wallet/Account; Support inside Account — no separate tabs for them.
+/// FR-004 / FR-R03: 5-tab shell (Home · My eSIMs · Wallet · Support ·
+/// Account), per the screenbook's support pages (p15/p25). Refer lives
+/// inside Wallet.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -21,6 +22,11 @@ class AppShell extends StatelessWidget {
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
       label: 'Wallet'
+    ),
+    (
+      icon: Icons.chat_bubble_outline,
+      selectedIcon: Icons.chat_bubble,
+      label: 'Support'
     ),
     (icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Account'),
   ];

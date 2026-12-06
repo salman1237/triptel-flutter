@@ -18,7 +18,7 @@ which predates eSIM Access. If they disagree, the backend wins.
   `/settings/languages`; cache for offline start; splash while loading.
 - **FR-003 Maintenance gate.** `maintenance_mode == true` → blocking screen with
   support contacts and a retry button.
-- **FR-004 Bottom navigation.** 4 tabs: **Home · My eSIMs · Wallet · Account**
+- **FR-004 Bottom navigation.** *(Superseded by FR-R03: 5 tabs with Support.)* 4 tabs: **Home · My eSIMs · Wallet · Account**
   (Eskimo uses 3; Triptel needs My eSIMs as a first-class tab). Refer lives inside
   Wallet/Account; Support inside Account.
 - **FR-005 Currency display & switcher.** Convert EUR → selected currency with rates;

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triptel/features/support/presentation/support_home_screen.dart';
 import 'package:triptel/app/app_shell.dart';
 import 'package:triptel/features/account/presentation/account_screen.dart';
 import 'package:triptel/features/bootstrap/application/bootstrap_providers.dart';
@@ -76,7 +77,7 @@ Future<void> _pumpApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('FR-004: the 4-tab shell starts on Home and switches tabs',
+  testWidgets('FR-004/FR-R03: the 5-tab shell starts on Home and switches tabs',
       (tester) async {
     await _pumpApp(tester);
 
@@ -85,6 +86,7 @@ void main() {
     expect(find.byKey(const ValueKey('tab-Home')), findsOneWidget);
     expect(find.byKey(const ValueKey('tab-My eSIMs')), findsOneWidget);
     expect(find.byKey(const ValueKey('tab-Wallet')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tab-Support')), findsOneWidget);
     expect(find.byKey(const ValueKey('tab-Account')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('tab-My eSIMs')));
@@ -94,6 +96,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tab-Wallet')));
     await tester.pumpAndSettle();
     expect(find.byType(WalletScreen), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('tab-Support')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SupportHomeScreen), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('tab-Account')));
     await tester.pumpAndSettle();

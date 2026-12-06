@@ -276,111 +276,19 @@ void main() {
   });
 
   testWidgets(
-      'tapping Check device compatibility navigates to the real FR-952 '
-      'screen', (tester) async {
+      'FR-R03: support/help rows moved to the Support tab -- none left '
+      'in Account', (tester) async {
     await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
     await tester.pumpAndSettle();
-
-    final compatRow = find.byKey(const ValueKey('account-compatibility-row'));
-    await tester.ensureVisible(compatRow);
-    await tester.tap(compatRow);
-    await tester.pumpAndSettle();
-
-    expect(find.text('devices-screen-placeholder'), findsOneWidget);
-  });
-
-  testWidgets('tapping Setup guide navigates to the real FR-901 screen',
-      (tester) async {
-    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
-    await tester.pumpAndSettle();
-
-    final guideRow = find.byKey(const ValueKey('account-setup-guide-row'));
-    await tester.ensureVisible(guideRow);
-    await tester.tap(guideRow);
-    await tester.pumpAndSettle();
-
-    expect(find.text('setup-guide-screen-placeholder'), findsOneWidget);
-  });
-
-  testWidgets(
-      'tapping Help / Support tickets navigates to the real FR-1101 screen',
-      (tester) async {
-    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
-    await tester.pumpAndSettle();
-
-    final row = find.byKey(const ValueKey('account-support-row'));
-    await tester.ensureVisible(row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-
-    expect(find.text('support-screen-placeholder'), findsOneWidget);
-  });
-
-  testWidgets('tapping Contact us opens the real FR-1104 shortcuts sheet',
-      (tester) async {
-    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
-    await tester.pumpAndSettle();
-
-    final row = find.byKey(const ValueKey('account-contact-row'));
-    await tester.ensureVisible(row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Contact us'), findsWidgets);
-    expect(find.text('support@triptel.co'), findsOneWidget);
-  });
-
-  testWidgets(
-      'Track an eSIM: entering a full tracking link navigates to the real '
-      'token', (tester) async {
-    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
-    await tester.pumpAndSettle();
-
-    final trackRow = find.byKey(const ValueKey('account-track-row'));
-    await tester.ensureVisible(trackRow);
-    await tester.tap(trackRow);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byKey(const ValueKey('track-esim-field')),
-        'https://triptel.co/track/XYZ789');
-    await tester.tap(find.byKey(const ValueKey('track-esim-submit')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('track-screen-placeholder-XYZ789'), findsOneWidget);
-  });
-
-  testWidgets('Track an eSIM: entering a bare token navigates the same way',
-      (tester) async {
-    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
-    await tester.pumpAndSettle();
-
-    final trackRow = find.byKey(const ValueKey('account-track-row'));
-    await tester.ensureVisible(trackRow);
-    await tester.tap(trackRow);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-        find.byKey(const ValueKey('track-esim-field')), 'BARE123');
-    await tester.tap(find.byKey(const ValueKey('track-esim-submit')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('track-screen-placeholder-BARE123'), findsOneWidget);
-  });
-
-  testWidgets('Track an eSIM: cancelling the dialog does not navigate anywhere',
-      (tester) async {
-    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
-    await tester.pumpAndSettle();
-
-    final trackRow = find.byKey(const ValueKey('account-track-row'));
-    await tester.ensureVisible(trackRow);
-    await tester.tap(trackRow);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('account-tab')), findsOneWidget);
+    for (final key in [
+      'account-compatibility-row',
+      'account-setup-guide-row',
+      'account-support-row',
+      'account-contact-row',
+      'account-track-row',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
   });
 
   testWidgets('shows the real app version from PackageInfo', (tester) async {

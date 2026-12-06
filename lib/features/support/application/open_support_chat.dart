@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/storage/secure_store_provider.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../auth/application/auth_state.dart';
+import 'support_providers.dart';
+
+/// Guards [openSupportChat] against a rapid double-tap: without this, two
+/// taps before the first `getTickets()` call resolves would both race to
+/// push a route.
+final openingSupportChatProvider = StateProvider<bool>((ref) => false);
+
+/// FR-C904/FR-C905/FR-C908 (shared by Home and the Support tab, FR-R03):
+/// opens the signed-in user's own open ticket thread, or the compose-first
+/// "new chat" screen if none is open (anything but CLOSED counts as open).
+/// Never creates a ticket itself -- the customer's first real message does
+/// (an empty body 400s on the backend). A signed-out customer gets guest
+/// mode: the stored guest ticket if any, else a fresh guest compose, never
+/// the authed `getTickets()`.
+Future<void> openSupportChat(BuildContext context, WidgetRef ref) async {
+  if (ref.read(openingSupportChatProvider)) return;
+  ref.read(openingSupportChatProvider.notifier).state = true;
+  try {
+    final authState = ref.read(authNotifierProvider).value;
+    if (authState is! AuthAuthenticated) {
+      final guestTicketId =
+          await ref.read(secureStoreProvider).readGuestTicketId();
+      if (!context.mounted) return;
+      context.push(guestTicketId != null
+          ? '/support/guest/$guestTicketId'
+          : '/support/guest');
+      return;
+    }
+    final tickets = await ref.read(supportApiProvider).getTickets();
+    String? openTicketId;
+    for (final t in tickets) {
+      if (t.status != 'CLOSED') {
+        openTicketId = t.id;
+        break;
+      }
+    }
+    if (!context.mounted) return;
+    context.push(
+        openTicketId != null ? '/support/$openTicketId' : '/support/chat');
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(e.message)));
+  } finally {
+    ref.read(openingSupportChatProvider.notifier).state = false;
+  }
+}
