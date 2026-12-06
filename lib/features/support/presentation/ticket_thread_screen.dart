@@ -12,6 +12,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/storage/secure_store_provider.dart';
 import '../../catalog/application/catalog_providers.dart';
 import '../../checkout/presentation/checkout_review_screen.dart';
 import '../../support_chat/application/support_chat_providers.dart';
@@ -54,10 +55,18 @@ const _typingSendThrottle = Duration(seconds: 2);
 /// (`SupportApi.createTicket`, never an empty body); this screen then
 /// continues as the live thread for the new id, same as if it had been
 /// opened with one from the start.
+///
+/// FR-C908: [isGuest] true is the same compose-first/live-thread shape for
+/// a signed-out customer, routed through the guest endpoints (own ticket
+/// create/reply/load, own socket auth via the stored guest token) instead
+/// of the authed ones -- never both at once, so nothing here reads
+/// [ticketId] and [isGuest] in a way that would mix a guest ticket id with
+/// an authed call or vice versa.
 class TicketThreadScreen extends ConsumerStatefulWidget {
-  const TicketThreadScreen({super.key, this.ticketId});
+  const TicketThreadScreen({super.key, this.ticketId, this.isGuest = false});
 
   final String? ticketId;
+  final bool isGuest;
 
   @override
   ConsumerState<TicketThreadScreen> createState() => _TicketThreadScreenState();
@@ -65,6 +74,7 @@ class TicketThreadScreen extends ConsumerStatefulWidget {
 
 class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   final _replyController = TextEditingController();
+  final _guestEmailController = TextEditingController();
   final _scrollController = ScrollController();
   final List<String> _attachmentPaths = [];
   final List<SupportMessage> _liveMessages = [];
@@ -92,7 +102,9 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   }
 
   void _connectSocket(String ticketId) {
-    final socket = ref.read(supportSocketProvider(ticketId));
+    final socket = widget.isGuest
+        ? ref.read(guestSupportSocketProvider(ticketId))
+        : ref.read(supportSocketProvider(ticketId));
     _socketSub?.cancel();
     _socketSub = socket.events.listen(_onSocketEvent);
   }
@@ -119,7 +131,13 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
         // The socket is never the only source of truth (API.md section
         // 12) -- re-fetch to catch anything sent while disconnected.
         final id = _currentTicketId;
-        if (id != null) ref.invalidate(supportTicketProvider(id));
+        if (id != null) {
+          if (widget.isGuest) {
+            ref.invalidate(supportGuestTicketProvider(id));
+          } else {
+            ref.invalidate(supportTicketProvider(id));
+          }
+        }
       case SupportSocketStatusChanged():
         break; // no connection-status UI for this FR
     }
@@ -134,7 +152,10 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       return;
     }
     _lastTypingSentAt = now;
-    ref.read(supportSocketProvider(id)).sendTyping();
+    final socket = widget.isGuest
+        ? ref.read(guestSupportSocketProvider(id))
+        : ref.read(supportSocketProvider(id));
+    socket.sendTyping();
   }
 
   void _scrollToBottom() {
@@ -154,6 +175,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     _typingClearTimer?.cancel();
     _replyController.removeListener(_onReplyTextChanged);
     _replyController.dispose();
+    _guestEmailController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -171,8 +193,12 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   /// FR-C903: a picker over the user's own orders or the catalog --
   /// `shared_order_id`/`shared_product_id` are mutually exclusive
   /// (API.md section 12), so picking one always replaces the other.
+  /// FR-C908: a guest can share a package but never an order (order
+  /// ownership can't be verified without an account) -- the picker hides
+  /// its own "My orders" tab in that case.
   Future<void> _pickShare() async {
-    final selection = await showSharePickerSheet(context);
+    final selection =
+        await showSharePickerSheet(context, isGuest: widget.isGuest);
     if (selection != null) setState(() => _pendingShare = selection);
   }
 
@@ -201,6 +227,19 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     try {
       if (ticketId == null) {
         await _createTicketFromFirstMessage();
+      } else if (widget.isGuest) {
+        final share = _pendingShare;
+        final token = await ref.read(secureStoreProvider).readGuestToken();
+        await ref.read(supportApiProvider).replyToGuestTicket(
+              ticketId,
+              guestToken: token!,
+              body: _replyController.text.trim(),
+              filePaths: List.of(_attachmentPaths),
+              sharedProductId: share is ShareProductSelection
+                  ? share.package.productId
+                  : null,
+            );
+        ref.invalidate(supportGuestTicketProvider(ticketId));
       } else {
         final share = _pendingShare;
         await ref.read(supportApiProvider).replyToTicket(
@@ -234,13 +273,37 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   /// real ticket (`body` is never empty here -- guarded in [_reply]) --
   /// `subject` is the message's first line, cut to 60 chars, or the
   /// generic fallback when that first line is too short to be a useful
-  /// subject on its own.
+  /// subject on its own. FR-C908: a guest mints a session token first (if
+  /// none is stored yet -- nothing is created server-side until a ticket
+  /// is, API.md section 12) and persists the resulting ticket id as the
+  /// one active guest conversation.
   Future<void> _createTicketFromFirstMessage() async {
     final text = _replyController.text.trim();
     final firstLine = text.split('\n').first.trim();
     final subject = firstLine.length >= 3
         ? (firstLine.length > 60 ? firstLine.substring(0, 60) : firstLine)
         : 'Chat with Support';
+    if (widget.isGuest) {
+      final secureStore = ref.read(secureStoreProvider);
+      var token = await secureStore.readGuestToken();
+      if (token == null) {
+        token = await ref.read(supportApiProvider).startGuestSession();
+        await secureStore.saveGuestToken(token);
+      }
+      final created = await ref.read(supportApiProvider).createGuestTicket(
+            guestToken: token,
+            subject: subject,
+            body: text,
+            category: 'OTHER',
+            guestEmail: _guestEmailController.text.trim(),
+            filePaths: List.of(_attachmentPaths),
+          );
+      await secureStore.saveGuestTicketId(created.id);
+      if (!mounted) return;
+      setState(() => _ticketId = created.id);
+      _connectSocket(created.id);
+      return;
+    }
     final created = await ref.read(supportApiProvider).createTicket(
           subject: subject,
           body: text,
@@ -254,6 +317,9 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   }
 
   Future<void> _close() async {
+    // FR-C908: no guest close endpoint exists (API.md section 12) -- the
+    // Close button is never shown in guest mode, this is just a guard.
+    if (widget.isGuest) return;
     final ticketId = _currentTicketId;
     if (ticketId == null) return;
     setState(() => _closing = true);
@@ -281,6 +347,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
         scrollable: false,
         body: _NewChatCompose(
           replyController: _replyController,
+          guestEmailController: widget.isGuest ? _guestEmailController : null,
           attachmentPaths: _attachmentPaths,
           sending: _sending,
           error: _error,
@@ -291,10 +358,16 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       );
     }
 
-    final ticketAsync = ref.watch(supportTicketProvider(ticketId));
+    final ticketAsync = widget.isGuest
+        ? ref.watch(supportGuestTicketProvider(ticketId))
+        : ref.watch(supportTicketProvider(ticketId));
     // Keeps the autoDispose socket alive (and connected) for as long as
     // this screen is on-screen; torn down automatically once it isn't.
-    ref.watch(supportSocketProvider(ticketId));
+    if (widget.isGuest) {
+      ref.watch(guestSupportSocketProvider(ticketId));
+    } else {
+      ref.watch(supportSocketProvider(ticketId));
+    }
 
     return TriptelScaffold(
       key: const ValueKey('ticket-thread-screen'),
@@ -317,12 +390,16 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
             onPickShare: _pickShare,
             onClearShare: _clearShare,
             onReply: _reply,
-            onClose: _close,
+            // FR-C908: no guest close endpoint exists -- omit the button
+            // entirely rather than show one that would just error.
+            onClose: widget.isGuest ? null : _close,
           ),
         AsyncError() => Center(
             child: ErrorState(
               message: "We couldn't load this ticket.",
-              onRetry: () => ref.invalidate(supportTicketProvider(ticketId)),
+              onRetry: () => widget.isGuest
+                  ? ref.invalidate(supportGuestTicketProvider(ticketId))
+                  : ref.invalidate(supportTicketProvider(ticketId)),
             ),
           ),
         _ => const Center(child: CircularProgressIndicator()),
@@ -339,6 +416,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
 class _NewChatCompose extends StatelessWidget {
   const _NewChatCompose({
     required this.replyController,
+    this.guestEmailController,
     required this.attachmentPaths,
     required this.sending,
     required this.error,
@@ -348,6 +426,10 @@ class _NewChatCompose extends StatelessWidget {
   });
 
   final TextEditingController replyController;
+
+  /// FR-C908: non-null only in guest mode -- shows an "Email (optional)"
+  /// field above the reply row on the guest's first message.
+  final TextEditingController? guestEmailController;
   final List<String> attachmentPaths;
   final bool sending;
   final String? error;
@@ -373,6 +455,15 @@ class _NewChatCompose extends StatelessWidget {
             ),
           ),
         ),
+        if (guestEmailController != null) ...[
+          TextField(
+            key: const ValueKey('ticket-guest-email-field'),
+            controller: guestEmailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(hintText: 'Email (optional)'),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (error != null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -469,7 +560,10 @@ class _Thread extends StatelessWidget {
   final VoidCallback onPickShare;
   final VoidCallback onClearShare;
   final VoidCallback onReply;
-  final VoidCallback onClose;
+
+  /// FR-C908: `null` in guest mode (no close endpoint exists) -- the
+  /// Close button is omitted rather than shown disabled or error-prone.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -641,13 +735,15 @@ class _Thread extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          PillButton(
-            key: const ValueKey('ticket-close-button'),
-            label: closing ? 'Closing...' : 'Close ticket',
-            variant: PillButtonVariant.secondary,
-            onPressed: closing ? null : onClose,
-          ),
+          if (onClose != null) ...[
+            const SizedBox(height: 8),
+            PillButton(
+              key: const ValueKey('ticket-close-button'),
+              label: closing ? 'Closing...' : 'Close ticket',
+              variant: PillButtonVariant.secondary,
+              onPressed: closing ? null : onClose,
+            ),
+          ],
         ],
         const SizedBox(height: 12),
       ],

@@ -173,6 +173,19 @@ final appRouter = GoRouter(
       builder: (context, state) => const TicketThreadScreen(),
     ),
     GoRoute(
+      // FR-C908: a signed-out customer's guest chat -- compose-first (no
+      // active guest ticket id stored yet) or resume one. Declared before
+      // '/support/:id' so the static 'guest' segment isn't swallowed by
+      // that dynamic route, same reasoning as '/support/chat' above.
+      path: '/support/guest',
+      builder: (context, state) => const TicketThreadScreen(isGuest: true),
+    ),
+    GoRoute(
+      path: '/support/guest/:id',
+      builder: (context, state) => TicketThreadScreen(
+          ticketId: state.pathParameters['id']!, isGuest: true),
+    ),
+    GoRoute(
       path: '/support/:id',
       builder: (context, state) =>
           TicketThreadScreen(ticketId: state.pathParameters['id']!),

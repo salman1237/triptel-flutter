@@ -51,6 +51,43 @@ abstract class SupportApi {
   /// `GET /support/categories` (public). `PARTNER` is filtered out of the
   /// result -- hidden in this customer app.
   Future<List<SupportCategory>> getCategories();
+
+  /// FR-C908: `POST /support/guest/session` (public, no body) -- mints a
+  /// new guest identity. Nothing is created server-side until a ticket is
+  /// (API.md section 12); the caller persists the returned token itself.
+  Future<String> startGuestSession();
+
+  /// `POST /support/guest/tickets` (public, multipart). No `order_id`/
+  /// `sharedOrderId` for guests -- order ownership can't be verified
+  /// without an account (API.md section 12), so this never takes one.
+  Future<SupportTicket> createGuestTicket({
+    required String guestToken,
+    required String subject,
+    required String body,
+    required String category,
+    String? guestEmail,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  });
+
+  /// `POST /support/guest/tickets/{id}/messages` (public, multipart).
+  Future<SupportTicket> replyToGuestTicket(
+    String id, {
+    required String guestToken,
+    required String body,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  });
+
+  /// `GET /support/guest/tickets/{id}?guest_token=` (public) -- a wrong
+  /// token or someone else's ticket 404s, same as "doesn't exist"
+  /// (API.md section 12), surfaced as a normal [ApiException].
+  Future<SupportTicket> getGuestTicket(String id, {required String guestToken});
+
+  /// FR-C909: `POST /support/guest/claim` (auth, multipart) -- moves every
+  /// ticket [guestToken] owns onto the signed-in account. Call once right
+  /// after sign-in, fire-and-forget; never block sign-in on it.
+  Future<int> claimGuestTickets(String guestToken);
 }
 
 class SupportApiImpl implements SupportApi {
@@ -138,5 +175,82 @@ class SupportApiImpl implements SupportApi {
         .where((c) => (c as Map<String, dynamic>)['value'] != 'PARTNER')
         .map((c) => SupportCategory.fromJson(c as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<String> startGuestSession() async {
+    final response = await _client.post('/support/guest/session');
+    return (response as Map<String, dynamic>)['guest_token'] as String;
+  }
+
+  @override
+  Future<SupportTicket> createGuestTicket({
+    required String guestToken,
+    required String subject,
+    required String body,
+    required String category,
+    String? guestEmail,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) async {
+    final response = await _client.post(
+      '/support/guest/tickets',
+      data: FormData.fromMap({
+        'guest_token': guestToken,
+        'subject': subject,
+        'body': body,
+        'category': category,
+        if (guestEmail != null && guestEmail.isNotEmpty)
+          'guest_email': guestEmail,
+        if (sharedProductId != null) 'shared_product_id': sharedProductId,
+        if (filePaths.isNotEmpty)
+          'files': [
+            for (final path in filePaths) await MultipartFile.fromFile(path),
+          ],
+      }),
+    );
+    return SupportTicket.fromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<SupportTicket> replyToGuestTicket(
+    String id, {
+    required String guestToken,
+    required String body,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) async {
+    final response = await _client.post(
+      '/support/guest/tickets/$id/messages',
+      data: FormData.fromMap({
+        'guest_token': guestToken,
+        'body': body,
+        if (sharedProductId != null) 'shared_product_id': sharedProductId,
+        if (filePaths.isNotEmpty)
+          'files': [
+            for (final path in filePaths) await MultipartFile.fromFile(path),
+          ],
+      }),
+    );
+    return SupportTicket.fromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<SupportTicket> getGuestTicket(String id,
+      {required String guestToken}) async {
+    final response = await _client.get(
+      '/support/guest/tickets/$id',
+      query: {'guest_token': guestToken},
+    );
+    return SupportTicket.fromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<int> claimGuestTickets(String guestToken) async {
+    final response = await _client.post(
+      '/support/guest/claim',
+      data: FormData.fromMap({'guest_token': guestToken}),
+    );
+    return (response as Map<String, dynamic>)['claimed'] as int;
   }
 }

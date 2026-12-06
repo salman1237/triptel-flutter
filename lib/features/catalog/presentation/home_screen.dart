@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/money/currency_pill_switcher.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/storage/secure_store_provider.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
@@ -23,19 +24,33 @@ import 'home_usage_card.dart';
 /// `_sending`/`_closing` flags already guard against for its buttons.
 final _openingSupportChatProvider = StateProvider<bool>((ref) => false);
 
-/// FR-C904/FR-C905: opens the signed-in user's own open ticket thread
-/// (FR-C902, live chat), or FR-C905's compose-first "new chat" screen if
-/// none is open (anything but CLOSED counts as open -- a RESOLVED/
-/// ANSWERED ticket can still be replied to, same rule `TicketThreadScreen`
-/// itself uses). Never calls `createTicket` from here anymore: that used
-/// to send `body: ''`, which the backend 400s on ("Write a message or
-/// attach a file.") for any customer with no open ticket -- confirmed
-/// live on beta 2026-12-06. The real ticket is now only ever created by
-/// the customer's own first message, inside the compose-first screen.
+/// FR-C904/FR-C905/FR-C908: opens the signed-in user's own open ticket
+/// thread (FR-C902, live chat), or FR-C905's compose-first "new chat"
+/// screen if none is open (anything but CLOSED counts as open -- a
+/// RESOLVED/ANSWERED ticket can still be replied to, same rule
+/// `TicketThreadScreen` itself uses). Never calls `createTicket` from here
+/// anymore: that used to send `body: ''`, which the backend 400s on
+/// ("Write a message or attach a file.") for any customer with no open
+/// ticket -- confirmed live on beta 2026-12-06. The real ticket is now
+/// only ever created by the customer's own first message, inside the
+/// compose-first screen. A signed-out customer gets guest mode instead of
+/// a login wall (FR-C908): resumes the one stored active guest ticket if
+/// there is one, else starts a fresh guest compose -- no `getTickets()`
+/// call at all, since that endpoint is authed.
 Future<void> _openSupportChat(BuildContext context, WidgetRef ref) async {
   if (ref.read(_openingSupportChatProvider)) return;
   ref.read(_openingSupportChatProvider.notifier).state = true;
   try {
+    final authState = ref.read(authNotifierProvider).value;
+    if (authState is! AuthAuthenticated) {
+      final guestTicketId =
+          await ref.read(secureStoreProvider).readGuestTicketId();
+      if (!context.mounted) return;
+      context.push(guestTicketId != null
+          ? '/support/guest/$guestTicketId'
+          : '/support/guest');
+      return;
+    }
     final tickets = await ref.read(supportApiProvider).getTickets();
     String? openTicketId;
     for (final t in tickets) {
@@ -96,16 +111,14 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             const CompatibilityPromoCard(),
-            if (authState is AuthAuthenticated) ...[
-              const SizedBox(height: 12),
-              PillButton(
-                key: const ValueKey('home-chat-with-support'),
-                label: 'Chat with Support',
-                variant: PillButtonVariant.secondary,
-                onPressed:
-                    openingChat ? null : () => _openSupportChat(context, ref),
-              ),
-            ],
+            const SizedBox(height: 12),
+            PillButton(
+              key: const ValueKey('home-chat-with-support'),
+              label: 'Chat with Support',
+              variant: PillButtonVariant.secondary,
+              onPressed:
+                  openingChat ? null : () => _openSupportChat(context, ref),
+            ),
             const SizedBox(height: 20),
             Text('Popular destinations', style: AppTypography.headline()),
             const SizedBox(height: 12),

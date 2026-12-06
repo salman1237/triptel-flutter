@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:triptel/core/network/api_exception.dart';
+import 'package:triptel/core/storage/secure_store.dart';
 import 'package:triptel/core/theme/tokens.dart';
 import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/support/application/support_attachment_opener.dart';
@@ -47,8 +48,13 @@ SupportTicket _ticket({
     );
 
 class _FakeSupportApi implements SupportApi {
-  _FakeSupportApi({SupportTicket? ticket, this.replyError, this.createError})
-      : ticket = ticket ?? _ticket();
+  _FakeSupportApi({
+    SupportTicket? ticket,
+    this.replyError,
+    this.createError,
+    this.guestCreateError,
+    this.startGuestSessionToken = 'guest-token-1',
+  }) : ticket = ticket ?? _ticket();
   SupportTicket ticket;
   final ApiException? replyError;
   final ApiException? createError;
@@ -64,6 +70,22 @@ class _FakeSupportApi implements SupportApi {
   String? lastCreateBody;
   List<String>? lastCreateFiles;
   SupportTicket? createdTicket;
+
+  // FR-C908: guest (signed-out) chat.
+  final ApiException? guestCreateError;
+  final String startGuestSessionToken;
+  int startGuestSessionCalls = 0;
+  int createGuestTicketCalls = 0;
+  String? lastGuestToken;
+  String? lastGuestSubject;
+  String? lastGuestBody;
+  String? lastGuestEmail;
+  SupportTicket? createdGuestTicket;
+  int replyToGuestTicketCalls = 0;
+  String? lastGuestReplyBody;
+  String? lastGuestReplySharedProductId;
+  int claimGuestTicketsCalls = 0;
+  String? lastClaimedGuestToken;
 
   @override
   Future<SupportTicket> getTicket(String id) async =>
@@ -164,6 +186,96 @@ class _FakeSupportApi implements SupportApi {
 
   @override
   Future<List<SupportCategory>> getCategories() => throw UnimplementedError();
+
+  @override
+  Future<String> startGuestSession() async {
+    startGuestSessionCalls++;
+    return startGuestSessionToken;
+  }
+
+  @override
+  Future<SupportTicket> createGuestTicket({
+    required String guestToken,
+    required String subject,
+    required String body,
+    required String category,
+    String? guestEmail,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) async {
+    createGuestTicketCalls++;
+    lastGuestToken = guestToken;
+    lastGuestSubject = subject;
+    lastGuestBody = body;
+    lastGuestEmail = guestEmail;
+    if (guestCreateError != null) throw guestCreateError!;
+    createdGuestTicket = SupportTicket(
+      id: 'new-guest-ticket-1',
+      reference: 'TKT-GUEST-1',
+      subject: subject,
+      category: category,
+      status: 'OPEN',
+      messages: [
+        SupportMessage(
+          id: 'gm-first',
+          body: body,
+          isStaff: false,
+          author: 'You',
+          createdAt: DateTime.utc(2026, 12, 6),
+          attachments: const [],
+        ),
+      ],
+    );
+    return createdGuestTicket!;
+  }
+
+  @override
+  Future<SupportTicket> replyToGuestTicket(
+    String id, {
+    required String guestToken,
+    required String body,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) async {
+    replyToGuestTicketCalls++;
+    lastGuestToken = guestToken;
+    lastGuestReplyBody = body;
+    lastGuestReplySharedProductId = sharedProductId;
+    ticket = SupportTicket(
+      id: ticket.id,
+      reference: ticket.reference,
+      subject: ticket.subject,
+      category: ticket.category,
+      status: ticket.status,
+      messages: [
+        ...?ticket.messages,
+        SupportMessage(
+          id: 'gm-new',
+          body: body,
+          isStaff: false,
+          author: 'You',
+          createdAt: DateTime.utc(2026, 11, 18),
+          attachments: const [],
+          messageType: sharedProductId != null ? 'PRODUCT_SHARE' : 'TEXT',
+        ),
+      ],
+    );
+    return ticket;
+  }
+
+  @override
+  Future<SupportTicket> getGuestTicket(String id,
+          {required String guestToken}) async =>
+      (createdGuestTicket != null && createdGuestTicket!.id == id)
+          ? createdGuestTicket!
+          : ticket;
+
+  @override
+  Future<int> claimGuestTickets(String guestToken) async {
+    claimGuestTicketsCalls++;
+    lastClaimedGuestToken = guestToken;
+    return 1;
+  }
 }
 
 /// FR-C907: a minimal fake for Buy Now's `catalogApi.getProduct(id)` call.
@@ -1123,6 +1235,153 @@ void main() {
 
       expect(find.text('That package is no longer available.'), findsOneWidget);
       expect(find.byType(TicketThreadScreen), findsOneWidget);
+    });
+  });
+
+  group('FR-C908: guest (signed-out) chat', () {
+    Widget guestApp(_FakeSupportApi api, {String? ticketId}) => ProviderScope(
+          overrides: [
+            supportApiProvider.overrideWithValue(api),
+            myEsimsProvider.overrideWith((ref) async => const []),
+            featuredPackagesProvider.overrideWith((ref) async => const []),
+          ],
+          child: MaterialApp(
+            home: TicketThreadScreen(ticketId: ticketId, isGuest: true),
+          ),
+        );
+
+    testWidgets('compose mode shows an email (optional) field', (tester) async {
+      await tester.pumpWidget(guestApp(_FakeSupportApi()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('ticket-guest-email-field')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'a guest with no stored token mints one, then creates the real '
+        'guest ticket and continues as its live thread', (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(guestApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'Hi, I need help');
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-guest-email-field')),
+          'guest@example.com');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.startGuestSessionCalls, 1);
+      expect(api.createGuestTicketCalls, 1);
+      expect(api.lastGuestToken, 'guest-token-1');
+      expect(api.lastGuestBody, 'Hi, I need help');
+      expect(api.lastGuestEmail, 'guest@example.com');
+      // Continues as the live thread for the new guest ticket -- no more
+      // compose placeholder (subject == body here, so the text shows
+      // twice: the thread title and the message bubble), no Close button
+      // (no guest close endpoint).
+      expect(find.byKey(const ValueKey('new-chat-placeholder')), findsNothing);
+      expect(find.text('Hi, I need help'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('ticket-close-button')), findsNothing);
+    });
+
+    testWidgets(
+        'a guest with an already-stored token reuses it, never '
+        'mints a second one', (tester) async {
+      await SecureStore().saveGuestToken('existing-guest-token');
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(guestApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'Still need help');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.startGuestSessionCalls, 0);
+      expect(api.lastGuestToken, 'existing-guest-token');
+    });
+
+    testWidgets(
+        'resuming an existing guest ticket loads it via the guest '
+        'endpoint, with no Close button', (tester) async {
+      await SecureStore().saveGuestToken('existing-guest-token');
+      final api = _FakeSupportApi(
+        ticket: _ticket(messages: [
+          SupportMessage(
+            id: 'm1',
+            body: 'Earlier guest message',
+            isStaff: false,
+            author: 'You',
+            createdAt: DateTime.utc(2026, 12, 6),
+            attachments: const [],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(guestApp(api, ticketId: _ticketId));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Earlier guest message'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ticket-close-button')), findsNothing);
+    });
+
+    testWidgets(
+        'replying on an existing guest ticket calls the guest '
+        'reply endpoint, never the authed one', (tester) async {
+      await SecureStore().saveGuestToken('existing-guest-token');
+      final api = _FakeSupportApi(ticket: _ticket());
+      await tester.pumpWidget(guestApp(api, ticketId: _ticketId));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'A follow-up');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.replyToGuestTicketCalls, 1);
+      expect(api.lastGuestReplyBody, 'A follow-up');
+      expect(api.lastReplyBody, isNull); // the authed replyToTicket, unused
+    });
+
+    testWidgets(
+        'the share picker hides the "My orders" tab -- a guest can share a '
+        'package but never an order', (tester) async {
+      await SecureStore().saveGuestToken('existing-guest-token');
+      final api = _FakeSupportApi(ticket: _ticket());
+      await tester.pumpWidget(guestApp(api, ticketId: _ticketId));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-share-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('share-picker-tabs')), findsNothing);
+      expect(find.text('No packages available.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a real server error on guest ticket creation shows the real '
+        'message and stays in compose mode, not crashed', (tester) async {
+      final api = _FakeSupportApi(
+        startGuestSessionToken: 'fresh-guest-token',
+        guestCreateError: const ApiException(
+            statusCode: 400, message: 'Write a message or attach a file.'),
+      );
+      await tester.pumpWidget(guestApp(api));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'Hello');
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-send-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Write a message or attach a file.'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('new-chat-placeholder')), findsOneWidget);
+      // The session token is still minted (and would be reused on retry)
+      // even though ticket creation itself failed.
+      expect(api.lastGuestToken, 'fresh-guest-token');
     });
   });
 

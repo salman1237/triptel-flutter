@@ -16,11 +16,14 @@ import 'package:triptel/features/esims/application/my_esims_providers.dart';
 import 'package:triptel/features/esims/data/models/esim_status.dart';
 import 'package:triptel/features/esims/data/models/my_esim.dart';
 import 'package:triptel/core/network/api_exception.dart';
+import 'package:triptel/core/storage/secure_store.dart';
 import 'package:triptel/features/support/application/support_providers.dart';
 import 'package:triptel/features/support/data/models/support_attachment.dart';
 import 'package:triptel/features/support/data/models/support_category.dart';
 import 'package:triptel/features/support/data/models/support_ticket.dart';
 import 'package:triptel/features/support/data/support_api.dart';
+
+import '../auth/secure_storage_test_mock.dart';
 
 const _countries = [
   Country(
@@ -188,6 +191,40 @@ class _FakeSupportApi implements SupportApi {
 
   @override
   Future<List<SupportCategory>> getCategories() => throw UnimplementedError();
+
+  @override
+  Future<String> startGuestSession() => throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> createGuestTicket({
+    required String guestToken,
+    required String subject,
+    required String body,
+    required String category,
+    String? guestEmail,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> replyToGuestTicket(
+    String id, {
+    required String guestToken,
+    required String body,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> getGuestTicket(String id,
+          {required String guestToken}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<int> claimGuestTickets(String guestToken) =>
+      throw UnimplementedError();
 }
 
 Widget _app({
@@ -223,6 +260,16 @@ Widget _app({
         builder: (context, state) => const Text('support-chat-placeholder'),
       ),
       GoRoute(
+        path: '/support/guest',
+        builder: (context, state) =>
+            const Text('support-guest-chat-placeholder'),
+      ),
+      GoRoute(
+        path: '/support/guest/:id',
+        builder: (context, state) => Text(
+            'support-guest-thread-placeholder-${state.pathParameters['id']}'),
+      ),
+      GoRoute(
         path: '/support/:id',
         builder: (context, state) =>
             Text('support-thread-placeholder-${state.pathParameters['id']}'),
@@ -251,6 +298,12 @@ Widget _app({
 }
 
 void main() {
+  // FR-C908: a signed-out tap into Chat with Support now reads the stored
+  // guest ticket id -- fake the plugin channel so these tests don't touch
+  // a real keychain/keystore (same pattern ticket_thread_screen_test.dart
+  // already uses).
+  setUp(installFakeSecureStorage);
+
   testWidgets('shows popular destinations from the provider', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -305,7 +358,12 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Japan'));
+    // FR-C908's always-visible Chat with Support button pushed this row
+    // below the default test viewport -- scroll it into view first.
+    final japanRow = find.text('Japan');
+    await tester.ensureVisible(japanRow);
+    await tester.pumpAndSettle();
+    await tester.tap(japanRow);
     await tester.pumpAndSettle();
 
     expect(find.text('plans-placeholder-japan'), findsOneWidget);
@@ -384,12 +442,14 @@ void main() {
   });
 
   group('FR-C904: Chat with Support', () {
-    testWidgets('is hidden when signed out', (tester) async {
+    testWidgets(
+        'FR-C908: stays visible when signed out too -- guest mode replaces '
+        'the old login wall', (tester) async {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
       expect(
-          find.byKey(const ValueKey('home-chat-with-support')), findsNothing);
+          find.byKey(const ValueKey('home-chat-with-support')), findsOneWidget);
     });
 
     testWidgets('is visible when signed in', (tester) async {
@@ -508,6 +568,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.getTicketsCalls, 1);
+    });
+  });
+
+  group('FR-C908: guest (signed-out) chat', () {
+    testWidgets(
+        'tapping it signed out with no stored guest ticket starts a fresh '
+        'guest compose -- never calls the authed getTickets', (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(_app(supportApi: api));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('home-chat-with-support')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('support-guest-chat-placeholder'), findsOneWidget);
+      expect(api.getTicketsCalls, 0);
+    });
+
+    testWidgets(
+        'tapping it signed out with a stored guest ticket id resumes that '
+        'same guest conversation', (tester) async {
+      await SecureStore().saveGuestTicketId('guest-ticket-1');
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(_app(supportApi: api));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('home-chat-with-support')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('support-guest-thread-placeholder-guest-ticket-1'),
+          findsOneWidget);
+      expect(api.getTicketsCalls, 0);
     });
   });
 }

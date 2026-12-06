@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/storage/secure_store_provider.dart';
 import '../../bootstrap/application/bootstrap_providers.dart';
 import '../data/models/support_category.dart';
 import '../data/models/support_ticket.dart';
@@ -23,4 +24,17 @@ final supportCategoriesProvider = FutureProvider<List<SupportCategory>>((ref) {
 final supportTicketProvider =
     FutureProvider.family<SupportTicket, String>((ref, id) {
   return ref.watch(supportApiProvider).getTicket(id);
+});
+
+/// FR-C908: a single guest ticket's full thread (`GET
+/// /support/guest/tickets/{id}?guest_token=`) -- reads the stored guest
+/// token itself so call sites only need the ticket id, same shape as
+/// [supportTicketProvider]. A missing token (shouldn't happen -- nothing
+/// opens this without one) throws, surfacing as the screen's own error
+/// state rather than a confusing 404.
+final supportGuestTicketProvider =
+    FutureProvider.family<SupportTicket, String>((ref, id) async {
+  final token = await ref.watch(secureStoreProvider).readGuestToken();
+  if (token == null) throw StateError('No guest session for ticket $id');
+  return ref.watch(supportApiProvider).getGuestTicket(id, guestToken: token);
 });

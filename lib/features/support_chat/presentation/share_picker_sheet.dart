@@ -27,8 +27,11 @@ class ShareProductSelection extends ShareSelection {
 /// FR-C903: a picker over the user's own `GET /orders/my-esims`-backed
 /// orders or the catalog (here: `GET /catalog/featured`'s curated global
 /// packages -- the same list already fetched for FR-202b's explore sheet,
-/// not a new catalog-search flow).
-Future<ShareSelection?> showSharePickerSheet(BuildContext context) {
+/// not a new catalog-search flow). FR-C908: [isGuest] hides the "My
+/// orders" tab entirely -- order ownership can't be verified without an
+/// account, and the backend refuses a guest's `shared_order_id` anyway.
+Future<ShareSelection?> showSharePickerSheet(BuildContext context,
+    {bool isGuest = false}) {
   return showModalBottomSheet<ShareSelection>(
     context: context,
     backgroundColor: AppColors.surface,
@@ -37,12 +40,14 @@ Future<ShareSelection?> showSharePickerSheet(BuildContext context) {
       borderRadius:
           BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
     ),
-    builder: (context) => const SharePickerSheet(),
+    builder: (context) => SharePickerSheet(isGuest: isGuest),
   );
 }
 
 class SharePickerSheet extends ConsumerStatefulWidget {
-  const SharePickerSheet({super.key});
+  const SharePickerSheet({super.key, this.isGuest = false});
+
+  final bool isGuest;
 
   @override
   ConsumerState<SharePickerSheet> createState() => _SharePickerSheetState();
@@ -62,17 +67,24 @@ class _SharePickerSheetState extends ConsumerState<SharePickerSheet> {
           children: [
             Text('Share with support', style: AppTypography.headline()),
             const SizedBox(height: 12),
-            SegmentedPill(
-              key: const ValueKey('share-picker-tabs'),
-              options: const ['My orders', 'Packages'],
-              selectedIndex: _tab,
-              onChanged: (i) => setState(() => _tab = i),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 360,
-              child: _tab == 0 ? const _OrdersTab() : const _PackagesTab(),
-            ),
+            if (widget.isGuest)
+              const SizedBox(
+                height: 360,
+                child: _PackagesTab(),
+              )
+            else ...[
+              SegmentedPill(
+                key: const ValueKey('share-picker-tabs'),
+                options: const ['My orders', 'Packages'],
+                selectedIndex: _tab,
+                onChanged: (i) => setState(() => _tab = i),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 360,
+                child: _tab == 0 ? const _OrdersTab() : const _PackagesTab(),
+              ),
+            ],
           ],
         ),
       ),

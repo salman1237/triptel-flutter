@@ -86,6 +86,40 @@ class _FakeSupportApi implements SupportApi {
 
   @override
   Future<List<SupportCategory>> getCategories() => throw UnimplementedError();
+
+  @override
+  Future<String> startGuestSession() => throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> createGuestTicket({
+    required String guestToken,
+    required String subject,
+    required String body,
+    required String category,
+    String? guestEmail,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> replyToGuestTicket(
+    String id, {
+    required String guestToken,
+    required String body,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> getGuestTicket(String id,
+          {required String guestToken}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<int> claimGuestTickets(String guestToken) =>
+      throw UnimplementedError();
 }
 
 SupportTicket _ticket({List<SupportMessage> messages = const []}) =>
