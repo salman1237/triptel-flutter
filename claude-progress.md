@@ -1,6 +1,32 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
+`navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
+existing pending-purchase logic: reads the stored guest token, calls
+`POST /support/guest/claim` if one exists (swallowing any error -- never
+blocks or fails sign-in), then clears the guest token + ticket id either
+way. 2 new tests, non-vacuousness proven, full `test/features/auth` suite
+green, `flutter analyze` clean, `bash harness.sh verify` green (confirmed
+correctly this time -- see the exit-code-capture entry in DECISIONS.md from
+FR-C908). **Verified live on the real device against beta, and this also
+let me recover from last entry's "device left signed out" state**: created
+a fresh real guest ticket while signed out on the new build, signed back in
+via **Google** ("Continue with Google" -> `triptel.com@gmail.com`, the
+project's own test account -- the user pointed me at this after I couldn't
+find the original username/password), and the guest ticket
+(`TKT-261206-419DD`) immediately appeared at the top of the signed-in
+account's own ticket list with its AI reply intact -- the real claim
+endpoint moved it, not a fixture. **The device is now signed back in** as
+the same `triptelcom` account as before this session's FR-C908 testing
+(Google sign-in resolves to the same backend account). Committed `b95b473`,
+pushed. Committed `6f5a2a7`/`9797213` (FR-C908) and `f1939fd`/`3ec9b1a`
+(FR-C907) and `2944a6c`/`31ec15f` (FR-C906) and `09da538`/`2d9a460`
+(FR-C905) earlier this same session -- **the entire support chat v2 FR set
+(FR-C905-C909) is now built, tested, and verified live on beta.** Next
+session: read `feature_list.json` for the next `not_started` item in build
+order (nothing currently `active`).
+
 ## 2026-12-06 — FR-C908 shipped: guest (signed-out) chat. Device left signed out
 Home's "Chat with Support" no longer hides for a signed-out customer --
 `_openSupportChat` checks auth state and routes to guest mode: resumes the

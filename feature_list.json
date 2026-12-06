@@ -1385,8 +1385,14 @@
       "id": "FR-C909",
       "behavior": "Chat support: claim the guest chat into the account in navigateAfterAuth (POST /support/guest/claim, fire-and-forget, then clear the guest token)",
       "verification": "flutter test test/features/auth test/features/support_chat",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "b95b473",
+        "screens": [
+          "artifacts/fr-c909-claimed-ticket.png"
+        ],
+        "notes": "navigateAfterAuth (post_auth_navigation.dart) now fires a new _claimGuestChat(ref) -- unawaited, before its existing pending-purchase/route logic runs, so it can never block or delay sign-in. It reads the stored guest token (SecureStore.readGuestToken); if none, it's a no-op. If one exists, it calls SupportApi.claimGuestTickets(token) (POST /support/guest/claim), swallows any error (a failed claim is never retried and never surfaces to the user), then clears the guest token + ticket id either way via SecureStore.clearGuest() -- a successful claim has nothing left to resume locally, and a failed one leaves a dead token that would only 404/401 against the now-unrelated guest ticket if kept. 2 new tests in login_screen_test.dart (a stored token is claimed and cleared on sign-in; signing in with no stored token never calls claim), non-vacuousness proven via git stash revert, full test/features/auth suite green, flutter analyze clean, bash harness.sh verify green (this time confirmed correct from the start, per the exit-code-capture gotcha fixed during FR-C908). Real on-device evidence against beta: created a real guest ticket (TKT-261206-419DD) while signed out on the freshly-built app, signed back in via 'Continue with Google' (triptel.com@gmail.com, the project's own test account), and that exact guest ticket appeared at the top of the signed-in account's own ticket list immediately after sign-in, with its real AI reply intact -- the real claim endpoint moved it, not a fixture. This completes the full support chat v2 build order (FR-C905-C909), all passing."
+      }
     }
   ]
 }
