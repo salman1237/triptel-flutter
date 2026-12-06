@@ -1,6 +1,30 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — FR-C907 shipped: package lists + Buy Now from chat
+`SupportMessage` gains `sharedProducts` (`PRODUCT_LIST`); `SharedProduct`
+gains a nullable `countryName`. The old `_SharedProductCard` was refactored
+into one shared `_ProductCard` used by both `PRODUCT_SHARE` and the new
+`PRODUCT_LIST` cards, so every package card gets the same **Buy Now**
+button: re-fetches the real product via `catalogApi.getProduct(id)`, then
+pushes `/checkout/review` with `CheckoutReviewArgs`, exactly as
+`DestinationPlansScreen._goToCheckout` does -- `CheckoutReviewScreen`'s own
+existing auth gate already handles a signed-out customer (saves a
+`pendingPurchase`, resumes after login), so no new guest-chat wiring was
+needed here. New `_ProductListCards` renders a `PRODUCT_LIST` message's
+cards, first 5 then "Show all N"/"Show fewer". 9 new tests, non-vacuousness
+proven via git-stash revert, full scope (199 tests) green, verify green
+(real debug APK build). **Verified live on the real device**: asked the
+real AI ("Show me packages for Japan") in the same ticket from FR-C905/
+FR-C906's testing, got a genuine 10-card `PRODUCT_LIST` reply folded behind
+"Show all 10", tapped Buy Now on a real card, landed on the real Checkout
+screen with the correct product/price -- stopped there deliberately,
+never completed to actual payment. Committed `f1939fd`, pushed. **Next:
+FR-C908** (guest/signed-out chat -- `POST /support/guest/session` +
+`/support/guest/tickets[...]`, guest WS auth via `?token=<guest_token>`,
+`POST /support/guest/claim` on sign-in; spec in
+`docs/Functional_Requirements.md` §O2, contract in `docs/API.md` §12).
+
 ## 2026-12-06 — FR-C906 shipped: AI assistant message rendering
 `SupportMessage` gains `senderType` (`sender_type: CUSTOMER|STAFF|AI`,
 default `CUSTOMER`). The backend gives an AI message `is_staff: false`, so

@@ -1357,8 +1357,15 @@
       "id": "FR-C907",
       "behavior": "Chat support: PRODUCT_LIST messages (shared_products, first 5 + 'Show all N') and a Buy now button on every package card -> getProduct -> /checkout/review (signed-out via pendingPurchase + login resume)",
       "verification": "flutter test test/features/support test/features/support_chat test/features/checkout && bash harness.sh shot FR-C907",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "f1939fd",
+        "screens": [
+          "artifacts/fr-c907-product-list.png",
+          "artifacts/fr-c907-buy-now-checkout.png"
+        ],
+        "notes": "SupportMessage gains sharedProducts (message_type: PRODUCT_LIST, parsed from shared_products, [] on every other type); SharedProduct gains a nullable countryName (country_name). The PRODUCT_SHARE card and the new PRODUCT_LIST cards now share one _ProductCard widget (refactored out of the old _SharedProductCard) so both get the same Buy Now button -- tapping it calls catalogApi.getProduct(id) to re-fetch the real, current product (price/availability may have drifted since the card was posted), then context.push('/checkout/review', extra: CheckoutReviewArgs(...)), exactly as DestinationPlansScreen._goToCheckout does. countryName falls back to the freshly-fetched product's own titleEn when null (older messages). No new guest-chat logic was needed: CheckoutReviewScreen's own existing auth gate already saves a pendingPurchase and resumes after login for a signed-out customer. A new _ProductListCards widget renders a PRODUCT_LIST message's body then its cards, the first 5 with a 'Show all N'/'Show fewer' TextButton toggle for more than 5 (matches the web's own fold point). Card tap outside the Buy Now button still opens the destination's plans screen, unchanged. 9 new tests (2 model: SharedProduct/SupportMessage parse country_name/shared_products; 7 widget: card-per-product rendering with body text, the fold/expand/collapse toggle including re-collapse, Buy Now fetching the real product and landing on the real checkout route with the right args, a real ApiException on Buy Now showing its message and staying on the thread) plus a fix to an existing FR-C903 test whose tap-by-key target became ambiguous once the Buy Now button shares the card's space (now taps the title text instead of the card's centre). Non-vacuousness proven via git stash revert of all three implementation files -- every new test failed to compile against the old code. Full scope (199 tests across support/support_chat/checkout) green, flutter analyze clean, bash harness.sh verify green (including a real debug APK build). Real on-device evidence against beta: asked the real AI assistant ('Show me packages for Japan') in the same ticket from FR-C905/FR-C906's testing, got back a genuine PRODUCT_LIST message with 10 real package cards folded behind 'Show all 10', tapped Buy Now on the first real card ('Japan 1GB 7Days (IIJ)'), and landed on the real Checkout review screen with the correct product and price (BDT 296.10, converted from the real EUR amount) -- stopped there deliberately, never completed to actual payment (real money)."
+      }
     },
     {
       "id": "FR-C908",
