@@ -1330,8 +1330,15 @@
       "id": "FR-C905",
       "behavior": "Fix: Home 'Chat with Support' 400s for a customer with no open ticket (empty first message) -- compose-first new chat, the first real message creates the ticket",
       "verification": "flutter test test/features/catalog test/features/support test/features/support_chat && bash harness.sh shot FR-C905",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "09da538",
+        "screens": [
+          "artifacts/fr-c905-compose.png",
+          "artifacts/fr-c905-thread.png"
+        ],
+        "notes": "_openSupportChat (home_screen.dart) no longer calls createTicket at all -- it only reads getTickets() and routes to the existing open ticket ('/support/<id>') or a new '/support/chat' route (router.dart, placed before the dynamic '/support/:id' route) when none is open. TicketThreadScreen now takes an optional ticketId: when null it renders a compose-first _NewChatCompose (reuses _Thread's reply row -- text field, attachment picker, send -- but deliberately not the share-a-product button, see DECISIONS.md 2026-12-06) instead of fetching a ticket/socket. The first send calls _createTicketFromFirstMessage(): subject is the first line of the message trimmed and cut to 60 chars, or 'Chat with Support' when that first line is under 3 chars; body is the full message, never empty. On success the screen sets its own ticketId and connects the socket, continuing as a normal live thread with no navigation. 7 new tests (initial compose UI, empty-send validation, real-message ticket creation + live continuation, short-first-line fallback, long-first-line truncation, server-error stays in compose mode, attachment-only first message) plus FR-C904's tests updated to assert the new no-open-ticket routing (createTicketCalls stays 0). Full suite + flutter analyze clean, bash harness.sh verify green. Real on-device evidence against beta: closed the account's one open ticket, tapped 'Chat with Support' from Home, got the compose screen (no 400), typed a real message ('Hi I cant install my eSIM'), sent it, and it created a real ticket (TKT-261206-09992) that then showed as a normal live thread -- confirmed via a fresh re-fetch of the ticket detail (not just the optimistic UI). Incidentally also confirmed FR-C906's AI assistant is live and working: the first message's AI reply silently failed server-side (backend's documented fail-silent design in D:\\eSim\\backend\\app\\services\\ai_svc.py -- any exception talking to Azure OpenAI is caught, logged as ai_reply_failed/ai_auto_reply_failed, and returns no reply at all, by design, rather than ever posting a reply that isn't properly grounded), but a second message on the same ticket re-triggered it successfully and the AI replied live over the WebSocket -- a backend-side transient issue, not a client bug, and out of scope for this repo to fix."
+      }
     },
     {
       "id": "FR-C906",

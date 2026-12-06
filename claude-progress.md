@@ -1,6 +1,42 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-06 — FR-C905 shipped: compose-first new chat fixes Home's 400
+Fixed the confirmed-live bug: `_openSupportChat` (`home_screen.dart`) no
+longer ever calls `createTicket` itself -- it only reads `getTickets()` and
+routes to the existing open ticket, or a new `/support/chat` route when none
+is open. `TicketThreadScreen` now takes an optional `ticketId`; with none it
+renders a compose-first prompt (reusing the existing reply row, minus the
+share-a-product button -- see DECISIONS.md) and the customer's first real
+message creates the ticket (`subject` = first line, trimmed/cut to 60 chars,
+`'Chat with Support'` fallback under 3 chars; `body` = the full message),
+then continues as a normal live thread with no navigation. 7 new tests +
+updated FR-C904 coverage, full suite/analyze/verify green. **Investigated a
+reported "missing button" layout bug on-device first** (user: "Investigate
+the layout bug now") -- turned out to be a false alarm from my own tap-
+coordinate mix-up during device testing (hit a list row, not the bottom nav
+tab), not a real bug; Home renders `CompatibilityPromoCard`/currency
+pill/Chat button correctly. Verified FR-C905 live end-to-end on the real
+device against beta: closed the one open ticket, tapped "Chat with
+Support", got the compose screen (no 400), sent a real message, and it
+created a real ticket that correctly continued as a live thread (confirmed
+via a fresh re-fetch, not just optimistic UI). **Also surfaced, incidentally,
+a backend-side issue worth flagging to the `D:\eSim` backend session:** the
+AI assistant (FR-C906) silently failed to reply to that first message --
+`ai_svc.py`'s `reply()`/`maybe_auto_reply()` catch every exception talking
+to Azure OpenAI and just return nothing, by design (never post a reply
+that isn't properly grounded), but there's no retry and no error surfaced
+to the customer, so a single transient failure means the ticket just sits
+waiting with no visible explanation. A second message on the same ticket
+re-triggered it successfully. Not a client bug, not fixed here (pure client
+repo) -- logged here so whoever next touches `D:\eSim\backend`'s AI path
+sees it. Committed `09da538`, pushed. **Next: FR-C906** (AI assistant
+messages -- `sender_type: AI` rendering, "AI" badge, own bubble colour,
+`"(attachment only)"` hidden; spec already in `docs/Functional_Requirements.md`
+§O2, contract in `docs/API.md` §12) -- the AI pipeline is confirmed live and
+working on beta right now (just watched it reply for real), so this is
+ready to build and verify against real AI messages, no blocker.
+
 ## 2026-12-06 — FR-L917 parked `blocked` (deep live-USB bug, root cause not found); moving to FR-C905 per user instruction
 Spent a long live-device session chasing a real, reproducible bug: the real
 SGP.22 ES9+/ES10b download sequence (built, native JNI glue, confirm/progress/
