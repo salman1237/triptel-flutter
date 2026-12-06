@@ -35,3 +35,36 @@ left alone.
 | File | Screen | Notes |
 |---|---|---|
 | `16-client-ui-refresh-reference.png` | 8-panel app mockup (Home, Dashboard, eSIM Packages, AI Recommendations, My eSIMs, Install Guide, Support, Wallet) | Palette/card/shadow/typography already matched closely; see Design_System.md for the concrete deltas applied (hero tagline, `StatusDot`, `PromoBanner`) and the ones explicitly NOT applied (AI chat assistant, Adapter Store, Compare Plans, bottom-nav relabel, per-row usage bars where the API has no live data) and why. |
+
+## Screenbook (2026-12-07) — current design source
+`Triptel_UI_UX_Screenbook.pdf` (34 pages, the client's own concept mockups)
+**supersedes** the Eskimo layouts above wherever they conflict. Build against it
+per `../Design_System.md` §7 and `../Functional_Requirements.md` §Q. Its people,
+names, prices and numbers are illustrative — always show real API data.
+
+| Pages | Screen | FR |
+|---|---|---|
+| 01 | Welcome | FR-R04 |
+| 02 | Home dashboard | FR-R05 |
+| 03 | Browse packages | FR-R06 |
+| 04 | Package details | FR-R07 |
+| 05 | Checkout | FR-R08 |
+| 06 | My eSIMs | FR-R09 |
+| 07 | eSIM details | FR-R10 |
+| 08, 17, 18 | Install guide | FR-R11 |
+| 09 | Activate eSIM (adapter) | rested |
+| 10 | Wallet | FR-R12 |
+| 11 | Transactions | FR-R13 |
+| 12 | Refer & earn | FR-R14 |
+| 13 | My Account | FR-R15 |
+| 14 | Identity verification | FR-R16 |
+| 15, 16, 25 | Support center / help topics / support home | FR-R17 |
+| 19 | Troubleshooting | FR-R18 |
+| 20 | Device compatibility | FR-R19 |
+| 21 | FAQs | FR-R23 (blocked) |
+| 22 | Contact support | FR-R20 |
+| 23, 24, 26–31 | AI / human chat | FR-R21 |
+| 32 | Conversation history | FR-R22 |
+| 33, 34 | Support language, feedback | out of scope (no backend) |
+
+Splash: `../../assets/branding/splash_screen.mp4` (FR-R01).

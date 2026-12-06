@@ -7,7 +7,8 @@
     "Order = build order. Foundation first, then auth, then handset compatibility (checkout and install depend on it).",
     "2026-11-18: FR-C9xx (real-time support chat) are intentionally blocked, not not_started - the autonomous loop stops when it runs out of not_started/active items rather than waiting on these. Unblock only once D:\\eSim/claude-progress.md confirms the web chat backend is live on beta.",
     "2026-11-19: FR-L9xx (eSIM adapter, docs/Functional_Requirements.md section P) are intentionally blocked. Gate 1 (all items): the user's explicit go-ahead in conversation. Gate 2 (FR-L914 onward): the user confirms the lpac license plan (LGPL euicc/ only, see DECISIONS.md 2026-11-19 'eSIM adapter'). Gate 3 (FR-L910 onward, for device evidence): reader + removable eUICC + USB-host phone available. Gate 4 (FR-L917): a test activation code, or explicit OK to consume a real one. When unblocking, flip only the items whose gates are actually cleared.",
-    "2026-12-06: FR-C905-C909 (support chat v2) queued not_started after the web backend shipped the AI assistant, PRODUCT_LIST cards and guest chat live on beta (D:\\eSim\\claude-progress.md 2026-11-29). FR-C905 is a live bug (confirmed 400 on beta) - build it first among these. Contract: docs/API.md section 12."
+    "2026-12-06: FR-C905-C909 (support chat v2) queued not_started after the web backend shipped the AI assistant, PRODUCT_LIST cards and guest chat live on beta (D:\\eSim\\claude-progress.md 2026-11-29). FR-C905 is a live bug (confirmed 400 on beta) - build it first among these. Contract: docs/API.md section 12.",
+    "2026-12-07: FR-R01-FR-R23 = screenbook redesign (docs/Functional_Requirements.md section Q; source docs/design-reference/Triptel_UI_UX_Screenbook.pdf + assets/branding/splash_screen.mp4). Real API data only; mockup facts the API doesn't back are omitted. Adapter/SIM-manager screens rested by the user. FR-R23 blocked on a public FAQ endpoint in D:\\eSim\backend."
   ],
   "features": [
     {
@@ -1393,6 +1394,168 @@
         ],
         "notes": "navigateAfterAuth (post_auth_navigation.dart) now fires a new _claimGuestChat(ref) -- unawaited, before its existing pending-purchase/route logic runs, so it can never block or delay sign-in. It reads the stored guest token (SecureStore.readGuestToken); if none, it's a no-op. If one exists, it calls SupportApi.claimGuestTickets(token) (POST /support/guest/claim), swallows any error (a failed claim is never retried and never surfaces to the user), then clears the guest token + ticket id either way via SecureStore.clearGuest() -- a successful claim has nothing left to resume locally, and a failed one leaves a dead token that would only 404/401 against the now-unrelated guest ticket if kept. 2 new tests in login_screen_test.dart (a stored token is claimed and cleared on sign-in; signing in with no stored token never calls claim), non-vacuousness proven via git stash revert, full test/features/auth suite green, flutter analyze clean, bash harness.sh verify green (this time confirmed correct from the start, per the exit-code-capture gotcha fixed during FR-C908). Real on-device evidence against beta: created a real guest ticket (TKT-261206-419DD) while signed out on the freshly-built app, signed back in via 'Continue with Google' (triptel.com@gmail.com, the project's own test account), and that exact guest ticket appeared at the top of the signed-in account's own ticket list immediately after sign-in, with its real AI reply intact -- the real claim endpoint moved it, not a fixture. This completes the full support chat v2 build order (FR-C905-C909), all passing."
       }
+    },
+    {
+      "id": "FR-R01",
+      "behavior": "Video splash: splash_screen.mp4 full-bleed, muted, once; proceed when video ended AND bootstrap resolved; static-logo fallback if the video fails",
+      "verification": "flutter test test/features/bootstrap && bash harness.sh shot FR-R01",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R02",
+      "behavior": "Design system v2: gradient PillButton, FilterChips, GradientBanner, CategoryTile, DestinationCard, SectionHeader, IconTileRow, StepIndicator, SpotIllustration",
+      "verification": "flutter test test/core && bash harness.sh shot FR-R02",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R03",
+      "behavior": "Navigation v2: 5 tabs Home / My eSIMs / Wallet / Support / Account; support rows leave Account",
+      "verification": "flutter test test/app && bash harness.sh shot FR-R03",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R04",
+      "behavior": "Welcome onboarding (p01): first launch only, 3 slides, Get Started / Skip, persisted, skipped on deep links",
+      "verification": "flutter test test/features/onboarding && bash harness.sh shot FR-R04",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R05",
+      "behavior": "Home v2 (p02): greeting, search -> Browse, featured GradientBanner, Countries/Regional/Global tiles, popular DestinationCards with real From price, compact usage card",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R05",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R06",
+      "behavior": "Browse packages (p03): /browse with Countries/Regional/Global chips, search, continent chips (static ISO table)",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R06",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R07",
+      "behavior": "Package details v2 (p04): gradient hero, shape chips, horizontal plan cards, Coverage/Validity/Plan type rows, sticky Buy Now via compat gate",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R07",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R08",
+      "behavior": "Checkout v2 (p05): product card, order summary, voucher row, real pay-with list, Pay {total}; FR-302-311 logic unchanged",
+      "verification": "flutter test test/features/checkout && bash harness.sh shot FR-R08",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R09",
+      "behavior": "My eSIMs v2 (p06): All/Active/Upcoming/Expired chips, restyled cards with derived footer line, no usage bar",
+      "verification": "flutter test test/features/esims && bash harness.sh shot FR-R09",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R10",
+      "behavior": "eSIM details v2 (p07): header, usage ring card, validity card, ICCID copy, Install / Refill Data, extras in overflow",
+      "verification": "flutter test test/features/esims && bash harness.sh shot FR-R10",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R11",
+      "behavior": "Install guide v2 (p17/p18): overview + 4-step StepIndicator guide with iPhone/Android toggle from FR-901 content",
+      "verification": "flutter test test/features/guides && bash harness.sh shot FR-R11",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R12",
+      "behavior": "Wallet v2 (p10): balance card with eye + Top Up, reward card, 4 quick actions, payout/referral rows, no promo",
+      "verification": "flutter test test/features/wallet && bash harness.sh shot FR-R12",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R13",
+      "behavior": "Transactions v2 (p11): type FilterChips, Today/Yesterday/date groups, signed coloured amounts",
+      "verification": "flutter test test/features/wallet && bash harness.sh shot FR-R13",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R14",
+      "behavior": "Refer & Earn v2 (p12): illustration, real reward terms, code copy, Share Invitation, earnings row",
+      "verification": "flutter test test/features/referrals && bash harness.sh shot FR-R14",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R15",
+      "behavior": "Account v2 (p13): avatar/initials, name, email, IconTileRow settings list, KYC chip, sign out",
+      "verification": "flutter test test/features/account && bash harness.sh shot FR-R15",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R16",
+      "behavior": "Identity verification intro (p14): real KYC steps checklist, Start Verification, status variants",
+      "verification": "flutter test test/features/kyc && bash harness.sh shot FR-R16",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R17",
+      "behavior": "Support tab (p25/p15): hero, Chat with Support CTA, help search, topic tiles, AI agent card",
+      "verification": "flutter test test/features/support && bash harness.sh shot FR-R17",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R18",
+      "behavior": "Troubleshooting (p19): category chips, issue rows, issue detail steps from existing/AI-published copy",
+      "verification": "flutter test test/features/guides && bash harness.sh shot FR-R18",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R19",
+      "behavior": "Device compatibility v2 (p20): intro, Check My Device, Browse Compatible Devices (adapter row rested)",
+      "verification": "flutter test test/features/compatibility && bash harness.sh shot FR-R19",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R20",
+      "behavior": "Contact support (p22): AI / agent chat cards, email/WhatsApp/phone from /settings/public, hidden when null",
+      "verification": "flutter test test/features/support && bash harness.sh shot FR-R20",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R21",
+      "behavior": "Chat v2 (p23-p31): header with AI/Human mode, restyled bubbles + composer, AI welcome quick replies, talk-to-human handover dialog",
+      "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-R21",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R22",
+      "behavior": "Conversation history (p32): restyled ticket list, AI/agent icon, With-label, date, status chip",
+      "verification": "flutter test test/features/support && bash harness.sh shot FR-R22",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-R23",
+      "behavior": "FAQs (p21): searchable accordion with category chips over FaqArticle",
+      "verification": "flutter test test/features/support && bash harness.sh shot FR-R23",
+      "state": "blocked",
+      "evidence": null,
+      "blocked_reason": "FaqArticle is only exposed at admin-only GET /admin/faq in D:\\eSim\backend; needs a public read endpoint (active articles: id, title, body, tags) before the app can show real FAQs. Not fabricating FAQ copy client-side."
     }
   ]
 }

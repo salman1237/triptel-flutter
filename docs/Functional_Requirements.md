@@ -508,6 +508,176 @@ scheme).
 
 ---
 
+## Q. Screenbook redesign (added 2026-12-07)
+**Why:** the client sent a 34-page UI/UX screenbook
+(`docs/design-reference/Triptel_UI_UX_Screenbook.pdf`, "concept mockup,
+illustrative content") and a branded splash video
+(`assets/branding/splash_screen.mp4`, 4.5 s, 720×1560, H.264, no audio), and
+asked for the app's screens and widgets to be redesigned to match. The
+screenbook **supersedes** the Eskimo-derived patterns in
+`Design_System.md` §2/§5 wherever they conflict (see §7 there).
+
+**Rules still win over the mockups.** Every name, number, price, status and
+contact comes from the real API. Mockup copy that asserts a fact the API
+doesn't back is **omitted, not faked**: bonus/top-up promo banners, carrier
+network names and hotspot support on package pages, a fixed "$2.00" referral
+reward, sample phone numbers, a per-row data-usage bar on My eSIMs, 8 chat
+languages, star ratings. Marketing headlines that state no fact ("Travel
+Anywhere. Stay Connected.", "Need help? We're here 24/7") are the client's own
+copy and are used verbatim.
+
+**Illustrations** are composed in code from icons and token shapes
+(`SpotIllustration`): the PDF's embedded art is ~220 px per whole phone screen,
+unusable on a 1080 px device, and Design_System.md §6 forbids third-party art.
+
+**Rested (user, 2026-12-07):** adapter / SIM-manager screens — p09 "Activate
+eSIM" (scan/paste an activation code) and p20's "Use a Triptel eSIM Adapter"
+row. Existing adapter entry points stay where they are, unstyled.
+
+Page refs (pNN) are screenbook pages. Build in this order:
+
+- **FR-R01 Video splash.** `splash_screen.mp4` plays full-bleed (`BoxFit.cover`),
+  muted, once, on cold start. The app moves on when **both** the video has
+  finished **and** bootstrap (FR-002) has resolved — whichever is later. If the
+  video can't initialise, fall back to the static logo splash with no added
+  delay. Android launch theme uses the video's first-frame colour so there's no
+  white flash. New dependency `video_player` (DECISIONS.md).
+- **FR-R02 Design system v2.** Tokens + shared widgets the screenbook needs, in
+  `core/widgets/`, each with a widget test: gradient primary `PillButton`;
+  `FilterChips` (selected chip filled `primary`, white label — p03/p06/p11);
+  `GradientBanner` (p02); `CategoryTile` (tinted icon square + label, p02/p15);
+  `DestinationCard` (flag, name, optional "From" price, p02); `SectionHeader`
+  (title + "See All"); `IconTileRow` (tinted icon square, title, subtitle,
+  chevron — p10/p13/p16/p22); `StepIndicator` (numbered stepper with labels,
+  p08/p18); `SpotIllustration` (composed icon art). Design_System.md §7.
+- **FR-R03 Navigation v2.** Five tabs **Home · My eSIMs · Wallet · Support ·
+  Account** (p15/p25 — the screenbook's support pages add Support as a tab;
+  the earlier pages show four because they predate it). The Support tab hosts
+  FR-R17; Support/help rows leave Account.
+- **FR-R04 Welcome (p01).** First launch only: 3 slides (logo, headline,
+  subtitle, illustration, page dots), "Get Started" → Home, "Skip". Copy is the
+  screenbook's own (p01, p02 banner line, p25 headline). Persisted locally,
+  never shown twice; never shown when the app opens on a deep link (`/track`).
+- **FR-R05 Home v2 (p02).** Logo row with the currency pill (FR-005) on the
+  right (no bell — no notifications backend). Greeting "Hi, {first name} 👋"
+  from `/auth/me` (`full_name`, else `username`), "Hi there 👋" signed out;
+  "Where are you traveling next?"; search pill → Browse (FR-R06).
+  `GradientBanner` from `GET /catalog/featured`: "Global eSIMs for
+  {country_count}+ countries" / "Instant activation · Great prices", tap → that
+  destination; hidden when the list is empty or `country_count` is null.
+  Category tiles **Countries · Regional · Global** → Browse on that tab (no
+  "Day Pass" tile: there's no catalog-wide day-pass listing). "Popular
+  Destinations" + "See All" → Browse; horizontal `DestinationCard`s with
+  "From {min retail_price}" computed from that destination's real products
+  (shown once loaded, omitted on error). Signed-in users with an active eSIM
+  keep FR-201b's usage card, restyled compact under the greeting. Home's
+  "Chat with Support" button and compatibility promo move to the Support tab.
+- **FR-R06 Browse packages (p03).** Full screen `/browse?tab=` replacing the
+  explore bottom sheet. `FilterChips` tabs **Countries · Regional · Global**
+  (Global = `region == "Regional"` rows whose name starts with "Global";
+  Regional = the other regionals), search field, and on the Countries tab
+  continent chips **All · Asia · Europe · Americas · Africa · Oceania** from a
+  static ISO 3166 → continent table (geography, not invented data). Rows: flag
+  (globe for regionals) + name → destination. **No "From" price per row** —
+  `CountryResponse` has none and fetching ~200 destinations is not acceptable.
+- **FR-R07 Package details v2 (p04).** Gradient hero (back button, large flag
+  or globe — the API has no destination photos), "{Country} eSIM", plan-shape
+  chips (Data / Day Pass / Unlimited, only shapes that exist), horizontal
+  selectable plan cards (data label, days, price in display currency), info
+  rows **Coverage** (country, or "{n} countries" → list sheet), **Validity**,
+  **Plan type**; sticky "Buy Now" → FR-301 compatibility gate → checkout.
+  **No Network/Hotspot rows** (`coverage_networks` isn't carrier names, API.md
+  §3; hotspot isn't in the API).
+- **FR-R08 Checkout v2 (p05).** Product card (flag, title, plan), "Order
+  summary" card (price, discount, total in display currency), voucher row,
+  "Pay with" list of the **real** methods only (Triptel Wallet with its live
+  balance; ShurjoPay — cards & mobile banking), "Pay {total}" CTA, "Secure
+  payment by Triptel" footer. All FR-302–FR-311 behaviour unchanged.
+- **FR-R09 My eSIMs v2 (p06).** `FilterChips` **All · Active · Upcoming ·
+  Expired** (derived from `activated_at`/`expires_at`/status, same rules as
+  FR-401). Cards: flag, "{Country} eSIM", "{data} · {days} days", status chip,
+  footer "Ready to install" / "{n} days left" / "Expired on {date}". **No
+  usage bar** (the list endpoint carries no telemetry — Design_System.md §5).
+- **FR-R10 eSIM details v2 (p07).** Header card (flag, name, plan, status),
+  usage card (ring with % used, "{left} left of {total}" from
+  `/esims/{id}/status`), validity card (start – end, days left), ICCID with
+  copy, primary "Install / View eSIM", secondary "Refill Data" (FR-405 top-up);
+  receipt / report problem / share move to an overflow menu.
+- **FR-R11 Install guide v2 (p17, p18).** `/guides/install`: overview of 4 steps
+  (Buy · Install · Activate & set up · Connect) → step-by-step with
+  `StepIndicator` (Install · Activate · Setup · Done), iPhone/Android toggle,
+  numbered sub-steps, Back / "n of 4" / Next. Content is FR-901's existing
+  ported web copy (`esim_setup_guide_content.dart`), re-chunked into steps —
+  no new instructions. Replaces `/guides/esim-setup-guide` (route redirects).
+- **FR-R12 Wallet v2 (p10).** Main balance card with show/hide (eye) and a
+  "Top Up" pill, Reward Credit card, quick actions **Top Up · Withdraw ·
+  History · Rewards** (→ Refer), rows "Payout accounts" (FR-702) and "Referral
+  earnings" (FR-801's real figure). **No top-up bonus promo** (no campaign data).
+- **FR-R13 Transactions v2 (p11).** Ledger with `FilterChips` by real entry
+  type (All · Purchase · Top Up · Reward, plus any other type present),
+  grouped Today / Yesterday / date, type icon, signed amount (+success /
+  −danger), time.
+- **FR-R14 Refer & Earn v2 (p12).** Illustration, "Invite friends, earn
+  rewards!", subtitle with the **real** reward terms from the referrals API
+  (omitted if the API doesn't state an amount), code box with copy, "Share
+  Invitation", Referral earnings row.
+- **FR-R15 Account v2 (p13).** "My Account": avatar (`avatar_url`, else
+  initials — no camera badge, there's no avatar upload endpoint), name, email;
+  `IconTileRow` list: Identity Verification (real KYC chip), Personal
+  Information, Language, Currency, Security & Password, Legal, version, Sign
+  out. The wallet greeting card leaves Account (Wallet tab has it).
+- **FR-R16 Identity verification intro (p14).** Illustration, "Verify your
+  identity (KYC)", the **real** steps of FR-1003 (NID number, ID front, ID back
+  (optional), review — no selfie, the backend doesn't take one), "Start
+  Verification", "Your data is secure and encrypted." Status variants for
+  pending / approved / rejected.
+- **FR-R17 Support tab (p25, p15, p16).** Hero "Need help? We're here 24/7"
+  with illustration, "Chat with Support" CTA (FR-C904/C908 routing, guest
+  included), help search (filters the topics below), topic tiles **Install
+  eSIM · Troubleshoot · Device compatibility · Check data (→ My eSIMs) · My
+  conversations · Contact us**, "Ask our AI Support Agent" card → chat. A
+  FAQs tile appears only once FR-R23 is unblocked.
+- **FR-R18 Troubleshooting (p19).** `FilterChips` (All · Installation ·
+  Connection · Data), issue rows with tinted icons → issue detail with fix
+  steps. Content: FR-901's troubleshooting copy plus the backend AI
+  assistant's own published fix list (data roaming, select the eSIM for data,
+  airplane mode/restart, compatible & carrier-unlocked) — nothing new invented.
+- **FR-R19 Device compatibility v2 (p20).** Intro (illustration, "Does your
+  device support eSIM?", "Check My Device" → FR-951 result, "Browse Compatible
+  Devices" → FR-952). Adapter row omitted (rested).
+- **FR-R20 Contact support (p22).** Cards "Chat with AI Assistant" (Instant ·
+  24/7) and "Chat with a Support Agent" (opens the chat and asks for a person —
+  see FR-R21); "Other ways to reach us": Email (`support_email`), WhatsApp
+  (`support_whatsapp`), Phone (`support_phone`) from `/settings/public`, each
+  hidden when null.
+- **FR-R21 Chat v2 (p23, p24, p26–p31).** Header: avatar, "Triptel Support",
+  "AI Assistant • Online" while `ai_enabled`, else "Human Support"; human-mode
+  banner "You're now chatting with a real support agent." Restyled bubbles
+  (customer: filled `primary`, white text, right; support/AI: light, left; time
+  inside the bubble), composer (+ attach, pill field, round send). Compose-first
+  state (FR-C905/C908) becomes the AI welcome (p26): illustration, "Hi! I'm
+  Triptel AI 👋", 6 quick-reply rows whose text is sent as the first message.
+  "Talk to a human" (header menu) → handover dialog (p30) → sends "I'd like to
+  talk to a human agent." — the backend's AI guardrail hands off on exactly
+  this kind of request (`ai_svc` HAND OFF rules); no fake button state.
+  Package cards keep FR-C907 behaviour, restyled (p27) **without** a
+  "Recommended" badge (the API doesn't mark one).
+- **FR-R22 Conversation history (p32).** Ticket list restyled: AI or agent icon
+  (by `ai_enabled`), subject, "With Triptel AI" / "With Support", date, status
+  chip.
+- **FR-R23 FAQs (p21).** Searchable accordion with category chips over the
+  staff-authored `FaqArticle` set. **Blocked:** that table is only exposed at
+  admin-only `GET /admin/faq`; needs a public read endpoint (active articles:
+  id, title, body, tags) in `D:\eSim\backend` first.
+
+**Out of scope for Q (not in the API, would be fabricated):** p33 support
+language picker (the AI already replies in the customer's language; app
+language is FR-006), p34 star rating and p23 "Was this helpful?" (no feedback
+endpoint), notifications bell, avatar upload, Network/Hotspot rows, top-up
+bonus banner, per-row usage bars, a "Day Pass" home tile.
+
+---
+
 ## Traceability: web customer routes → FRs (nothing left out)
 | Web route / component | FRs |
 |---|---|

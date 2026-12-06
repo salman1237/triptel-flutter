@@ -141,6 +141,53 @@ compatibility" row almost exactly).
   signed-in-hero variant, which is `blocked` (needs FR-402/403 usage data
   the Home tab doesn't have). Not added ahead of that FR being unblocked.
 
+## 7. 2026-12-07 screenbook redesign (supersedes §2/§5 where they conflict)
+Source: [`design-reference/Triptel_UI_UX_Screenbook.pdf`](./design-reference/Triptel_UI_UX_Screenbook.pdf)
+(34 pages) + `assets/branding/splash_screen.mp4`. FRs: `Functional_Requirements.md`
+§Q (FR-R01–FR-R23). Open the matching page before building a screen.
+
+**Visual language (what changed vs. the Eskimo pass):**
+- **Light, airy screens.** No dark `night` hero on Home/Account any more:
+  pages sit on `lilac50` with white cards; colour comes from gradient banners,
+  the primary CTA and tinted icon squares. `night` stays for the splash
+  fallback and hero headers only where a page shows one (package details).
+- **Primary CTA = purple gradient** `primary → primaryBright` (left → right),
+  56 dp, pill, white bold label, optional trailing arrow (p01, p04, p05).
+  Secondary = white pill with `lilac200` border and `primary` label (p07
+  "Refill Data").
+- **Filter chips** (p03/p06/p11/p19/p21): selected = filled `primary` + white
+  label; unselected = `surface` + `line` border + `ink` label. Used for every
+  tab/filter row; `SegmentedPill` stays only for binary toggles (iPhone/Android,
+  Scan/Manual).
+- **Tinted icon squares**: 44 dp, radius 14, icon tinted with its accent at
+  12 % fill (`primary`, `sky`, `warning`, `success`, `danger`, `promo`). Rows
+  (`IconTileRow`) and tiles (`CategoryTile`) are built on it.
+- **Cards** keep radius 24 / `appCardShadow`; list rows inside one card are
+  separated by `line` dividers (p13, p16).
+- **Bottom nav** (FR-R03): 5 tabs, outlined icons, selected tab = filled icon +
+  `primary` bold label; white bar with a top hairline.
+- **Chat** (FR-R21): customer bubble filled `primary`, white text, right;
+  support bubble `surface`, AI bubble `aiBubble` (FR-C906) on the left; time
+  inside the bubble bottom-right; composer = round "+" button, pill field, round
+  `primary` send button.
+
+**New tokens:** `primaryBright #7B5CFF` (gradient end), `rewardStart #FFE7C2` /
+`rewardEnd #FFD49A` (Reward Credit card wash, p10), `bannerSky #7AC4FF` (banner
+gradient end, p02). Every other colour is an existing token.
+
+**New shared widgets (FR-R02):** `FilterChips` · `GradientBanner` ·
+`CategoryTile` · `DestinationCard` · `SectionHeader` · `IconTileRow` ·
+`StepIndicator` · `SpotIllustration`.
+
+**Illustrations:** composed in code (`SpotIllustration`: an icon on layered
+`lilac100`/`lilac200` blobs with a couple of accent dots) — the PDF's art is
+~220 px per screen and not usable, and §6 forbids third-party art.
+
+**Not taken from the mockups** (no real data behind them; FR §Q "Out of
+scope"): notifications bell, top-up bonus banner, Network/Hotspot rows,
+per-row usage bars, "Recommended" package badge, support-language picker,
+star ratings, "Was this helpful?".
+
 ## 6. Assets
 - App icon: Triptel mark from `/settings/public.favicon` (purple→sky ribbon "A"),
   not the wordmark. Splash: `night` background + white mark.

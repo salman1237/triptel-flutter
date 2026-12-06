@@ -1403,3 +1403,36 @@ success/failure -- either capture the exit code explicitly (`cmd; echo
 check `${PIPESTATUS[0]}`. This cost one full wasted install-and-device-test
 cycle before the real (trivial, 2-warning) failure was found by rerunning
 `flutter analyze` directly.
+
+## 2026-12-07 -- Screenbook redesign: scope and judgment calls (FR §Q)
+The user asked to use `splash_screen.mp4` as the splash and redesign the app's
+screens/widgets from `Triptel_UI_UX_Screenbook.pdf`, autonomously. Calls made
+while turning 34 concept pages into FRs:
+- **5 bottom tabs** (Home · My eSIMs · Wallet · Support · Account). Pages
+  02–13 show 4 tabs, pages 15/25 show 5 with Support; the support pages are the
+  newest section and give the new help center a home, so 5 wins. This reverses
+  the 2026-11-17 "no bottom-nav relabel" call, which was scoped to that
+  earlier polish-only mockup.
+- **Real data only.** The PDF is labelled "illustrative content". Omitted
+  rather than faked: bonus/promo banners, carrier networks + hotspot rows,
+  "$2.00" referral reward, sample contacts, per-row usage bars, 8-language
+  support picker, star ratings / "Was this helpful?", notifications bell,
+  avatar camera badge, "Recommended" package badge. Each would need a backend
+  field or endpoint that doesn't exist.
+- **"From" prices** only on Home's popular cards (11 destinations on beta;
+  each `GET /catalog/destinations/{slug}` is ~7-30 KB, cached per session),
+  not on the ~200-row Browse list.
+- **Continent filter** uses a static ISO 3166 → continent table:
+  `CountryResponse.region` is null for real countries. A country's continent
+  is geography, not invented data.
+- **Illustrations** composed in code -- the PDF's art is ~220 px per screen.
+- **Human handover** (p30) sends a real customer message asking for a person;
+  the backend's AI guardrail (`ai_svc` HAND OFF rules) is what hands off. No
+  client-side fake "connected to agent" state.
+- **FAQs blocked**: `FaqArticle` exists but only at admin-only `GET /admin/faq`.
+  Adding a public endpoint is backend work in `D:\eSim`, not done from here.
+- **Adapter / SIM-manager screens rested** (user, 2026-12-07): p09 and p20's
+  adapter row not built; existing adapter entry points left as they are.
+- **New dependency `video_player`** (flutter.dev's own plugin, Android + iOS)
+  for FR-R01 -- the only way to play the client's MP4 splash; no other plugin
+  added for the redesign.
