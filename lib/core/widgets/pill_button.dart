@@ -41,22 +41,48 @@ class PillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget child = switch (variant) {
-      PillButtonVariant.primary => ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.surface,
-            minimumSize: const Size.fromHeight(56),
-            shape: const StadiumBorder(),
-            elevation: 0,
-          ).copyWith(
-            backgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.pressed)
-                  ? AppColors.primaryDeep
-                  : AppColors.primary,
+      // FR-R02 (Design_System.md §7): the screenbook's CTA is a
+      // primary -> primaryBright gradient pill; disabled fades it.
+      PillButtonVariant.primary => Opacity(
+          opacity: onPressed == null ? 0.45 : 1,
+          child: DecoratedBox(
+            key: const ValueKey('pill-button-gradient'),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              gradient: const LinearGradient(
+                colors: [AppColors.primary, AppColors.primaryBright],
+              ),
+              boxShadow: onPressed == null
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.28),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+            ),
+            child: ElevatedButton(
+              onPressed: onPressed,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                disabledBackgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                foregroundColor: AppColors.surface,
+                disabledForegroundColor: AppColors.surface,
+                minimumSize: const Size.fromHeight(56),
+                shape: const StadiumBorder(),
+                elevation: 0,
+              ).copyWith(
+                overlayColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.pressed)
+                      ? AppColors.primaryDeep.withValues(alpha: 0.35)
+                      : null,
+                ),
+              ),
+              child: _labelRow(AppColors.surface),
             ),
           ),
-          child: _labelRow(AppColors.surface),
         ),
       PillButtonVariant.secondary => OutlinedButton(
           onPressed: onPressed,

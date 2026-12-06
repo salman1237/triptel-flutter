@@ -27,6 +27,17 @@ class AppColors {
   /// own ([lilac100]) so an AI reply is never visually mistaken for staff.
   static const aiBubble = Color(0xFFE3F3FE);
 
+  /// FR-R02 (screenbook, Design_System.md §7): the primary CTA's gradient
+  /// end (`primary` → `primaryBright`, left → right).
+  static const primaryBright = Color(0xFF7B5CFF);
+
+  /// FR-R02: `GradientBanner`'s gradient end (`primary` → `bannerSky`).
+  static const bannerSky = Color(0xFF7AC4FF);
+
+  /// FR-R02: the Reward Credit card's warm wash (p10), top-left → bottom-right.
+  static const rewardStart = Color(0xFFFFF1DC);
+  static const rewardEnd = Color(0xFFFFD9A8);
+
   /// Gradient pair for `PromoBanner` only (2026-11-17 UI refresh,
   /// Design_System.md §6) — a deeper shade of `warning` for real
   /// promotional offers, never used for status/warning meaning.
