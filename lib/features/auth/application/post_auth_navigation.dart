@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/checkout/pending_purchase_provider.dart';
+import '../../../core/storage/secure_store_provider.dart';
 import '../../catalog/application/catalog_providers.dart';
 import '../../checkout/presentation/checkout_review_screen.dart';
+import '../../support/application/support_providers.dart';
 import 'auth_state.dart';
 
 /// FR-106: after a real sign-in (login/register/Google), land on
@@ -17,6 +21,7 @@ Future<void> navigateAfterAuth(
   WidgetRef ref,
   AuthState state,
 ) async {
+  _claimGuestChat(ref);
   final route = postAuthRoute(state);
   if (route == '/home') {
     final pending = await ref.read(pendingPurchaseProvider.future);
@@ -41,4 +46,25 @@ Future<void> navigateAfterAuth(
     }
   }
   if (context.mounted) context.go(route);
+}
+
+/// FR-C909: a guest's chat ticket(s) move onto the signed-in account via
+/// `POST /support/guest/claim` -- fire-and-forget (never awaited by
+/// [navigateAfterAuth], never blocks or fails sign-in on it). The stored
+/// guest token/ticket id are cleared either way: a failed claim isn't
+/// retried, and the guest ticket still exists server-side either way, just
+/// not linked to this account.
+void _claimGuestChat(WidgetRef ref) {
+  unawaited(() async {
+    final secureStore = ref.read(secureStoreProvider);
+    final token = await secureStore.readGuestToken();
+    if (token == null) return;
+    try {
+      await ref.read(supportApiProvider).claimGuestTickets(token);
+    } catch (_) {
+      // Swallow -- never block/fail sign-in on this.
+    } finally {
+      await secureStore.clearGuest();
+    }
+  }());
 }

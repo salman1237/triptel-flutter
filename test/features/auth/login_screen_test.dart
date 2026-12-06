@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,13 @@ import 'package:triptel/features/catalog/data/models/country.dart';
 import 'package:triptel/features/catalog/data/models/destination.dart';
 import 'package:triptel/features/catalog/data/models/featured_package.dart';
 import 'package:triptel/features/catalog/data/models/product.dart';
+import 'package:triptel/core/storage/secure_store.dart';
 import 'package:triptel/features/checkout/presentation/checkout_review_screen.dart';
+import 'package:triptel/features/support/application/support_providers.dart';
+import 'package:triptel/features/support/data/models/support_attachment.dart';
+import 'package:triptel/features/support/data/models/support_category.dart';
+import 'package:triptel/features/support/data/models/support_ticket.dart';
+import 'package:triptel/features/support/data/support_api.dart';
 import 'secure_storage_test_mock.dart';
 
 class _FakeCatalogApi implements CatalogApi {
@@ -49,6 +56,84 @@ class _FakeCatalogApi implements CatalogApi {
     lastProductId = productId;
     return product;
   }
+}
+
+/// FR-C909: a minimal fake for the sign-in-time guest-chat claim.
+class _FakeSupportApi implements SupportApi {
+  int claimGuestTicketsCalls = 0;
+  String? lastClaimedGuestToken;
+
+  @override
+  Future<int> claimGuestTickets(String guestToken) async {
+    claimGuestTicketsCalls++;
+    lastClaimedGuestToken = guestToken;
+    return 1;
+  }
+
+  @override
+  Future<SupportTicket> createTicket({
+    required String subject,
+    required String body,
+    required String category,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<SupportTicket>> getTickets() => throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> getTicket(String id) => throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> replyToTicket(
+    String id, {
+    required String body,
+    List<String> filePaths = const [],
+    String? sharedOrderId,
+    String? sharedProductId,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> closeTicket(String id) => throw UnimplementedError();
+
+  @override
+  Future<Uint8List> downloadAttachment(SupportAttachment attachment) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<SupportCategory>> getCategories() => throw UnimplementedError();
+
+  @override
+  Future<String> startGuestSession() => throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> createGuestTicket({
+    required String guestToken,
+    required String subject,
+    required String body,
+    required String category,
+    String? guestEmail,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> replyToGuestTicket(
+    String id, {
+    required String guestToken,
+    required String body,
+    String? sharedProductId,
+    List<String> filePaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SupportTicket> getGuestTicket(String id,
+          {required String guestToken}) =>
+      throw UnimplementedError();
 }
 
 final _noGoogleBootstrap = BootstrapData(
@@ -111,7 +196,8 @@ class _FakeAuthApi implements AuthApi {
   Future<void> updatePhone(String phone) => throw UnimplementedError();
 }
 
-Widget _testApp({AuthApi? authApi, CatalogApi? catalogApi}) {
+Widget _testApp(
+    {AuthApi? authApi, CatalogApi? catalogApi, SupportApi? supportApi}) {
   final router = GoRouter(
     initialLocation: '/login',
     routes: [
@@ -144,6 +230,7 @@ Widget _testApp({AuthApi? authApi, CatalogApi? catalogApi}) {
       bootstrapProvider.overrideWith((ref) async => _noGoogleBootstrap),
       if (authApi != null) authApiProvider.overrideWithValue(authApi),
       if (catalogApi != null) catalogApiProvider.overrideWithValue(catalogApi),
+      if (supportApi != null) supportApiProvider.overrideWithValue(supportApi),
     ],
     child: MaterialApp.router(routerConfig: router),
   );
@@ -269,6 +356,57 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('checkout.pendingPurchase'), isNull);
+  });
+
+  testWidgets(
+      'FR-C909: a stored guest chat token is claimed into the account on '
+      'sign-in, then cleared', (tester) async {
+    await SecureStore().saveGuestToken('guest-token-1');
+    await SecureStore().saveGuestTicketId('guest-ticket-1');
+    final supportApi = _FakeSupportApi();
+    await tester
+        .pumpWidget(_testApp(authApi: _FakeAuthApi(), supportApi: supportApi));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.byKey(const ValueKey('login-email-or-username')), 'salman2033');
+    await tester.enterText(
+        find.byKey(const ValueKey('login-password')), 'password');
+
+    await tester.tap(find.byKey(const ValueKey('login-submit')));
+    await tester.pumpAndSettle();
+    // The claim is fire-and-forget (never awaited by navigateAfterAuth) --
+    // give its own async hops (secure storage reads/writes, the fake API
+    // call) a few more event-loop turns to actually finish.
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('home-placeholder'), findsOneWidget);
+    expect(supportApi.claimGuestTicketsCalls, 1);
+    expect(supportApi.lastClaimedGuestToken, 'guest-token-1');
+    expect(await SecureStore().readGuestToken(), isNull);
+    expect(await SecureStore().readGuestTicketId(), isNull);
+  });
+
+  testWidgets(
+      'FR-C909: signing in with no stored guest token never calls claim',
+      (tester) async {
+    final supportApi = _FakeSupportApi();
+    await tester
+        .pumpWidget(_testApp(authApi: _FakeAuthApi(), supportApi: supportApi));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.byKey(const ValueKey('login-email-or-username')), 'salman2033');
+    await tester.enterText(
+        find.byKey(const ValueKey('login-password')), 'password');
+
+    await tester.tap(find.byKey(const ValueKey('login-submit')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('home-placeholder'), findsOneWidget);
+    expect(supportApi.claimGuestTicketsCalls, 0);
   });
 
   testWidgets('navigates to /register via the secondary link', (tester) async {
