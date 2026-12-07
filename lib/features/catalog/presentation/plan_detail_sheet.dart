@@ -82,9 +82,11 @@ class PlanDetailSheet extends StatelessWidget {
                         icon: Icons.play_circle_outline,
                         label: 'Starts on install',
                       ),
-                      const _Fact(
-                        icon: Icons.wifi_tethering,
-                        label: 'Personal hotspot',
+                      // FR-R07: no hotspot fact -- the API doesn't say
+                      // whether a plan allows tethering. Validity is real.
+                      _Fact(
+                        icon: Icons.event_available_outlined,
+                        label: '${product.validityDays}-day validity',
                       ),
                     ],
                   ),

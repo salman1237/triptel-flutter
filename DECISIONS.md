@@ -1,6 +1,33 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R07 package details: Recommended chip, supplier titles, no hotspot
+- **"Recommended" stays, but only for real data.** The 2026-12-07 screenbook
+  entry below rules out a "Recommended" *badge* as decoration. FR-R07 shows
+  a chip only on plans with FR-204's `is_featured` flag (API.md §3: a
+  per-country recommended pick). It's a filled `promo` chip with white text,
+  for 4.7:1 contrast.
+- **Supplier titles tell otherwise-identical plans apart.** Beta Japan has
+  "Unlimited-10Mbps 3Days (KDDI)" and "No-Throttling-Unlimited 3Days (KDDI)";
+  both would read "Unlimited · 3 days". The selected plan's full `title_en`
+  shows under the heading, and any card that clashes on data label and days
+  also shows its title (minus the country prefix).
+  **Known limit:** some beta plans are identical even by title. For example,
+  Japan Day Pass has 4× "Japan 15GB 15Days", which differ only in
+  `coverage_networks` (HK/JP/SG). API.md §3 says that field isn't carrier
+  names, so the client can't honestly tell them apart.
+  Revisit if: the backend dedupes, or exposes a real differentiator.
+- **No hotspot claim anywhere.** FR-205's "Personal hotspot" fact is removed
+  from the plan-details sheet, because the API doesn't say whether
+  tethering is allowed (FR §Q).
+- **Coverage sheet** still lists `/catalog/countries/{iso2}/products`' first
+  product's coverage. That's the same list for every regional on beta
+  (checked asia-20, europe, gcc, global139, middle-east, south-america).
+  Revisit if: products within one regional ever cover different countries.
+  Then pass the selected product's own `coverage_countries`.
+- The plan-card row sizes itself to the tallest card (`IntrinsicHeight`), so
+  notes, the chip and text scale 1.3 never clip (NFR).
+
 ## 2026-12-07 — FR-R06 Browse: search follows the selected tab; Cyprus under Europe
 - **Search results are narrowed to the selected tab** (Countries / Regional /
   Global, same split as the unfiltered list). The first version searched

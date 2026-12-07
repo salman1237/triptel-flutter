@@ -186,4 +186,75 @@ void main() {
           featuredPackageCoverageLabel(_featured(countryCount: null)), isNull);
     });
   });
+
+  group('FR-R07', () {
+    Product p(String id, double gb, int days, int cents,
+            {bool unlimited = false, int? period}) =>
+        Product(
+          id: id,
+          countryId: 1,
+          titleEn: id,
+          dataAmountGb: gb,
+          validityDays: days,
+          retailPrice: Money(cents),
+          isUnlimited: unlimited,
+          isActive: true,
+          isFeatured: false,
+          supplierPeriodNum: period,
+        );
+
+    test('plansInOrder: fixed plans by size, then days, then price', () {
+      final plans = plansInOrder([
+        p('5gb', 5, 30, 900),
+        p('1gb-30', 1, 30, 300),
+        p('1gb-7b', 1, 7, 250),
+        p('1gb-7a', 1, 7, 200),
+        p('unl', 0, 3, 500, unlimited: true),
+      ], PlanShape.fixed);
+      expect(plans.map((x) => x.id), ['1gb-7a', '1gb-7b', '1gb-30', '5gb']);
+    });
+
+    test('plansInOrder: unlimited plans by validity days', () {
+      final plans = plansInOrder([
+        p('u7', 0, 7, 900, unlimited: true),
+        p('u3', 0, 3, 500, unlimited: true),
+        p('fixed', 1, 1, 100),
+      ], PlanShape.unlimited);
+      expect(plans.map((x) => x.id), ['u3', 'u7']);
+    });
+
+    test('planCardNote: only clashing cards get the supplier title', () {
+      final a =
+          p('Japan Unlimited-10Mbps 3Days (KDDI)', 0, 3, 1353, unlimited: true);
+      final b = p('Japan No-Throttling-Unlimited 3Days (KDDI)', 0, 3, 2076,
+          unlimited: true);
+      final c =
+          p('Japan Unlimited-10Mbps 5Days (KDDI)', 0, 5, 2331, unlimited: true);
+      final plans = [a, b, c];
+      expect(planCardNote(a, plans, countryName: 'Japan'),
+          'Unlimited-10Mbps 3Days (KDDI)');
+      expect(planCardNote(b, plans, countryName: 'Japan'),
+          'No-Throttling-Unlimited 3Days (KDDI)');
+      expect(planCardNote(c, plans, countryName: 'Japan'), isNull);
+    });
+
+    test('planCardNote: no note when even the titles are identical', () {
+      final a = p('Japan 3.42GB 7Days', 3.42, 7, 966, period: 7);
+      final b = p('Japan 3.42GB 7Days ', 3.42, 7, 966, period: 7);
+      final c = p('Japan 3.42GB 7Days (IIJ)', 3.42, 7, 1200, period: 7);
+      // a and b can't be told apart by title; c can, from both of them --
+      // but a/b would still read the same as each other, so they get none.
+      expect(planCardNote(a, [a, b], countryName: 'Japan'), isNull);
+      expect(planCardNote(c, [a, b, c], countryName: 'Japan'),
+          '3.42GB 7Days (IIJ)');
+      expect(planCardNote(a, [a, b, c], countryName: 'Japan'), isNull);
+    });
+
+    test('planTypeLabel only states what the API fields say', () {
+      expect(planTypeLabel(_fixed(gb: 3)), 'Data plan · 3 GB total');
+      expect(
+          planTypeLabel(_dayPass(totalGb: 7, days: 7)), 'Day Pass · 1 GB/day');
+      expect(planTypeLabel(_unlimited()), 'Unlimited data');
+    });
+  });
 }

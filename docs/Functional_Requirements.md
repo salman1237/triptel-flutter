@@ -67,6 +67,8 @@ which predates eSIM Access. If they disagree, the backend wins.
   **Continue** CTA.
 - **FR-205 Plan detail / coverage sheet.** Coverage countries for regional plans,
   plan facts (validity starts on install, hotspot, data type), disambiguating title.
+  *(2026-12-07, FR-R07: the hotspot fact was removed because the API doesn't say
+  whether tethering is allowed; the sheet shows the validity instead.)*
 - **FR-206 Shareable destination.** Share `https://triptel.co/explore/<slug>`.
 
 ## D. Checkout

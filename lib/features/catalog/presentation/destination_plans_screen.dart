@@ -13,16 +13,19 @@ import '../../checkout/presentation/pre_checkout_gate.dart';
 import '../application/catalog_providers.dart';
 import '../application/plan_shape.dart';
 import '../application/share_destination.dart';
+import '../data/models/country.dart';
 import '../data/models/destination.dart';
 import '../data/models/product.dart';
+import 'coverage_sheet.dart';
 import 'plan_detail_sheet.dart';
 
-/// FR-204: destination plans screen (`/explore/<slug>`). Plan-type toggle
-/// (only shapes that actually exist for this destination), a wheel picker
-/// over the shape's primary dimension (data size for Fixed, validity days
-/// for Day Pass/Unlimited -- docs/Design_System.md), and a radio list of
-/// the plans matching the wheel's current value. "Continue" runs FR-301's
-/// compatibility gate, then routes to FR-302's checkout review screen.
+/// FR-204 / FR-R07 (screenbook p04): package details at `/explore/<slug>`.
+/// Gradient hero with the flag (the API has no destination photos),
+/// "{Country} eSIM", plan-shape chips (only shapes that exist), horizontal
+/// plan cards, info rows (Coverage, Validity, Plan type, Plan details) and
+/// a sticky "Buy Now" that runs FR-301's compatibility gate before FR-302's
+/// checkout. No Network/Hotspot rows: `coverage_networks` isn't carrier
+/// names and hotspot isn't in the API (API.md §3).
 class DestinationPlansScreen extends ConsumerStatefulWidget {
   const DestinationPlansScreen({super.key, required this.slug});
 
@@ -36,16 +39,7 @@ class DestinationPlansScreen extends ConsumerStatefulWidget {
 class _DestinationPlansScreenState
     extends ConsumerState<DestinationPlansScreen> {
   PlanShape? _shape;
-  int _wheelIndex = 0;
   String? _selectedProductId;
-
-  void _goToCheckout(
-      BuildContext context, Product product, String countryName) {
-    context.push(
-      '/checkout/review',
-      extra: CheckoutReviewArgs(product: product, countryName: countryName),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,27 +47,25 @@ class _DestinationPlansScreenState
 
     return Scaffold(
       key: const ValueKey('destination-plans-screen'),
+      backgroundColor: AppColors.lilac50,
       body: switch (destinationAsync) {
         AsyncData(:final value) => _Body(
             destination: value,
             shape: _shape,
-            wheelIndex: _wheelIndex,
             selectedProductId: _selectedProductId,
             onShapeChanged: (shape) => setState(() {
               _shape = shape;
-              _wheelIndex = 0;
-              _selectedProductId = null;
-            }),
-            onWheelChanged: (index) => setState(() {
-              _wheelIndex = index;
               _selectedProductId = null;
             }),
             onProductSelected: (id) => setState(() => _selectedProductId = id),
-            onContinue: (product) => runPreCheckoutCompatibilityGate(
+            onBuy: (product) => runPreCheckoutCompatibilityGate(
               context,
               ref,
-              onContinue: () =>
-                  _goToCheckout(context, product, value.country.nameEn),
+              onContinue: () => context.push(
+                '/checkout/review',
+                extra: CheckoutReviewArgs(
+                    product: product, countryName: value.country.nameEn),
+              ),
             ),
           ),
         AsyncError() => SafeArea(
@@ -91,26 +83,22 @@ class _DestinationPlansScreenState
   }
 }
 
-class _Body extends StatelessWidget {
+class _Body extends ConsumerWidget {
   const _Body({
     required this.destination,
     required this.shape,
-    required this.wheelIndex,
     required this.selectedProductId,
     required this.onShapeChanged,
-    required this.onWheelChanged,
     required this.onProductSelected,
-    required this.onContinue,
+    required this.onBuy,
   });
 
   final Destination destination;
   final PlanShape? shape;
-  final int wheelIndex;
   final String? selectedProductId;
   final ValueChanged<PlanShape> onShapeChanged;
-  final ValueChanged<int> onWheelChanged;
   final ValueChanged<String> onProductSelected;
-  final ValueChanged<Product> onContinue;
+  final ValueChanged<Product> onBuy;
 
   static const _shapeLabels = {
     PlanShape.fixed: 'Data',
@@ -119,202 +107,349 @@ class _Body extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
-    final grouped = groupByShape(destination.products);
-    final availableShapes = [
+  Widget build(BuildContext context, WidgetRef ref) {
+    final active = destination.products.where((p) => p.isActive).toList();
+    final grouped = groupByShape(active);
+    final shapes = [
       for (final s in PlanShape.values)
         if (grouped[s]?.isNotEmpty ?? false) s,
     ];
-    final effectiveShape = (shape != null && availableShapes.contains(shape))
+    final effectiveShape = (shape != null && shapes.contains(shape))
         ? shape!
-        : (availableShapes.isEmpty ? PlanShape.fixed : availableShapes.first);
-    final shapeProducts = grouped[effectiveShape] ?? const <Product>[];
+        : (shapes.isEmpty ? PlanShape.fixed : shapes.first);
+    final plans = plansInOrder(active, effectiveShape);
+    // The first card is selected until the user picks another, so "Buy Now"
+    // always names a real plan (p04 opens with one selected).
+    final selected = plans.isEmpty
+        ? null
+        : plans.firstWhere((p) => p.id == selectedProductId,
+            orElse: () => plans.first);
 
-    final wheelValues = effectiveShape == PlanShape.fixed
-        ? fixedDataSizes(shapeProducts)
-        : planValidityDays(shapeProducts).map((d) => d.toDouble()).toList();
-    final wheelLabels = effectiveShape == PlanShape.fixed
-        ? [for (final v in wheelValues) _fixedWheelLabel(v)]
-        : [for (final v in wheelValues) '${v.toInt()} days'];
-    final effectiveWheelIndex =
-        wheelValues.isEmpty ? 0 : wheelIndex.clamp(0, wheelValues.length - 1);
+    final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
+    final code = ref.watch(currencyPreferenceProvider).valueOrNull;
+    String price(Product p) => (rate == null || code == null)
+        ? ''
+        : formatMoney(p.retailPrice, currencyCode: code, rateToBase: rate);
 
-    final matching = wheelValues.isEmpty
-        ? const <Product>[]
-        : shapeProducts.where((p) {
-            final value = effectiveShape == PlanShape.fixed
-                ? p.dataAmountGb
-                : p.validityDays.toDouble();
-            return (value - wheelValues[effectiveWheelIndex]).abs() < 0.001;
-          }).toList()
-      ..sort(
-          (a, b) => a.retailPrice.eurCents.compareTo(b.retailPrice.eurCents));
-
+    final country = destination.country;
     return Column(
       children: [
-        _Header(country: destination.country),
         Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.gutter),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (availableShapes.length > 1) ...[
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SegmentedPill(
-                        options: [
-                          for (final s in availableShapes) _shapeLabels[s]!
-                        ],
-                        selectedIndex: availableShapes.indexOf(effectiveShape),
-                        onChanged: (i) => onShapeChanged(availableShapes[i]),
-                      ),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              _Hero(country: country),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.gutter, 18, AppSpacing.gutter, 0),
+                child: Row(
+                  children: [
+                    FlagAvatar(flagUrl: country.flagUrl, size: 32),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('${country.nameEn} eSIM',
+                          key: const ValueKey('plans-title'),
+                          style: AppTypography.headline()),
                     ),
-                    const SizedBox(height: 16),
+                    if (selected != null)
+                      Text(price(selected),
+                          key: const ValueKey('plans-selected-price'),
+                          style:
+                              AppTypography.headline(color: AppColors.primary)),
                   ],
-                  if (wheelLabels.isNotEmpty)
-                    PlanWheelPicker(
-                      key: ValueKey(effectiveShape),
-                      labels: wheelLabels,
-                      initialIndex: effectiveWheelIndex,
-                      onChanged: onWheelChanged,
+                ),
+              ),
+              if (selected != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.gutter, 6, AppSpacing.gutter, 0),
+                  // The supplier's own title: the one field that tells
+                  // otherwise-identical plans apart (e.g. "10Mbps" vs
+                  // "No-Throttling" unlimited).
+                  child: Text(selected.titleEn,
+                      key: const ValueKey('plans-selected-title'),
+                      style: AppTypography.caption(color: AppColors.inkMuted)),
+                ),
+              if (shapes.length > 1) ...[
+                const SizedBox(height: 16),
+                FilterChips(
+                  key: const ValueKey('plan-shape-chips'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                  options: [for (final s in shapes) _shapeLabels[s]!],
+                  selectedIndex: shapes.indexOf(effectiveShape),
+                  onChanged: (i) => onShapeChanged(shapes[i]),
+                ),
+              ],
+              const SizedBox(height: 16),
+              if (plans.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.gutter),
+                  child: EmptyState(
+                    icon: Icons.sim_card_outlined,
+                    message: 'No plans available for this destination.',
+                  ),
+                )
+              else
+                // The row is as tall as its tallest card (notes, the
+                // Recommended chip and large font scales all fit -- NFR
+                // text scale 1.3), and every card stretches to match.
+                // A destination has a few dozen plans at most, so building
+                // them all at once is fine.
+                SingleChildScrollView(
+                  key: const ValueKey('plan-cards'),
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < plans.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 12),
+                          _PlanCard(
+                            product: plans[i],
+                            priceText: price(plans[i]),
+                            note: planCardNote(plans[i], plans,
+                                countryName: country.nameEn),
+                            selected: plans[i].id == selected?.id,
+                            onTap: () => onProductSelected(plans[i].id),
+                          ),
+                        ],
+                      ],
                     ),
-                  const SizedBox(height: 16),
-                  for (final product in matching)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Consumer(
-                        builder: (context, ref, _) {
-                          final rateAsync =
-                              ref.watch(selectedCurrencyRateProvider);
-                          final currencyAsync =
-                              ref.watch(currencyPreferenceProvider);
-                          final priceText =
-                              switch ((rateAsync, currencyAsync)) {
-                            (
-                              AsyncData(value: final rate),
-                              AsyncData(value: final code)
-                            ) =>
-                              formatMoney(product.retailPrice,
-                                  currencyCode: code, rateToBase: rate),
-                            _ => '',
-                          };
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              PlanOptionTile(
-                                title: product.isFeatured
-                                    ? '${product.titleEn}  ·  Recommended'
-                                    : product.titleEn,
-                                priceText: priceText,
-                                coverageLabel: '${planDataLabel(product)} · '
-                                    '${product.validityDays} days · '
-                                    '${planCoverageLabel(product)}',
-                                selected: product.id == selectedProductId,
-                                onTap: () => onProductSelected(product.id),
-                              ),
-                              TextButton(
-                                key: ValueKey('plan-details-${product.id}'),
-                                onPressed: () => showPlanDetailSheet(
-                                  context,
-                                  product: product,
-                                  countryName: destination.country.nameEn,
-                                ),
-                                child: const Text('Plan details'),
-                              ),
-                            ],
-                          );
-                        },
+                  ),
+                ),
+              if (selected != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.gutter, 20, AppSpacing.gutter, 24),
+                  child: _InfoRows(product: selected, country: country),
+                ),
+            ],
+          ),
+        ),
+        StickyTotalBar(
+          totalText: selected == null ? 'No plan selected' : price(selected),
+          ctaLabel: 'Buy Now',
+          onPressed: selected == null ? null : () => onBuy(selected),
+        ),
+      ],
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({required this.country});
+
+  final Country country;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        borderRadius:
+            BorderRadius.vertical(bottom: Radius.circular(AppRadius.sheet)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.night, AppColors.primary, AppColors.bannerSky],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, AppSpacing.gutter, 28),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon:
+                        const Icon(Icons.arrow_back, color: AppColors.surface),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    key: const ValueKey('share-destination-button'),
+                    tooltip: 'Share',
+                    onPressed: () => SharePlus.instance.share(
+                      ShareParams(
+                        text: destinationShareUrl(country.slug),
+                        subject: country.nameEn,
                       ),
                     ),
-                  if (matching.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: EmptyState(
-                        icon: Icons.sim_card_outlined,
-                        message: 'No plans match this selection.',
+                    icon: const Icon(Icons.share, color: AppColors.surface),
+                  ),
+                  const CurrencyPillSwitcher(),
+                ],
+              ),
+              const SizedBox(height: 12),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.surface, width: 4),
+                  boxShadow: const [appCardShadow],
+                ),
+                child: FlagAvatar(flagUrl: country.flagUrl, size: 96),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.product,
+    required this.priceText,
+    required this.selected,
+    required this.onTap,
+    this.note,
+  });
+
+  final Product product;
+  final String priceText;
+  final String? note;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Container(
+        width: 128,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [appCardShadow],
+        ),
+        child: Material(
+          color: selected ? AppColors.lilac100 : AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(
+              color: selected ? AppColors.primary : AppColors.line,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: InkWell(
+            key: ValueKey('plan-card-${product.id}'),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(planDataLabel(product),
+                        maxLines: 1, style: AppTypography.headline()),
+                  ),
+                  const SizedBox(height: 2),
+                  Text('${product.validityDays} days',
+                      // inkMuted on the lilac selected fill is under 4.5:1.
+                      style: AppTypography.caption(
+                          color:
+                              selected ? AppColors.ink : AppColors.inkMuted)),
+                  if (note != null) ...[
+                    const SizedBox(height: 4),
+                    Text(note!,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption(color: AppColors.ink)),
+                  ],
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(priceText,
+                        maxLines: 1,
+                        style: AppTypography.label(color: AppColors.primary)),
+                  ),
+                  if (product.isFeatured) ...[
+                    const SizedBox(height: 6),
+                    // FR-204's real `is_featured` pick, as a filled promo
+                    // chip (white on promo is 4.7:1; Design_System §1).
+                    DecoratedBox(
+                      key: ValueKey('plan-recommended-${product.id}'),
+                      decoration: BoxDecoration(
+                        color: AppColors.promo,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        child: Text('Recommended',
+                            style: AppTypography.caption(
+                                color: AppColors.surface)),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
           ),
         ),
-        StickyTotalBar(
-          totalText: selectedProductId == null ? 'Select a plan' : '',
-          ctaLabel: 'Continue',
-          onPressed: selectedProductId == null
-              ? null
-              : () => onContinue(
-                  matching.firstWhere((p) => p.id == selectedProductId)),
-        ),
-      ],
+      ),
     );
-  }
-
-  String _fixedWheelLabel(double gb) =>
-      gb < 1 ? '${(gb * 1000).round()} MB' : '${_trim(gb)} GB';
-
-  String _trim(double v) {
-    var text = v.toStringAsFixed(2);
-    text = text.replaceFirst(RegExp(r'0+$'), '');
-    text = text.replaceFirst(RegExp(r'\.$'), '');
-    return text;
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.country});
+class _InfoRows extends StatelessWidget {
+  const _InfoRows({required this.product, required this.country});
 
-  final dynamic country;
+  final Product product;
+  final Country country;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, 12, AppSpacing.gutter, 28),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.night, AppColors.primaryDeep],
-          ),
+    final coverage = product.coverageCountries;
+    final multi = coverage != null && coverage.isNotEmpty;
+    return IconTileGroup(
+      children: [
+        IconTileRow(
+          key: const ValueKey('plan-info-coverage'),
+          icon: Icons.place_outlined,
+          title: 'Coverage',
+          subtitle: multi ? '${coverage.length} countries' : country.nameEn,
+          showChevron: multi,
+          onTap: multi
+              ? () => showCoverageSheet(context,
+                  iso2: country.iso2, name: country.nameEn)
+              : null,
         ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back, color: AppColors.surface),
-                ),
-                const Spacer(),
-                IconButton(
-                  key: const ValueKey('share-destination-button'),
-                  onPressed: () => SharePlus.instance.share(
-                    ShareParams(
-                      text: destinationShareUrl(country.slug),
-                      subject: country.nameEn,
-                    ),
-                  ),
-                  icon: const Icon(Icons.share, color: AppColors.surface),
-                ),
-                const CurrencyPillSwitcher(),
-              ],
-            ),
-            const SizedBox(height: 4),
-            FlagAvatar(flagUrl: country.flagUrl, size: 56),
-            const SizedBox(height: 8),
-            Text(
-              country.nameEn,
-              style: AppTypography.title(color: AppColors.surface),
-            ),
-          ],
+        IconTileRow(
+          key: const ValueKey('plan-info-validity'),
+          icon: Icons.event_available_outlined,
+          accent: AppColors.sky,
+          title: 'Validity',
+          subtitle: '${product.validityDays} days',
+          showChevron: false,
         ),
-      ),
+        IconTileRow(
+          key: const ValueKey('plan-info-type'),
+          icon: Icons.data_usage_rounded,
+          accent: AppColors.promo,
+          title: 'Plan type',
+          subtitle: planTypeLabel(product),
+          showChevron: false,
+        ),
+        IconTileRow(
+          key: ValueKey('plan-details-${product.id}'),
+          icon: Icons.info_outline,
+          accent: AppColors.success,
+          title: 'Plan details',
+          onTap: () => showPlanDetailSheet(context,
+              product: product, countryName: country.nameEn),
+        ),
+      ],
     );
   }
 }

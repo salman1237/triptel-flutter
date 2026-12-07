@@ -53,7 +53,9 @@ void main() {
     expect(find.text('Japan 1GB 7Days (IIJ)'), findsOneWidget);
     expect(find.text('Fixed data'), findsOneWidget);
     expect(find.text('Starts on install'), findsOneWidget);
-    expect(find.text('Personal hotspot'), findsOneWidget);
+    expect(find.text('7-day validity'), findsOneWidget);
+    // FR-R07: the API says nothing about tethering -- no hotspot claim.
+    expect(find.textContaining('hotspot'), findsNothing);
   });
 
   testWidgets(

@@ -185,8 +185,10 @@ gradient end, p02). Every other colour is an existing token.
 
 **Not taken from the mockups** (no real data behind them; FR §Q "Out of
 scope"): notifications bell, top-up bonus banner, Network/Hotspot rows,
-per-row usage bars, "Recommended" package badge, support-language picker,
-star ratings, "Was this helpful?".
+per-row usage bars, support-language picker, star ratings, "Was this
+helpful?". A "Recommended" chip *is* shown, but only on plans with the real
+FR-204 `is_featured` flag (filled `promo`, white text, FR-R07); it is never
+used as decoration.
 
 ## 6. Assets
 - App icon: Triptel mark from `/settings/public.favicon` (purple→sky ribbon "A"),

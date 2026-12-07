@@ -87,3 +87,57 @@ String planCoverageLabel(Product product) {
   }
   return '1 country';
 }
+
+/// FR-R07: the plan cards for one shape, in browsing order -- by data size
+/// (Fixed) or validity (Day Pass/Unlimited), then days, then price.
+List<Product> plansInOrder(List<Product> products, PlanShape shape) {
+  final plans = products.where((p) => planShape(p) == shape).toList();
+  plans.sort((a, b) {
+    final byPrimary = shape == PlanShape.fixed
+        ? a.dataAmountGb.compareTo(b.dataAmountGb)
+        : a.validityDays.compareTo(b.validityDays);
+    if (byPrimary != 0) return byPrimary;
+    final byDays = a.validityDays.compareTo(b.validityDays);
+    if (byDays != 0) return byDays;
+    return a.retailPrice.eurCents.compareTo(b.retailPrice.eurCents);
+  });
+  return plans;
+}
+
+/// FR-R07's "Plan type" info row, from the API's own shape fields only
+/// (API.md §3) -- never a claim like "no calls & SMS" the API doesn't make.
+String planTypeLabel(Product product) => switch (planShape(product)) {
+      PlanShape.fixed => 'Data plan · ${planDataLabel(product)} total',
+      PlanShape.dayPass => 'Day Pass · ${planDataLabel(product)}',
+      PlanShape.unlimited => 'Unlimited data',
+    };
+
+/// FR-R07: when two cards would read the same (same data label and days --
+/// e.g. Japan's "Unlimited-10Mbps 3Days (KDDI)" vs "No-Throttling-Unlimited
+/// 3Days (KDDI)"), the card also shows the supplier's own title, minus the
+/// leading country name, so they can be told apart. Null when the card is
+/// already unique -- or when the title wouldn't tell it apart either (beta
+/// has plans identical even by title; DECISIONS.md 2026-12-07).
+String? planCardNote(Product product, List<Product> plans,
+    {required String countryName}) {
+  final label = planDataLabel(product);
+  final clashes = plans
+      .where((p) =>
+          p.id != product.id &&
+          p.validityDays == product.validityDays &&
+          planDataLabel(p) == label)
+      .toList();
+  if (clashes.isEmpty) return null;
+  final note = _withoutCountry(product.titleEn, countryName);
+  final distinguishes =
+      clashes.every((p) => _withoutCountry(p.titleEn, countryName) != note);
+  return distinguishes ? note : null;
+}
+
+String _withoutCountry(String title, String countryName) {
+  final t = title.trim();
+  final prefix = '${countryName.trim()} ';
+  return t.toLowerCase().startsWith(prefix.toLowerCase())
+      ? t.substring(prefix.length).trim()
+      : t;
+}
