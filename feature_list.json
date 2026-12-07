@@ -1604,14 +1604,14 @@
       "id": "FR-R15",
       "behavior": "Account v2 (p13): avatar/initials, name, email, IconTileRow settings list, KYC chip, sign out",
       "verification": "flutter test test/features/account && bash harness.sh shot FR-R15",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "edce1d3", "screens": ["artifacts/fr-r15-account.png", "artifacts/fr-r15-change-password.png", "artifacts/fr-r15-account-bottom.png"], "notes": "harness verify green (1147 tests). Mutations caught: initials, email, security route, full-name, session watch (13/13 user-scoped providers), chip ink, change-password mode, trailing cap, avatar error handler, KYC Unavailable, token fallback. Reviewer: 2 FAIL rounds fixed (stale cross-user data, change-password copy, chip contrast, test gaps, withdrawals scope, token docs). Screens gitignored (real account)."}
     },
     {
       "id": "FR-R16",
       "behavior": "Identity verification intro (p14): real KYC steps checklist, Start Verification, status variants",
       "verification": "flutter test test/features/kyc && bash harness.sh shot FR-R16",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

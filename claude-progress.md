@@ -94,11 +94,25 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   display currency. `75a4faf`. Beta's programme is off, so the device shows the
   empty state; re-capture the real layout when it's switched on.
 
-**Next step:** FR-R15 Account v2 (p13): "My Account" with avatar
-(`avatar_url`, else initials), name, email, IconTileRow settings list
-(Profile, KYC, Currency, Legal, Logout…), keeping the Android-only "eSIM
-adapter" group as-is (rested). Read the FR-R15 bullet in §Q and
-lib/features/account/presentation/account_screen.dart + its tests first.
+- **FR-R15** Account v2 (p13): "My Account", avatar (`avatar_url`, else
+  initials), name, one-line email, settings list with the KYC StatusChip,
+  Sign out, version. The wallet card and Invite button left Account (Refer &
+  Earn stays under Wallet). Reviewer fixes, app-wide:
+  - `sessionUserIdProvider`: user-scoped providers refetch when a different
+    user signs in. Before, the previous account's data stayed on screen.
+  - /set-password has a "Change password" mode.
+  - StatusChip text uses darker `*Ink` tokens (≥4.5:1).
+  - IconTileRow's trailing is capped at 40 % width.
+  Gotcha: a Flexible trailing split the row 50/50 and broke "Verificatio/n".
+  Only the device showed it (Ahem test fonts hide this).
+  Evidence: artifacts/fr-r15-*.png (gitignored, real account).
+
+**Next step:** FR-R16 Identity verification intro (p14). Illustration,
+"Verify your identity (KYC)", FR-1003's real steps (NID number, ID front,
+ID back optional, review; no selfie), "Start Verification", the security
+line, and pending/approved/rejected variants. Read the FR-R16 bullet in §Q,
+lib/features/kyc/presentation/kyc_screen.dart and its tests first.
+`kycStatusLabel` now returns a `StatusTone`; use `statusToneInk` for text.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
