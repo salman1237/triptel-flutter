@@ -63,11 +63,6 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
             accent: AppColors.primary,
             onTap: () => context.push('/support'),
           ),
-        SupportTopic.contact => (
-            icon: Icons.contact_support_outlined,
-            accent: AppColors.warning,
-            onTap: () => context.push('/support/contact'),
-          ),
         SupportTopic.track => (
             icon: Icons.location_searching,
             accent: AppColors.promo,

@@ -81,6 +81,12 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   final _replyController = TextEditingController();
   final _guestEmailController = TextEditingController();
   final _scrollController = ScrollController();
+
+  /// FR-F12: whether the reader is at the newest message. When the
+  /// keyboard opens it shrinks the list from the bottom; without re-pinning,
+  /// an older (AI) message fills the view while the customer types.
+  bool _stickToBottom = true;
+  double _lastKeyboardInset = 0;
   final List<String> _attachmentPaths = [];
   final List<SupportMessage> _liveMessages = [];
   ShareSelection? _pendingShare;
@@ -106,6 +112,36 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     // Before the listener, so a prefilled draft sends no typing event.
     _replyController.text = widget.initialDraft ?? '';
     _replyController.addListener(_onReplyTextChanged);
+    _scrollController.addListener(_trackStickToBottom);
+  }
+
+  void _trackStickToBottom() {
+    final p = _scrollController.position;
+    _stickToBottom = p.pixels >= p.maxScrollExtent - 64;
+  }
+
+  /// FR-F12: the list's viewport or content changed size (keyboard, the
+  /// subject header collapsing/expanding, a taller bubble): a reader at the
+  /// newest message stays there.
+  void _onListMetricsChanged() {
+    if (!_stickToBottom) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final p = _scrollController.position;
+      if (p.pixels != p.maxScrollExtent) p.jumpTo(p.maxScrollExtent);
+    });
+  }
+
+  /// FR-F12: keep the newest message in view while the keyboard opens (the
+  /// inset grows over several frames; each build re-pins).
+  void _keepBottomOnKeyboard(double inset) {
+    if (inset == _lastKeyboardInset) return;
+    _lastKeyboardInset = inset;
+    // Opening shrinks the list from the bottom; closing brings the subject
+    // header back. Either way a reader at the newest message stays there.
+    if (_stickToBottom) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jumpToEnd(1));
+    }
   }
 
   void _connectSocket(String ticketId) {
@@ -226,6 +262,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     _socketSub?.cancel();
     _typingClearTimer?.cancel();
     _replyController.removeListener(_onReplyTextChanged);
+    _scrollController.removeListener(_trackStickToBottom);
     _replyController.dispose();
     _guestEmailController.dispose();
     _scrollController.dispose();
@@ -427,20 +464,30 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   /// FR-R21 (p26): a quick reply goes out alone, verbatim.
   void _sendQuickReply(String text) => _send(text, withExtras: false);
 
+  /// FR-R21 menu; FR-F11: Contact Support (email/phone/WhatsApp) left the
+  /// Support tab's tiles, so the chat menu is where it stays reachable.
   List<Widget> _chatActions({required bool humanAlready}) => [
-        if (!humanAlready)
-          PopupMenuButton<String>(
-            key: const ValueKey('chat-menu'),
-            tooltip: 'More',
-            onSelected: (_) => _talkToHuman(),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+        PopupMenuButton<String>(
+          key: const ValueKey('chat-menu'),
+          tooltip: 'More',
+          onSelected: (value) => switch (value) {
+            'human' => _talkToHuman(),
+            _ => context.push('/support/contact'),
+          },
+          itemBuilder: (_) => [
+            if (!humanAlready)
+              const PopupMenuItem(
                 key: ValueKey('chat-talk-to-human'),
                 value: 'human',
                 child: Text('Talk to a human'),
               ),
-            ],
-          ),
+            const PopupMenuItem(
+              key: ValueKey('chat-contact-support'),
+              value: 'contact',
+              child: Text('Other ways to contact us'),
+            ),
+          ],
+        ),
       ];
 
   @override
@@ -488,6 +535,8 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     }
 
     final aiEnabled = _effectiveAiEnabled(ticketAsync.valueOrNull);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    _keepBottomOnKeyboard(keyboardInset);
 
     return TriptelScaffold(
       key: const ValueKey('ticket-thread-screen'),
@@ -504,6 +553,8 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
         AsyncData(:final value) => _Thread(
             ticket: value,
             aiEnabled: aiEnabled,
+            keyboardOpen: keyboardInset > 0,
+            onListMetricsChanged: _onListMetricsChanged,
             liveMessages: _liveMessages,
             staffTyping: _staffTyping,
             scrollController: _scrollController,
@@ -630,6 +681,8 @@ class _Thread extends StatelessWidget {
   const _Thread({
     required this.ticket,
     required this.aiEnabled,
+    this.keyboardOpen = false,
+    this.onListMetricsChanged,
     required this.liveMessages,
     required this.staffTyping,
     required this.scrollController,
@@ -651,6 +704,11 @@ class _Thread extends StatelessWidget {
 
   /// FR-R21: the effective mode (see `_effectiveAiEnabled`).
   final bool? aiEnabled;
+
+  /// FR-F12: while typing, the subject block and Close button step aside
+  /// so the conversation keeps its room.
+  final bool keyboardOpen;
+  final VoidCallback? onListMetricsChanged;
   final List<SupportMessage> liveMessages;
   final bool staffTyping;
   final ScrollController scrollController;
@@ -688,23 +746,40 @@ class _Thread extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(ticket.subject, style: AppTypography.title()),
-              ),
-              StatusChip(label: chip.label, tone: chip.tone),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(ticket.reference,
-              style: AppTypography.caption(color: AppColors.inkMuted)),
+        // One always-present slot (collapsed while typing): adding or
+        // removing Column children would make Flutter rebuild the message
+        // list below, which re-attaches at offset 0 -- the oldest message.
+        AnimatedSize(
+          duration: const Duration(milliseconds: 150),
+          alignment: Alignment.topCenter,
+          child: keyboardOpen
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  key: const ValueKey('ticket-subject-header'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(ticket.subject,
+                                style: AppTypography.title()),
+                          ),
+                          StatusChip(label: chip.label, tone: chip.tone),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(ticket.reference,
+                          style:
+                              AppTypography.caption(color: AppColors.inkMuted)),
+                    ),
+                  ],
+                ),
         ),
         if (aiEnabled == false) ...[
           const SizedBox(height: 12),
@@ -728,11 +803,19 @@ class _Thread extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         Expanded(
-          child: ListView.builder(
-            key: const ValueKey('ticket-thread-messages'),
-            controller: scrollController,
-            itemCount: messages.length,
-            itemBuilder: (context, i) => _MessageBubble(message: messages[i]),
+          // Keyed so a sibling appearing/disappearing never rebuilds it.
+          key: const ValueKey('ticket-thread-list-slot'),
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (_) {
+              onListMetricsChanged?.call();
+              return false;
+            },
+            child: ListView.builder(
+              key: const ValueKey('ticket-thread-messages'),
+              controller: scrollController,
+              itemCount: messages.length,
+              itemBuilder: (context, i) => _MessageBubble(message: messages[i]),
+            ),
           ),
         ),
         if (staffTyping)
@@ -820,7 +903,7 @@ class _Thread extends StatelessWidget {
             showShare: true,
             onShare: pendingShare == null ? onPickShare : null,
           ),
-          if (onClose != null) ...[
+          if (onClose != null && !keyboardOpen) ...[
             const SizedBox(height: 8),
             PillButton(
               key: const ValueKey('ticket-close-button'),

@@ -1,6 +1,8 @@
 /// FR-R17: the Support tab's topic tiles, as data so the help search can
 /// filter them. Each topic's `name` keys its tile and maps to one real destination in the
-/// screen (no topic without a working screen behind it).
+/// screen (no topic without a working screen behind it). FR-F11: no
+/// "Contact us" tile -- it repeated Chat with Support; Contact Support
+/// stays reachable from the chat's menu.
 enum SupportTopic {
   install('Install eSIM', 'Step-by-step', 'setup activate qr code guide add'),
   troubleshoot('Troubleshoot', 'Quick fixes',
@@ -11,7 +13,6 @@ enum SupportTopic {
       'usage balance remaining my esims plan'),
   conversations('My conversations', 'Your support chats',
       'tickets messages chats history'),
-  contact('Contact us', 'Ways to reach us', 'email phone whatsapp call'),
   track('Track an eSIM', 'With a tracking link', 'order status link delivery');
 
   const SupportTopic(this.label, this.subtitle, this.keywords);

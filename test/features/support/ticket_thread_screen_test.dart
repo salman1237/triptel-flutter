@@ -319,6 +319,10 @@ Widget _app(
     initialLocation: '/support/$_ticketId',
     routes: [
       GoRoute(
+        path: '/support/contact',
+        builder: (context, state) => const Text('contact-support-placeholder'),
+      ),
+      GoRoute(
         path: '/support/:id',
         builder: (context, state) =>
             TicketThreadScreen(ticketId: state.pathParameters['id']!),
@@ -1608,7 +1612,22 @@ void main() {
       expect(find.text('Human Support'), findsOneWidget);
       expect(find.text("You're now chatting with a real support agent."),
           findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
+      // FR-F11: the menu stays for Contact Support, without the handover.
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-talk-to-human')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('chat-contact-support')), findsOneWidget);
+    });
+
+    testWidgets('FR-F11: the chat menu opens Contact Support', (tester) async {
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: withAi(true))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-contact-support')));
+      await tester.pumpAndSettle();
+      expect(find.text('contact-support-placeholder'), findsOneWidget);
     });
 
     testWidgets('ai_enabled unknown: no mode is claimed', (tester) async {
@@ -1729,11 +1748,15 @@ void main() {
       expect(find.byKey(const ValueKey('chat-menu')), findsOneWidget);
     });
 
-    testWidgets('no handover menu on a closed ticket', (tester) async {
+    testWidgets('no handover item on a closed ticket', (tester) async {
       await tester.pumpWidget(
           _app(_FakeSupportApi(ticket: withAi(true, status: 'CLOSED'))));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-talk-to-human')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('chat-contact-support')), findsOneWidget);
     });
 
     testWidgets('compose-first: AI header, and the handover creates the chat',
@@ -1760,6 +1783,89 @@ void main() {
       final field = tester
           .widget<TextField>(find.byKey(const ValueKey('ticket-reply-field')));
       expect(field.controller!.text, 'mine');
+    });
+  });
+  group('FR-F12 replying keeps the newest message in view', () {
+    SupportTicket longThread() => _ticket(messages: [
+          for (var i = 0; i < 14; i++)
+            SupportMessage(
+              id: 'm-$i',
+              body: i.isEven
+                  ? 'Customer question number $i about my Japan eSIM'
+                  : 'AI answer number $i with a few lines of detail so the '
+                      'bubble is tall enough to fill the screen quickly',
+              isStaff: false,
+              senderType: i.isEven ? 'CUSTOMER' : 'AI',
+              author: i.isEven ? 'You' : 'AI Assistant',
+              createdAt: DateTime.utc(2026, 12, 8, 10, i),
+              attachments: const [],
+              messageType: 'TEXT',
+            ),
+        ]);
+
+    Future<void> openKeyboard(WidgetTester tester) async {
+      // The keyboard grows over a few frames, like the real one.
+      for (final h in [200.0, 500.0, 800.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: h);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'opening the keyboard stays at the newest message, not an '
+        'earlier AI one', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: longThread())));
+      await tester.pumpAndSettle();
+      final list = find.byKey(const ValueKey('ticket-thread-messages'));
+      ScrollPosition pos() => tester
+          .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)))
+          .position;
+      expect(pos().pixels, pos().maxScrollExtent);
+
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-field')));
+      await openKeyboard(tester);
+
+      expect(pos().pixels, closeTo(pos().maxScrollExtent, 1));
+      expect(find.text('Customer question number 12 about my Japan eSIM'),
+          findsOneWidget);
+      // The subject and Close step aside while typing.
+      expect(find.byKey(const ValueKey('ticket-subject-header')), findsNothing);
+      expect(find.byKey(const ValueKey('ticket-close-button')), findsNothing);
+
+      // Closing the keyboard brings the header back and stays at the
+      // newest message (it used to re-attach the list at the oldest).
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('ticket-subject-header')), findsOneWidget);
+      expect(pos().pixels, greaterThan(0));
+      expect(pos().pixels, closeTo(pos().maxScrollExtent, 1));
+      expect(find.text('Customer question number 0 about my Japan eSIM'),
+          findsNothing);
+    });
+
+    testWidgets('a reader scrolled up into history is not yanked down',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: longThread())));
+      await tester.pumpAndSettle();
+      final list = find.byKey(const ValueKey('ticket-thread-messages'));
+      ScrollPosition pos() => tester
+          .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)))
+          .position;
+      pos().jumpTo(0);
+      await tester.pump();
+
+      await openKeyboard(tester);
+      expect(pos().pixels, 0);
     });
   });
 }

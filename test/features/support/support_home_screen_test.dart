@@ -258,7 +258,6 @@ void main() {
       'Device compatibility',
       'Check data',
       'My conversations',
-      'Contact us',
       'Track an eSIM',
     ]);
   });
@@ -289,10 +288,11 @@ void main() {
     final field = find.descendant(
         of: find.byKey(const ValueKey('support-search')),
         matching: find.byType(TextField));
-    await tester.enterText(field, 'WhatsApp');
+    await tester.enterText(field, 'roaming');
     await tester.pump();
     expect(find.byType(CategoryTile), findsOneWidget);
-    expect(find.byKey(const ValueKey('support-topic-contact')), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-topic-troubleshoot')),
+        findsOneWidget);
 
     await tester.enterText(field, 'zzz');
     await tester.pump();
@@ -301,7 +301,7 @@ void main() {
 
     await tester.enterText(field, '');
     await tester.pump();
-    expect(find.byType(CategoryTile), findsNWidgets(6)); // guest: 6 tiles
+    expect(find.byType(CategoryTile), findsNWidgets(5)); // guest: 5 tiles
   });
 
   testWidgets('FR-R17: Install eSIM opens the install guide', (tester) async {
@@ -343,12 +343,12 @@ void main() {
     expect(find.text('guest-chat-placeholder'), findsOneWidget);
   });
 
-  testWidgets('FR-R20: Contact us opens the Contact Support screen',
+  testWidgets('FR-F11: no Contact us tile (it repeated Chat with Support)',
       (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-topic-contact');
-    expect(find.text('contact-support-placeholder'), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-topic-contact')), findsNothing);
+    expect(find.text('Contact us'), findsNothing);
   });
 
   testWidgets('track: a full link and a bare token both navigate',

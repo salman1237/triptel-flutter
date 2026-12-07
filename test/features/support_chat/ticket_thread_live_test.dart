@@ -372,7 +372,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Human Support'), findsOneWidget);
       expect(find.byKey(const ValueKey('chat-human-banner')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
+      // FR-F11: the menu stays (Contact Support), the handover item goes.
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-talk-to-human')), findsNothing);
       expect(api.getTicketCalls, calls);
     });
 
