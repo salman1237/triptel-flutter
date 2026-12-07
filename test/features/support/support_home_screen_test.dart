@@ -17,6 +17,7 @@ import 'package:triptel/features/support/data/support_api.dart';
 import 'package:triptel/features/bootstrap/application/bootstrap_providers.dart';
 import 'package:triptel/features/bootstrap/data/models/bootstrap_data.dart';
 import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
+import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/support/presentation/support_home_screen.dart';
 
 import '../auth/secure_storage_test_mock.dart';
@@ -165,11 +166,14 @@ Widget _app(AuthState auth, {SupportApi? supportApi}) {
             Text('support-thread-placeholder-${state.pathParameters['id']}'),
       ),
       GoRoute(
-          path: '/compatibility/devices',
-          builder: (context, state) => const Text('devices-placeholder')),
+          path: '/compatibility',
+          builder: (context, state) => const Text('compat-check-placeholder')),
       GoRoute(
-          path: '/guides/esim-setup-guide',
-          builder: (context, state) => const Text('guide-placeholder')),
+          path: '/guides/install',
+          builder: (context, state) => const Text('install-guide-placeholder')),
+      GoRoute(
+          path: '/my-esims',
+          builder: (context, state) => const Text('my-esims-placeholder')),
       GoRoute(
         path: '/track/:token',
         builder: (context, state) =>
@@ -215,8 +219,8 @@ void main() {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();
 
-    expect(
-        find.byKey(const ValueKey('support-conversations-row')), findsNothing);
+    expect(find.byKey(const ValueKey('support-topic-conversations')),
+        findsNothing);
     await tester.tap(find.byKey(const ValueKey('support-chat-button')));
     await tester.pumpAndSettle();
     expect(find.text('guest-chat-placeholder'), findsOneWidget);
@@ -226,28 +230,106 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app(const AuthAuthenticated(_token)));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-conversations-row');
+    await _tapRow(tester, 'support-topic-conversations');
     expect(find.text('conversations-placeholder'), findsOneWidget);
   });
 
-  testWidgets('device compatibility row opens FR-952', (tester) async {
-    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+  testWidgets('FR-R17: hero, search and the topic tiles in order',
+      (tester) async {
+    await tester.pumpWidget(_app(const AuthAuthenticated(_token)));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-compatibility-row');
-    expect(find.text('devices-placeholder'), findsOneWidget);
+    expect(find.text("Need help?\nWe're here 24/7"), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-search')), findsOneWidget);
+    final labels = tester
+        .widgetList<CategoryTile>(find.byType(CategoryTile))
+        .map((t) => t.label)
+        .toList();
+    expect(labels, [
+      'Install eSIM',
+      'Device compatibility',
+      'Check data',
+      'My conversations',
+      'Contact us',
+      'Track an eSIM',
+    ]);
   });
 
-  testWidgets('setup guide row opens FR-901', (tester) async {
-    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+  testWidgets('FR-R17: no tile or hero overflows on a 360 dp phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 780 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    // This phone's large system font: labels must still fit, not overflow.
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_app(const AuthAuthenticated(_token)));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-setup-guide-row');
-    expect(find.text('guide-placeholder'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Stacked (icon above text) so "compatibility" / "conversations" get the
+    // tile's full width: side-by-side split them mid-word on a real phone
+    // at a large font (the Ahem test font can't show word breaks itself).
+    final tiles = tester.widgetList<CategoryTile>(find.byType(CategoryTile));
+    expect(tiles, isNotEmpty);
+    expect(tiles.every((t) => t.stacked && t.subtitle != null), isTrue);
   });
 
-  testWidgets('contact row opens the FR-1104 shortcuts sheet', (tester) async {
+  testWidgets('FR-R17: search narrows the tiles; no match says so',
+      (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-contact-row');
+    final field = find.descendant(
+        of: find.byKey(const ValueKey('support-search')),
+        matching: find.byType(TextField));
+    await tester.enterText(field, 'WhatsApp');
+    await tester.pump();
+    expect(find.byType(CategoryTile), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-topic-contact')), findsOneWidget);
+
+    await tester.enterText(field, 'zzz');
+    await tester.pump();
+    expect(find.byType(CategoryTile), findsNothing);
+    expect(find.byKey(const ValueKey('support-no-topics')), findsOneWidget);
+
+    await tester.enterText(field, '');
+    await tester.pump();
+    expect(find.byType(CategoryTile), findsNWidgets(5)); // guest: 5 tiles
+  });
+
+  testWidgets('FR-R17: Install eSIM opens the install guide', (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-topic-install');
+    expect(find.text('install-guide-placeholder'), findsOneWidget);
+  });
+
+  testWidgets('FR-R17: Device compatibility opens the real check',
+      (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-topic-compatibility');
+    expect(find.text('compat-check-placeholder'), findsOneWidget);
+  });
+
+  testWidgets('FR-R17: Check data goes to My eSIMs', (tester) async {
+    await tester.pumpWidget(_app(const AuthAuthenticated(_token)));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-topic-checkData');
+    expect(find.text('my-esims-placeholder'), findsOneWidget);
+  });
+
+  testWidgets('FR-R17: the AI agent card opens the support chat',
+      (tester) async {
+    final api = _FakeSupportApi();
+    await tester.pumpWidget(_app(const AuthUnauthenticated(), supportApi: api));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-ai-card');
+    expect(find.text('guest-chat-placeholder'), findsOneWidget);
+  });
+
+  testWidgets('contact tile opens the FR-1104 shortcuts sheet', (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-topic-contact');
     expect(find.text('support@triptel.co'), findsOneWidget);
   });
 
@@ -255,7 +337,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-track-row');
+    await _tapRow(tester, 'support-topic-track');
     await tester.enterText(find.byKey(const ValueKey('track-esim-field')),
         'https://triptel.co/track/XYZ789');
     await tester.tap(find.byKey(const ValueKey('track-esim-submit')));
@@ -266,7 +348,7 @@ void main() {
   testWidgets('track: cancelling does not navigate', (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();
-    await _tapRow(tester, 'support-track-row');
+    await _tapRow(tester, 'support-topic-track');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('support-tab')), findsOneWidget);

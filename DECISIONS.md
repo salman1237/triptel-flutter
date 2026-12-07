@@ -1,6 +1,29 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R17 Support tab: tiles, 24/7, what was folded in
+- **"We're here 24/7"** is Triptel's own published claim: the web storefront
+  says "24/7 Support" (`frontend/src/locales/en.json`). Revisit if that
+  copy changes.
+- **Troubleshoot tile ships with FR-R18**, which builds its screen. No tile
+  without a working destination.
+- **Track an eSIM stays as a tile** (FR-501's entry point). Not in the
+  spec's list, but dropping it would remove the feature.
+- **Folded into tiles:** the old "Setup guide" row (Install eSIM →
+  /guides/install; the old route already redirects there), the "Supported
+  devices" row and FR-953's `CompatibilityPromoCard`. Device compatibility →
+  /compatibility, the check itself. The card's only user was this screen,
+  so it was deleted. FR-953's verification test now follows the tile.
+- **My conversations is signed-in only.** A guest's chat resumes from
+  "Chat with Support" itself (FR-C908).
+- **Two stacked columns, not p15's three.** At the test phone's large
+  system font, three columns, and two side-by-side columns, split
+  "compatibility"/"conversations" mid-word or cut off subtitles. Each tile
+  now has the icon above the label and a factual subtitle (p25's "FAQs /
+  Quick answers" form). Added `CategoryTile.stacked`.
+- **Hero gradient starts at `lilac50`**, so the inkMuted body clears 4.5:1
+  (`lilac100` gave 4.33:1, reviewer).
+
 ## 2026-12-07 — FR-R16 identity verification: copy that stays true
 - **Footer is "Your documents are sent encrypted.", not the FR's "Your data
   is secure and encrypted."** The backend writes KYC images to disk as raw

@@ -9,7 +9,6 @@ import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
 import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/features/compatibility/application/compatibility_providers.dart';
 import 'package:triptel/features/compatibility/application/esim_verdict.dart';
-import 'package:triptel/features/compatibility/presentation/compatibility_promo_card.dart';
 import 'package:triptel/features/compatibility/presentation/compatibility_result_screen.dart';
 import 'package:triptel/main.dart';
 
@@ -58,30 +57,30 @@ void main() {
       () => SharedPreferences.setMockInitialValues({'onboarding.seen': true}));
 
   testWidgets(
-      'FR-953/FR-R05: the Support tab shows the compatibility promo card and '
-      'it navigates', (tester) async {
+      "FR-953/FR-R17: the Support tab's Device compatibility tile opens the "
+      'real compatibility check', (tester) async {
     await _pumpApp(tester);
     await tester.tap(find.text('Support'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CompatibilityPromoCard), findsOneWidget);
-    expect(find.text('Check device compatibility'), findsOneWidget);
-
-    await tester.tap(find.byType(CompatibilityPromoCard));
+    final tile = find.byKey(const ValueKey('support-topic-compatibility'));
+    expect(tile, findsOneWidget);
+    await tester.tap(tile);
     await tester.pumpAndSettle();
 
     expect(find.byType(CompatibilityResultScreen), findsOneWidget);
   });
 
   testWidgets(
-      "FR-953/FR-R05: neither Home nor Account duplicates the compatibility "
-      'promo card (one place only, by request)', (tester) async {
+      'FR-953: Home and Account have no compatibility card (Support is the '
+      'one place, by request)', (tester) async {
     await _pumpApp(tester);
-    expect(find.byType(CompatibilityPromoCard), findsNothing);
+    expect(find.text('Check device compatibility'), findsNothing);
+    expect(find.text('Device compatibility'), findsNothing);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
-
-    expect(find.byType(CompatibilityPromoCard), findsNothing);
+    expect(find.text('Check device compatibility'), findsNothing);
+    expect(find.text('Device compatibility'), findsNothing);
   });
 }

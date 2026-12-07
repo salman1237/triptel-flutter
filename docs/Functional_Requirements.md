@@ -174,7 +174,8 @@ State machine (port of web `PackageBrowser.tsx`):
 - **FR-953 Compatibility everywhere it matters.** Home promo card, Account → "Check
   device compatibility", checkout gate (FR-301), install gating (FR-404/FR-310).
   *(2026-12-07, FR-R03/FR-R05: the promo card and the devices row live on the
-  Support tab now, not Home/Account.)*
+  Support tab now, not Home/Account. FR-R17: both became the Support tab's
+  "Device compatibility" tile → /compatibility; the card widget is gone.)*
   Cache the verdict per app session.
 
 ## K. Guides & help
@@ -650,12 +651,13 @@ Page refs (pNN) are screenbook pages. Build in this order:
   included), help search (filters the topics below), topic tiles **Install
   eSIM · Troubleshoot · Device compatibility · Check data (→ My eSIMs) · My
   conversations · Contact us**, "Ask our AI Support Agent" card → chat. A
-  FAQs tile appears only once FR-R23 is unblocked.
+  FAQs tile appears only once FR-R23 is unblocked. The **Troubleshoot tile
+  ships with FR-R18** (its screen); no tile without a destination.
 - **FR-R18 Troubleshooting (p19).** `FilterChips` (All · Installation ·
   Connection · Data), issue rows with tinted icons → issue detail with fix
   steps. Content: FR-901's troubleshooting copy plus the backend AI
   assistant's own published fix list (data roaming, select the eSIM for data,
-  airplane mode/restart, compatible & carrier-unlocked) — nothing new invented.
+  airplane mode/restart, compatible & carrier-unlocked) — nothing new invented. Adds the Support tab's **Troubleshoot** tile (deferred from FR-R17).
 - **FR-R19 Device compatibility v2 (p20).** Intro (illustration, "Does your
   device support eSIM?", "Check My Device" → FR-951 result, "Browse Compatible
   Devices" → FR-952). Adapter row omitted (rested).

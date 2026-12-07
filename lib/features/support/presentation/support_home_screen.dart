@@ -7,22 +7,83 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_state.dart';
-import '../../compatibility/presentation/compatibility_promo_card.dart';
 import '../../tracking/presentation/track_esim_dialog.dart';
 import '../application/open_support_chat.dart';
+import '../application/support_topics.dart';
 import 'contact_shortcuts_sheet.dart';
 
-/// FR-R03: the Support tab (screenbook p15/p25). Hosts "Chat with Support"
-/// (guest or signed-in), FR-953's compatibility check card (moved here
-/// from Home by FR-R05) and the help rows that used to sit in Account.
-/// FR-R17 layers the screenbook's hero, search and topic tiles on top.
-class SupportHomeScreen extends ConsumerWidget {
+/// FR-R03 / FR-R17: the Support tab (screenbook p25 / p15).
+///
+/// Hero ("We're here 24/7" -- Triptel's own published claim, web
+/// `locales/en.json` "24/7 Support"), "Chat with Support" (FR-C904 /
+/// FR-C908 routing, guest included), a help search that filters the topic
+/// tiles, the tiles themselves, and the "Ask our AI Support Agent" card,
+/// which opens the same chat (the backend's AI assistant answers there).
+/// Troubleshoot joins the tiles with FR-R18, FAQs with FR-R23.
+class SupportHomeScreen extends ConsumerStatefulWidget {
   const SupportHomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SupportHomeScreen> createState() => _SupportHomeScreenState();
+}
+
+class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  ({IconData icon, Color accent, VoidCallback onTap}) _visual(SupportTopic t) =>
+      switch (t) {
+        SupportTopic.install => (
+            icon: Icons.qr_code_2_rounded,
+            accent: AppColors.primary,
+            onTap: () => context.push('/guides/install'),
+          ),
+        SupportTopic.compatibility => (
+            icon: Icons.phone_iphone_outlined,
+            accent: AppColors.sky,
+            onTap: () => context.push('/compatibility'),
+          ),
+        SupportTopic.checkData => (
+            icon: Icons.data_usage_rounded,
+            accent: AppColors.success,
+            onTap: () => context.go('/my-esims'),
+          ),
+        SupportTopic.conversations => (
+            icon: Icons.forum_outlined,
+            accent: AppColors.primary,
+            onTap: () => context.push('/support'),
+          ),
+        SupportTopic.contact => (
+            icon: Icons.contact_support_outlined,
+            accent: AppColors.warning,
+            onTap: () => showContactShortcutsSheet(context),
+          ),
+        SupportTopic.track => (
+            icon: Icons.location_searching,
+            accent: AppColors.promo,
+            onTap: () => showTrackEsimDialog(context),
+          ),
+      };
+
+  @override
+  Widget build(BuildContext context) {
     final signedIn = ref.watch(authNotifierProvider).value is AuthAuthenticated;
     final opening = ref.watch(openingSupportChatProvider);
+    void openChat() => openSupportChat(context, ref);
+
+    final available = [
+      for (final t in SupportTopic.values)
+        // A guest has no ticket list to open (guest chats resume from the
+        // Chat button itself, FR-C908).
+        if (t != SupportTopic.conversations || signedIn) t,
+    ];
+    final topics = filterSupportTopics(_query, available);
 
     return TriptelScaffold(
       key: const ValueKey('support-tab'),
@@ -31,61 +92,127 @@ class SupportHomeScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: AppSpacing.gutter),
-          Text('Support', style: AppTypography.title()),
-          const SizedBox(height: 4),
-          Text(
-            'Get quick help, setup guides and support for your Triptel eSIM.',
-            style: AppTypography.body(color: AppColors.inkMuted),
-          ),
-          const SizedBox(height: 20),
+          const _Hero(),
+          const SizedBox(height: 16),
           PillButton(
             key: const ValueKey('support-chat-button'),
             label: 'Chat with Support',
-            onPressed: opening ? null : () => openSupportChat(context, ref),
+            onPressed: opening ? null : openChat,
           ),
           const SizedBox(height: 16),
-          const CompatibilityPromoCard(),
+          Semantics(
+            label: 'Search help topics',
+            child: SearchPill(
+              key: const ValueKey('support-search'),
+              hintText: 'Search for help',
+              controller: _search,
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
           const SizedBox(height: 16),
-          IconTileGroup(
+          if (topics.isEmpty)
+            Padding(
+              key: const ValueKey('support-no-topics'),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'No help topics match "${_query.trim()}". Ask us in the '
+                'chat instead.',
+                textAlign: TextAlign.center,
+                style: AppTypography.body(color: AppColors.inkMuted),
+              ),
+            )
+          else
+            // Two columns (p25) of rows sized to their tallest tile: a
+            // fixed 3-column grid clipped and split long labels on a phone.
+            Column(
+              key: const ValueKey('support-topics'),
+              children: [
+                for (var r = 0; r < topics.length; r += 2) ...[
+                  if (r > 0) const SizedBox(height: 12),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var c = 0; c < 2; c++) ...[
+                          if (c > 0) const SizedBox(width: 12),
+                          Expanded(
+                            child: r + c < topics.length
+                                ? CategoryTile(
+                                    key: ValueKey(
+                                        'support-topic-${topics[r + c].name}'),
+                                    icon: _visual(topics[r + c]).icon,
+                                    accent: _visual(topics[r + c]).accent,
+                                    label: topics[r + c].label,
+                                    subtitle: topics[r + c].subtitle,
+                                    stacked: true,
+                                    onTap: _visual(topics[r + c]).onTap,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          const SizedBox(height: 16),
+          GradientBanner(
+            key: const ValueKey('support-ai-card'),
+            title: 'Need quick assistance?',
+            subtitle: 'Ask our AI Support Agent',
+            icon: Icons.smart_toy_outlined,
+            onTap: opening ? null : openChat,
+          ),
+          const SizedBox(height: AppSpacing.gutter),
+        ],
+      ),
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('support-hero'),
+      padding: const EdgeInsets.fromLTRB(20, 16, 8, 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          // lilac50, not lilac100: inkMuted body text stays >= 4.5:1.
+          colors: [AppColors.lilac50, AppColors.surface],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              if (signedIn)
-                IconTileRow(
-                  key: const ValueKey('support-conversations-row'),
-                  icon: Icons.forum_outlined,
-                  title: 'My conversations',
-                  onTap: () => context.push('/support'),
-                ),
-              IconTileRow(
-                key: const ValueKey('support-compatibility-row'),
-                icon: Icons.phone_iphone_outlined,
-                accent: AppColors.sky,
-                title: 'Supported devices',
-                onTap: () => context.push('/compatibility/devices'),
+              Expanded(
+                child: Text("Need help?\nWe're here 24/7",
+                    style: AppTypography.title()),
               ),
-              IconTileRow(
-                key: const ValueKey('support-setup-guide-row'),
-                icon: Icons.menu_book_outlined,
-                accent: AppColors.success,
-                title: 'Setup guide',
-                onTap: () => context.push('/guides/esim-setup-guide'),
-              ),
-              IconTileRow(
-                key: const ValueKey('support-contact-row'),
-                icon: Icons.contact_support_outlined,
-                accent: AppColors.warning,
-                title: 'Contact us',
-                onTap: () => showContactShortcutsSheet(context),
-              ),
-              IconTileRow(
-                key: const ValueKey('support-track-row'),
-                icon: Icons.location_searching,
-                accent: AppColors.promo,
-                title: 'Track an eSIM',
-                onTap: () => showTrackEsimDialog(context),
+              const SpotIllustration(
+                icon: Icons.support_agent_rounded,
+                secondaryIcon: Icons.flight_takeoff_rounded,
+                size: 96,
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.gutter),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Text(
+              'Get instant answers from our AI assistant or chat with our '
+              'team.',
+              style: AppTypography.body(color: AppColors.inkMuted),
+            ),
+          ),
         ],
       ),
     );
