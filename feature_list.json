@@ -1611,14 +1611,14 @@
       "id": "FR-R16",
       "behavior": "Identity verification intro (p14): real KYC steps checklist, Start Verification, status variants",
       "verification": "flutter test test/features/kyc && bash harness.sh shot FR-R16",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "1e54cc0", "screens": ["artifacts/fr-r16-kyc-intro.png", "artifacts/fr-r16-kyc-form-from-intro.png", "artifacts/fr-r16-kyc-back.png", "artifacts/fr-r16-kyc-pending.png", "artifacts/fr-r16-kyc-form.png"], "notes": "harness verify green (1156 tests). Intro shots via the never-committed main.dart rig (account is PENDING). Mutations caught: selfie step, Start no-op/label, footer, illustration, resubmit rules, form not closing, purpose text, back leaving, is_kyc_verified ignored (KYC + Account). Reviewer FAIL fixed (test gaps, intro device evidence, footer decision, approved copy, is_kyc_verified)."}
     },
     {
       "id": "FR-R17",
       "behavior": "Support tab (p25/p15): hero, Chat with Support CTA, help search, topic tiles, AI agent card",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R17",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

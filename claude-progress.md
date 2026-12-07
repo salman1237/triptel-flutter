@@ -107,12 +107,25 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   Only the device showed it (Ahem test fonts hide this).
   Evidence: artifacts/fr-r15-*.png (gitignored, real account).
 
-**Next step:** FR-R16 Identity verification intro (p14). Illustration,
-"Verify your identity (KYC)", FR-1003's real steps (NID number, ID front,
-ID back optional, review; no selfie), "Start Verification", the security
-line, and pending/approved/rejected variants. Read the FR-R16 bullet in §Q,
-lib/features/kyc/presentation/kyc_screen.dart and its tests first.
-`kycStatusLabel` now returns a `StatusTone`; use `statusToneInk` for text.
+- **FR-R16** Identity verification (p14): an intro with the real FR-1003
+  steps (no selfie) and "Start Verification". Pending, approved, rejected
+  and unknown statuses each get a view, and back closes the form first.
+  Copy changes, logged in DECISIONS:
+  - The footer only claims "sent encrypted": the backend stores KYC files
+    unencrypted.
+  - The intro gives withdrawals as the reason, the backend's only KYC gate.
+  - `effectiveKycProvider` treats `is_kyc_verified` as verified.
+  `1e54cc0`. The test account is PENDING, so the intro shots came from the
+  never-committed main.dart rig.
+
+**Next step:** FR-R17 Support tab (p25/p15/p16). Hero "Need help? We're
+here 24/7" with illustration, "Chat with Support" CTA (FR-C904/C908
+routing, guest included), help search filtering the topic tiles, the topic
+tiles (Install eSIM, Troubleshoot, Device compatibility, Check data → My
+eSIMs, …), and the AI agent card. Read the FR-R17 bullet in §Q first. Then
+read lib/features/support/presentation/support_home_screen.dart (the
+compat promo moved there in R05) and its tests. "24/7" is a claim, so check
+it before using it.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
