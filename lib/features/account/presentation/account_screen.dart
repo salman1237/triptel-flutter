@@ -76,7 +76,7 @@ class _AuthedBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).valueOrNull;
-    final kycAsync = ref.watch(kycStatusProvider);
+    final kycAsync = ref.watch(effectiveKycProvider);
     final versionAsync = ref.watch(appVersionProvider);
     final name = (user?.fullName?.trim().isNotEmpty ?? false)
         ? user!.fullName!.trim()

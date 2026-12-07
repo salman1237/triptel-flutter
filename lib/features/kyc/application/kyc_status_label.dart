@@ -13,3 +13,16 @@ import '../data/models/kyc_status.dart';
     _ => (label: status.status ?? 'Unknown', tone: StatusTone.warning),
   };
 }
+
+/// An account the backend already marks verified (`is_kyc_verified`, e.g.
+/// set by an admin with no submission) is verified, whatever `/kyc/me`
+/// says -- the same rule withdrawal eligibility uses (backend
+/// `withdrawal_svc.eligibility`).
+KycStatus withAccountVerification(KycStatus status,
+    {required bool accountVerified}) {
+  if (!accountVerified || (status.submitted && status.status == 'APPROVED')) {
+    return status;
+  }
+  return KycStatus(
+      submitted: true, status: 'APPROVED', submittedAt: status.submittedAt);
+}

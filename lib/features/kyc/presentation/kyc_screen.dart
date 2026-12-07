@@ -11,47 +11,254 @@ import '../application/kyc_providers.dart';
 import '../application/kyc_status_label.dart';
 import '../data/models/kyc_status.dart';
 
-/// FR-1003: KYC status (read, already surfaced on FR-1001's Account row
-/// too) + submission (NID number + front photo required + back photo
-/// optional, `POST /kyc/submit` multipart). Resubmitting resets the
-/// status to PENDING server-side (API.md §11), so the form stays
-/// available for REJECTED/PENDING; APPROVED shows a plain success state
-/// instead (nothing left to submit).
-class KycScreen extends ConsumerWidget {
+/// FR-1003 / FR-R16 (screenbook p14): identity verification.
+///
+/// Not submitted: an intro -- "Verify your identity (KYC)", what it's for
+/// (withdrawals need it: backend `withdrawal_svc.eligibility`), the real
+/// FR-1003 steps (NID number, front photo, back photo optional, review --
+/// no selfie, the backend doesn't take one), "Start Verification".
+/// PENDING / APPROVED / REJECTED: a status view; PENDING and REJECTED can
+/// (re)submit, since resubmitting resets to PENDING server-side (API.md §11).
+/// The form itself (FR-1003) is unchanged behind "Start Verification".
+class KycScreen extends ConsumerStatefulWidget {
   const KycScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final statusAsync = ref.watch(kycStatusProvider);
+  ConsumerState<KycScreen> createState() => _KycScreenState();
+}
 
-    return TriptelScaffold(
-      key: const ValueKey('kyc-screen'),
-      appBar: AppBar(title: const Text('Identity verification')),
-      body: switch (statusAsync) {
-        AsyncData(:final value) => value.submitted && value.status == 'APPROVED'
-            ? const Center(
-                child: EmptyState(
-                  icon: Icons.verified_outlined,
-                  message: 'Your identity is verified.',
-                ),
-              )
-            : _KycForm(status: value),
-        AsyncError() => Center(
-            child: ErrorState(
-              message: "We couldn't load your identity verification status.",
-              onRetry: () => ref.invalidate(kycStatusProvider),
-            ),
-          ),
-        _ => const Center(child: CircularProgressIndicator()),
+class _KycScreenState extends ConsumerState<KycScreen> {
+  bool _formOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusAsync = ref.watch(effectiveKycProvider);
+    void openForm() => setState(() => _formOpen = true);
+
+    // Back (system or app bar) closes the form first, back to the intro or
+    // status view, rather than leaving the screen.
+    return PopScope(
+      canPop: !_formOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _formOpen = false);
       },
+      child: TriptelScaffold(
+        key: const ValueKey('kyc-screen'),
+        appBar: AppBar(
+          centerTitle: true,
+          title: Text('Identity Verification', style: AppTypography.headline()),
+        ),
+        body: switch (statusAsync) {
+          AsyncData(:final value)
+              when value.submitted && value.status == 'APPROVED' =>
+            _StatusView(status: value),
+          AsyncData() when _formOpen => _KycForm(
+              onSubmitted: () => setState(() => _formOpen = false),
+            ),
+          AsyncData(:final value) when !value.submitted =>
+            _Intro(onStart: openForm),
+          AsyncData(:final value) =>
+            _StatusView(status: value, onResubmit: openForm),
+          AsyncError() => Center(
+              child: ErrorState(
+                message: "We couldn't load your identity verification status.",
+                onRetry: () => ref.invalidate(kycStatusProvider),
+              ),
+            ),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
+    );
+  }
+}
+
+/// The real FR-1003 steps, in order.
+const kycSteps = [
+  (icon: Icons.badge_outlined, label: 'Enter your NID number'),
+  (icon: Icons.photo_camera_outlined, label: 'Photo of the front of your NID'),
+  (icon: Icons.flip_outlined, label: 'Photo of the back (optional)'),
+  (icon: Icons.fact_check_outlined, label: 'Review by our team'),
+];
+
+class _Intro extends StatelessWidget {
+  const _Intro({required this.onStart});
+
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        const Center(
+          child: SpotIllustration(
+            icon: Icons.verified_user,
+            accent: AppColors.success,
+            secondaryIcon: Icons.smartphone,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text('Verify your identity (KYC)',
+            key: const ValueKey('kyc-intro-title'),
+            textAlign: TextAlign.center,
+            style: AppTypography.title()),
+        const SizedBox(height: 8),
+        Text(
+          'Verify once with your National ID to withdraw your wallet '
+          'balance to a bank or mobile account.',
+          textAlign: TextAlign.center,
+          style: AppTypography.body(color: AppColors.inkMuted),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          key: const ValueKey('kyc-steps'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            boxShadow: const [appCardShadow],
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < kycSteps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      TintedIcon(
+                          icon: kycSteps[i].icon,
+                          accent: AppColors.success,
+                          size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(kycSteps[i].label,
+                            style: AppTypography.label()),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        PillButton(
+          key: const ValueKey('kyc-start-button'),
+          label: 'Start Verification',
+          onPressed: onStart,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline,
+                size: 16, color: AppColors.successInk),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'Your documents are sent encrypted.',
+                textAlign: TextAlign.center,
+                style: AppTypography.caption(color: AppColors.inkMuted),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// PENDING / APPROVED / REJECTED (and any other real status string).
+class _StatusView extends StatelessWidget {
+  const _StatusView({required this.status, this.onResubmit});
+
+  final KycStatus status;
+  final VoidCallback? onResubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = kycStatusLabel(status);
+    final (icon, accent, title, body) = switch (status.status) {
+      'APPROVED' => (
+          Icons.verified_user,
+          AppColors.success,
+          'Your identity is verified',
+          'Withdrawals to a bank or mobile account are unlocked for you.',
+        ),
+      'REJECTED' => (
+          Icons.gpp_bad_outlined,
+          AppColors.danger,
+          "Your verification wasn't approved",
+          'Check the reason below and submit again.',
+        ),
+      _ => (
+          Icons.hourglass_top_rounded,
+          AppColors.warning,
+          "We're reviewing your documents",
+          "We'll update this status once our team has checked them.",
+        ),
+    };
+    final submittedAt = status.submittedAt;
+
+    return Column(
+      key: ValueKey('kyc-status-${status.status}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        Center(child: SpotIllustration(icon: icon, accent: accent)),
+        const SizedBox(height: 16),
+        Center(
+          child: StatusChip(
+              key: const ValueKey('kyc-status-label'),
+              label: chip.label,
+              tone: chip.tone),
+        ),
+        const SizedBox(height: 12),
+        Text(title, textAlign: TextAlign.center, style: AppTypography.title()),
+        const SizedBox(height: 8),
+        Text(body,
+            textAlign: TextAlign.center,
+            style: AppTypography.body(color: AppColors.inkMuted)),
+        if (submittedAt != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Submitted ${DateFormat.yMMMd().format(submittedAt.toLocal())}',
+            key: const ValueKey('kyc-submitted-at'),
+            textAlign: TextAlign.center,
+            style: AppTypography.caption(color: AppColors.inkMuted),
+          ),
+        ],
+        if (status.status == 'REJECTED' &&
+            (status.rejectionReason?.isNotEmpty ?? false)) ...[
+          const SizedBox(height: 16),
+          InfoBox(
+            key: const ValueKey('kyc-rejection-reason'),
+            icon: Icons.error_outline,
+            text: status.rejectionReason!,
+          ),
+        ],
+        if (onResubmit != null) ...[
+          const SizedBox(height: 24),
+          PillButton(
+            key: const ValueKey('kyc-resubmit-button'),
+            label: status.status == 'REJECTED'
+                ? 'Try again'
+                : 'Submit new documents',
+            variant: status.status == 'REJECTED'
+                ? PillButtonVariant.primary
+                : PillButtonVariant.text,
+            onPressed: onResubmit,
+          ),
+        ],
+      ],
     );
   }
 }
 
 class _KycForm extends ConsumerStatefulWidget {
-  const _KycForm({required this.status});
+  const _KycForm({required this.onSubmitted});
 
-  final KycStatus status;
+  final VoidCallback onSubmitted;
 
   @override
   ConsumerState<_KycForm> createState() => _KycFormState();
@@ -100,6 +307,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
           );
       if (!mounted) return;
       ref.invalidate(kycStatusProvider);
+      widget.onSubmitted();
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Submitted for review.')));
     } on ApiException catch (e) {
@@ -113,28 +321,15 @@ class _KycFormState extends ConsumerState<_KycForm> {
 
   @override
   Widget build(BuildContext context) {
-    final status = widget.status;
-    final chip = kycStatusLabel(status);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(chip.label,
-            key: const ValueKey('kyc-status-label'),
-            style: AppTypography.title(color: statusToneInk(chip.tone))),
-        if (status.status == 'REJECTED' && status.rejectionReason != null) ...[
-          const SizedBox(height: 4),
-          Text(status.rejectionReason!,
-              key: const ValueKey('kyc-rejection-reason'),
-              style: AppTypography.caption(color: AppColors.danger)),
-        ],
-        if (status.submittedAt != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Submitted ${DateFormat.yMMMd().format(status.submittedAt!.toLocal())}',
-            style: AppTypography.caption(color: AppColors.inkMuted),
-          ),
-        ],
+        Text('Your National ID', style: AppTypography.headline()),
+        const SizedBox(height: 4),
+        Text(
+          'Enter the number and add clear photos of your NID card.',
+          style: AppTypography.body(color: AppColors.inkMuted),
+        ),
         const SizedBox(height: 20),
         TextField(
           key: const ValueKey('kyc-nid-field'),

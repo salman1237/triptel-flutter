@@ -1,6 +1,29 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R16 identity verification: copy that stays true
+- **Footer is "Your documents are sent encrypted.", not the FR's "Your data
+  is secure and encrypted."** The backend writes KYC images to disk as raw
+  bytes (`backend/app/api/v1/kyc.py` `_save_kyc_file`, `write_bytes`); its
+  only Fernet encryption covers gateway secrets. So only the HTTPS upload is
+  encrypted. Revisit if KYC files get at-rest encryption.
+- **The purpose line is about withdrawals** ("…to withdraw your wallet
+  balance to a bank or mobile account"). That's the only KYC gate in the
+  backend (`withdrawal_svc.eligibility`). The mockup's "higher purchase
+  limits" has no basis. Approved copy says withdrawals are "unlocked", not
+  available: they also need payouts enabled, an account and a minimum.
+- **`is_kyc_verified` counts as verified** (`effectiveKycProvider`,
+  `withAccountVerification`). An account verified by an admin with no
+  submission would otherwise see "Not verified" and the intro, though
+  withdrawals already let them through. Both Account and the KYC screen use it.
+- **PENDING can still submit new documents** (a text button): a resubmit
+  resets to PENDING server-side (API.md §11). REJECTED gets the primary
+  "Try again". APPROVED gets nothing to resubmit.
+- **Device evidence for the intro used the never-committed `main.dart`
+  rig** (precedent 2026-11-14): the test account is PENDING, so
+  `effectiveKycProvider` was overridden to not-submitted for one build,
+  then `main.dart` was restored (`cmp`-checked) before verify.
+
 ## 2026-12-07 — FR-R15 account: what changed beyond the Account screen
 - **User-scoped data now follows the signed-in user.** The reviewer found
   `currentUserProvider` / `kycStatusProvider` (plain `FutureProvider`s) kept

@@ -44,4 +44,17 @@ void main() {
             .label,
         'Rejected');
   });
+
+  group('withAccountVerification', () {
+    test('an account marked verified reads APPROVED with no submission', () {
+      final s = withAccountVerification(const KycStatus(submitted: false),
+          accountVerified: true);
+      expect((s.submitted, s.status), (true, 'APPROVED'));
+    });
+    test('not marked verified: /kyc/me is shown as-is', () {
+      const pending = KycStatus(submitted: true, status: 'PENDING');
+      expect(withAccountVerification(pending, accountVerified: false),
+          same(pending));
+    });
+  });
 }

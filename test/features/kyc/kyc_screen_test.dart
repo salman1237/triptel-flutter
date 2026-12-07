@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:triptel/core/network/api_exception.dart';
 import 'package:triptel/core/widgets/widgets.dart';
+import 'package:triptel/features/auth/application/auth_providers.dart';
+import 'package:triptel/features/auth/data/models/current_user.dart';
 import 'package:triptel/features/kyc/application/kyc_image_picker.dart';
 import 'package:triptel/features/kyc/application/kyc_providers.dart';
 import 'package:triptel/features/kyc/data/kyc_api.dart';
@@ -37,30 +39,91 @@ class _FakeKycApi implements KycApi {
 Widget _app(
   KycApi api, {
   KycImagePicker? picker,
+  bool accountVerified = false,
 }) =>
     ProviderScope(
       overrides: [
         kycApiProvider.overrideWithValue(api),
+        currentUserProvider.overrideWith((ref) async => CurrentUser(
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              role: 'USER',
+              status: 'ACTIVE',
+              isKycVerified: accountVerified,
+            )),
         if (picker != null) kycImagePickerProvider.overrideWithValue(picker),
       ],
       child: const MaterialApp(home: KycScreen()),
     );
 
+/// Taller than the default 800x600 so the intro/status views fit.
+void _tallView(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.625;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> _openForm(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const ValueKey('kyc-start-button')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('kyc-start-button')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('not submitted shows the real form, no rejection reason',
-      (tester) async {
+  testWidgets(
+      'FR-R16: not submitted shows the intro with the real FR-1003 steps '
+      '(no selfie) and no form yet', (tester) async {
+    _tallView(tester);
     await tester
         .pumpWidget(_app(_FakeKycApi(const KycStatus(submitted: false))));
     await tester.pumpAndSettle();
 
-    expect(find.text('Not verified'), findsOneWidget);
+    expect(find.text('Verify your identity (KYC)'), findsOneWidget);
+    for (final step in const [
+      'Enter your NID number',
+      'Photo of the front of your NID',
+      'Photo of the back (optional)',
+      'Review by our team',
+    ]) {
+      expect(find.text(step), findsOneWidget);
+    }
+    expect(find.textContaining('selfie'), findsNothing);
+    expect(find.textContaining('withdraw'), findsOneWidget);
+    expect(find.byType(SpotIllustration), findsOneWidget);
+    expect(find.text('Start Verification'), findsOneWidget);
+    expect(find.text('Your documents are sent encrypted.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kyc-nid-field')), findsNothing);
+  });
+
+  testWidgets('FR-R16: Start Verification opens the real form', (tester) async {
+    _tallView(tester);
+    await tester
+        .pumpWidget(_app(_FakeKycApi(const KycStatus(submitted: false))));
+    await tester.pumpAndSettle();
+    await _openForm(tester);
     expect(find.byKey(const ValueKey('kyc-nid-field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('kyc-rejection-reason')), findsNothing);
+    expect(find.byKey(const ValueKey('kyc-intro-title')), findsNothing);
+  });
+
+  testWidgets('FR-R16: back from the form returns to the intro',
+      (tester) async {
+    _tallView(tester);
+    await tester
+        .pumpWidget(_app(_FakeKycApi(const KycStatus(submitted: false))));
+    await tester.pumpAndSettle();
+    await _openForm(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('kyc-nid-field')), findsNothing);
+    expect(find.byKey(const ValueKey('kyc-intro-title')), findsOneWidget);
   });
 
   testWidgets(
-      'REJECTED shows the real rejection reason and still shows '
-      'the form', (tester) async {
+      'FR-R16: REJECTED shows the real reason; Try again opens the form',
+      (tester) async {
+    _tallView(tester);
     await tester.pumpWidget(_app(_FakeKycApi(const KycStatus(
       submitted: true,
       status: 'REJECTED',
@@ -70,16 +133,74 @@ void main() {
 
     expect(find.text('Rejected'), findsOneWidget);
     expect(find.text('Blurry photo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kyc-nid-field')), findsNothing);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('kyc-nid-field')), findsOneWidget);
   });
 
-  testWidgets('APPROVED shows a success EmptyState, no form', (tester) async {
+  testWidgets(
+      'FR-R16: PENDING shows the review state and submit date, and can '
+      'send new documents', (tester) async {
+    _tallView(tester);
+    await tester.pumpWidget(_app(_FakeKycApi(KycStatus(
+      submitted: true,
+      status: 'PENDING',
+      submittedAt: DateTime.utc(2026, 12, 1, 12),
+    ))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text("We're reviewing your documents"), findsOneWidget);
+    expect(find.text('Submitted Dec 1, 2026'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kyc-nid-field')), findsNothing);
+    await tester.tap(find.text('Submit new documents'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('kyc-nid-field')), findsOneWidget);
+  });
+
+  testWidgets(
+      'FR-R16: an account already marked verified (no submission) shows '
+      'verified, not the intro', (tester) async {
+    _tallView(tester);
+    await tester.pumpWidget(_app(_FakeKycApi(const KycStatus(submitted: false)),
+        accountVerified: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Your identity is verified'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kyc-start-button')), findsNothing);
+  });
+
+  testWidgets('FR-R16: an unknown status shows its real name and can resubmit',
+      (tester) async {
+    _tallView(tester);
+    await tester.pumpWidget(_app(
+        _FakeKycApi(const KycStatus(submitted: true, status: 'UNDER_REVIEW'))));
+    await tester.pumpAndSettle();
+    expect(find.text('UNDER_REVIEW'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kyc-resubmit-button')), findsOneWidget);
+  });
+
+  testWidgets('FR-R16: REJECTED with no reason shows no reason box',
+      (tester) async {
+    _tallView(tester);
+    await tester.pumpWidget(_app(
+        _FakeKycApi(const KycStatus(submitted: true, status: 'REJECTED'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Rejected'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kyc-rejection-reason')), findsNothing);
+  });
+
+  testWidgets('FR-R16: APPROVED shows verified, no form, no resubmit',
+      (tester) async {
+    _tallView(tester);
     await tester.pumpWidget(_app(
         _FakeKycApi(const KycStatus(submitted: true, status: 'APPROVED'))));
     await tester.pumpAndSettle();
 
-    expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text('Verified'), findsOneWidget);
+    expect(find.text('Your identity is verified'), findsOneWidget);
     expect(find.byKey(const ValueKey('kyc-nid-field')), findsNothing);
+    expect(find.byKey(const ValueKey('kyc-resubmit-button')), findsNothing);
   });
 
   testWidgets('submitting without an NID number shows a real error',
@@ -87,6 +208,7 @@ void main() {
     await tester
         .pumpWidget(_app(_FakeKycApi(const KycStatus(submitted: false))));
     await tester.pumpAndSettle();
+    await _openForm(tester);
 
     await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.pumpAndSettle();
@@ -99,6 +221,7 @@ void main() {
     await tester
         .pumpWidget(_app(_FakeKycApi(const KycStatus(submitted: false))));
     await tester.pumpAndSettle();
+    await _openForm(tester);
 
     await tester.enterText(
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
@@ -117,6 +240,7 @@ void main() {
       picker: () async => '/tmp/front.jpg',
     ));
     await tester.pumpAndSettle();
+    await _openForm(tester);
 
     await tester.enterText(
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
@@ -144,6 +268,7 @@ void main() {
       picker: () async => paths[i++],
     ));
     await tester.pumpAndSettle();
+    await _openForm(tester);
 
     await tester.enterText(
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
@@ -168,6 +293,7 @@ void main() {
     );
     await tester.pumpWidget(_app(api, picker: () async => '/tmp/front.jpg'));
     await tester.pumpAndSettle();
+    await _openForm(tester);
 
     await tester.enterText(
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');

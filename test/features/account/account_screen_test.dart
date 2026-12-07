@@ -349,6 +349,25 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets(
+      'FR-R16: an account marked verified shows Verified even with no '
+      'KYC submission', (tester) async {
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk),
+        user: const CurrentUser(
+            id: 'u-1',
+            email: 'a@example.com',
+            username: 'alice',
+            role: 'USER',
+            status: 'ACTIVE',
+            isKycVerified: true)));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('account-kyc-chip')),
+            matching: find.text('Verified')),
+        findsOneWidget);
+  });
+
   testWidgets('FR-R15: the KYC status is a chip on Identity Verification',
       (tester) async {
     await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk),
