@@ -96,6 +96,8 @@ void main() {
     expect(find.text('Japan 1GB 7Days'), findsOneWidget);
     expect(find.text('1 GB'), findsOneWidget);
     expect(find.byType(EsimQr), findsOneWidget);
+    // FR-F14: the app mark on its white disc ships with every eSIM QR.
+    expect(tester.widget<EsimQr>(find.byType(EsimQr)).logo, isA<EsimAppMark>());
   });
 
   testWidgets(

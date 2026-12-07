@@ -588,6 +588,7 @@ class _Body extends StatelessWidget {
               data: status.qrCodeData.isNotEmpty
                   ? status.qrCodeData
                   : status.lpaString,
+              logo: const EsimAppMark(),
             ),
             const SizedBox(height: 20),
             _InstallButton(

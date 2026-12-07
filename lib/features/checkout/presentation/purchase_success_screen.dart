@@ -66,6 +66,7 @@ class PurchaseSuccessScreen extends ConsumerWidget {
                 data: esimProfile.qrCodeData.isNotEmpty
                     ? esimProfile.qrCodeData
                     : esimProfile.lpaString,
+                logo: const EsimAppMark(),
               ),
               const SizedBox(height: 24),
               verdictAsync.when(

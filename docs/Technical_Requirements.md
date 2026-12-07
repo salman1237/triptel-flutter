@@ -24,7 +24,8 @@ go_router · flutter_riverpod · dio · flutter_secure_storage · shared_prefere
 qr_flutter · url_launcher · share_plus · webview_flutter · app_links ·
 google_sign_in (v7 API: `GoogleSignIn.instance.initialize(serverClientId: ...)`) ·
 image_picker · intl · google_fonts · cached_network_image · package_info_plus.
-Dev: flutter_test · flutter_lints · mocktail · integration_test.
+Dev: flutter_test · flutter_lints · mocktail · integration_test · zxing2 + image
+(FR-F14's QR damage test decodes the rendered QR; dev-only, DECISIONS 2026-12-08).
 Adding a dependency: must support Dart 3.6, Android + iOS; record why in DECISIONS.md.
 Also present: `web_socket_channel` (FR-C901), dev `flutter_launcher_icons`.
 

@@ -4,7 +4,8 @@ import '../theme/tokens.dart';
 
 /// eSIM activation QR. Rules.md: error correction H, logo 22% of QR width on a
 /// white circular disc, app mark (not wordmark). Changing these needs a damage
-/// test (see test/features/esims) before shipping.
+/// test (test/features/esims/esim_qr_damage_test.dart) before shipping.
+/// FR-F14: rounded modules and circular eyes.
 class EsimQr extends StatelessWidget {
   const EsimQr({super.key, required this.data, this.size = 220, this.logo});
 
@@ -28,6 +29,17 @@ class EsimQr extends StatelessWidget {
             size: size,
             errorCorrectionLevel: QrErrorCorrectLevel.H,
             backgroundColor: AppColors.surface,
+            // FR-F14: rounded modules and eyes in the brand's darkest
+            // tones -- still near-black on white for any camera, and the
+            // full payload at EC H (proved by esim_qr_damage_test).
+            eyeStyle: const QrEyeStyle(
+              eyeShape: QrEyeShape.circle,
+              color: AppColors.primaryDeep,
+            ),
+            dataModuleStyle: const QrDataModuleStyle(
+              dataModuleShape: QrDataModuleShape.circle,
+              color: AppColors.night,
+            ),
           ),
           if (logo != null)
             Container(
@@ -42,4 +54,21 @@ class EsimQr extends StatelessWidget {
       ),
     );
   }
+}
+
+/// FR-F14 / Rules.md: the app mark (not the wordmark) every eSIM QR
+/// carries on its white disc.
+class EsimAppMark extends StatelessWidget {
+  const EsimAppMark({super.key});
+
+  static const asset = 'assets/branding/app_icon.png';
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        asset,
+        fit: BoxFit.contain,
+        semanticLabel: 'Triptel',
+        // A missing asset must never hide the code under an error box.
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
 }

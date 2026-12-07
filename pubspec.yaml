@@ -70,6 +70,8 @@ dev_dependencies:
   plugin_platform_interface: ^2.1.8
   share_plus_platform_interface: ^6.1.0
   flutter_launcher_icons: ^0.14.3
+  zxing2: ^0.2.4
+  image: ^4.13.1
 
 # flutter_launcher_icons config -- generates the real app icon (below)
 # from the real Triptel favicon pulled from the beta backend

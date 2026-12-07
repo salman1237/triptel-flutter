@@ -65,6 +65,7 @@ class TrackingScreen extends ConsumerWidget {
                 data: value.qrCodeData.isNotEmpty
                     ? value.qrCodeData
                     : value.lpaString,
+                logo: const EsimAppMark(),
               ),
               const SizedBox(height: 20),
               _CopyRow(

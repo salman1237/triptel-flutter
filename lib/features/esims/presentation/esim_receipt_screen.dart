@@ -81,6 +81,7 @@ class _EsimReceiptScreenState extends ConsumerState<EsimReceiptScreen> {
                           data: value.qrCodeData.isNotEmpty
                               ? value.qrCodeData
                               : value.lpaString,
+                          logo: const EsimAppMark(),
                         ),
                       ),
                     ],

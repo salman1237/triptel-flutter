@@ -77,6 +77,17 @@ void main() {
       }
     });
 
+    testWidgets('FR-F14: rounded modules and circular eyes, brand-dark',
+        (tester) async {
+      await tester
+          .pumpWidget(_wrap(const EsimQr(data: 'LPA:1\$smdp.example\$CODE')));
+      final qr = tester.widget<QrImageView>(find.byType(QrImageView));
+      expect(qr.dataModuleStyle.dataModuleShape, QrDataModuleShape.circle);
+      expect(qr.eyeStyle.eyeShape, QrEyeShape.circle);
+      expect(qr.dataModuleStyle.color, AppColors.night);
+      expect(qr.eyeStyle.color, AppColors.primaryDeep);
+    });
+
     test('logoFraction is exactly 22% per Rules.md/Design_System.md', () {
       expect(EsimQr.logoFraction, 0.22);
     });

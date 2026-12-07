@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:triptel/core/money/money.dart';
+import 'package:triptel/core/widgets/esim_qr.dart';
 import 'package:triptel/core/install/url_launcher_provider.dart';
 import 'package:triptel/features/checkout/data/models/order.dart';
 import 'package:triptel/features/checkout/presentation/purchase_success_screen.dart';
@@ -57,6 +58,8 @@ void main() {
 
     expect(find.textContaining('ORD-TEST-1'), findsOneWidget);
     expect(find.text('Your eSIM is ready!'), findsOneWidget);
+    // FR-F14: the app mark on its white disc ships with every eSIM QR.
+    expect(tester.widget<EsimQr>(find.byType(EsimQr)).logo, isA<EsimAppMark>());
   });
 
   testWidgets(

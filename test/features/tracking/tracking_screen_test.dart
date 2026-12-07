@@ -106,6 +106,8 @@ void main() {
     expect(find.text('1.40 GB'), findsOneWidget);
     expect(find.text('14 days left'), findsOneWidget);
     expect(find.byType(EsimQr), findsOneWidget);
+    // FR-F14: the app mark on its white disc ships with every eSIM QR.
+    expect(tester.widget<EsimQr>(find.byType(EsimQr)).logo, isA<EsimAppMark>());
   });
 
   testWidgets('shows the manual install codes, each copyable', (tester) async {
