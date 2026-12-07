@@ -191,7 +191,8 @@ Only countries with at least one active, visible product. Sorted by name
 - `search` matches `name_en` or `iso2` (ILIKE).
 
 ### `GET /catalog/featured` (public) → `FeaturedPackageResponse[]` — NEW, added 2026-11-18
-The destination-search sheet's top "Global" card. **Does not exist on `CountryResponse`
+Home's featured banner (FR-R05; until 2026-12-07 the destination-search sheet's top
+"Global" card). **Does not exist on `CountryResponse`
 or `ProductResponse`** — added as its own cheap endpoint rather than extra fields on
 `GET /catalog/countries`, because there is no automatic way to derive "the one global
 package": `is_featured` is a *per-country* "recommended pick" (235 different products
@@ -628,7 +629,7 @@ backend-side design; this is the client-facing contract.
   pseudo-countries with `coverage_countries`, `region == "Regional"`.
 - eSIM Access products are labelled `USD` (§0.2).
 - 2026-11-18: new `GET /catalog/featured` for the destination-search sheet's top
-  "Global" card (§3) — requested for this app, backed by a new
+  "Global" card (§3; Home's banner since FR-R05) — requested for this app, backed by a new
   `Product.is_storefront_highlight` admin flag, not `is_featured`.
 - 2026-11-19: real-time chat WS (§12) went from "planned" to confirmed live;
   `GET /orders/my-esims` gained `order_id`; the support message shape gained

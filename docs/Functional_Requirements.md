@@ -51,9 +51,13 @@ which predates eSIM Access. If they disagree, the backend wins.
   destination" search entry, quick actions (Buy data · My eSIMs · Top up), promo cards
   (referral, compatibility check), popular destinations (`popular_only=true`).
   Signed-in users with an active eSIM see a usage summary card instead of the empty hero.
+  *(Superseded by FR-R05 Home v2, 2026-12-07: no dark hero or quick actions; the
+  usage card sits under the greeting; the compatibility promo is on the Support tab.)*
 - **FR-202 Destination search sheet.** Full-height sheet: search pill (debounced
   `GET /catalog/countries?search=`), **Country | Regional** segmented toggle
   (`region == "Regional"`), popular chips with round flags, A–Z sectioned list.
+  *(Superseded by FR-R06 Browse, 2026-12-07: a full screen `/browse` replaced the
+  sheet; FR-202b's featured card became FR-R05's Home banner.)*
 - **FR-203 Regional list.** Globe icon rows, name, "N countries" link → coverage list sheet.
 - **FR-204 Destination plans screen.** `GET /catalog/destinations/{slug}`. Curved
   purple header (flag, name, currency pill). Plan-type toggle **Data · Day Pass ·
@@ -165,6 +169,8 @@ State machine (port of web `PackageBrowser.tsx`):
   EID check tip; settings-path fallback per OS.
 - **FR-953 Compatibility everywhere it matters.** Home promo card, Account → "Check
   device compatibility", checkout gate (FR-301), install gating (FR-404/FR-310).
+  *(2026-12-07, FR-R03/FR-R05: the promo card and the devices row live on the
+  Support tab now, not Home/Account.)*
   Cache the verdict per app session.
 
 ## K. Guides & help
@@ -218,7 +224,8 @@ not this paragraph. Replaces FR-1101–1103 above with a live version
   `GET /orders/my-esims`-backed orders or the catalog; sends
   `shared_order_id`/`shared_product_id`; renders a rich card.
 - **FR-C904 Home "Chat with Support" button.** Visible on Home (FR-201),
-  opens FR-C902's thread (new ticket if none open).
+  opens FR-C902's thread (new ticket if none open). *(2026-12-07, FR-R05: the
+  button lives on the Support tab, same behaviour.)*
 
 ### O2. Support chat v2 — fix, AI assistant, package cards, guest chat (added 2026-12-06)
 The web backend shipped, **live on beta and verified there**: an AI

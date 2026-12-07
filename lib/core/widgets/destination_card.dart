@@ -24,20 +24,20 @@ class DestinationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Container(
       width: width,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [appCardShadow],
+      ),
       child: Material(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: const [appCardShadow],
-            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -23,53 +23,62 @@ class GradientBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    // The shadow sits on an outer box: painted as an Ink decoration it would
+    // be clipped to the Material's square bounds (a faint rectangle shows
+    // behind the rounded corners).
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.primary, AppColors.bannerSky],
+        boxShadow: const [appCardShadow],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.primary, AppColors.bannerSky],
+              ),
             ),
-            boxShadow: const [appCardShadow],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            child: Stack(
-              children: [
-                PositionedDirectional(
-                  end: -12,
-                  bottom: -18,
-                  child: Icon(icon,
-                      size: 120,
-                      color: AppColors.surface.withValues(alpha: 0.22)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 96, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(title,
-                          style:
-                              AppTypography.headline(color: AppColors.surface)),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          subtitle!,
-                          style: AppTypography.caption(
-                              color: AppColors.surface.withValues(alpha: 0.9)),
-                        ),
-                      ],
-                    ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Stack(
+                children: [
+                  PositionedDirectional(
+                    end: -12,
+                    bottom: -18,
+                    child: Icon(icon,
+                        size: 120,
+                        color: AppColors.surface.withValues(alpha: 0.22)),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 96, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title,
+                            style: AppTypography.headline(
+                                color: AppColors.surface)),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            subtitle!,
+                            style: AppTypography.caption(
+                                color:
+                                    AppColors.surface.withValues(alpha: 0.9)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

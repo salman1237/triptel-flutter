@@ -233,10 +233,15 @@ class _PopularDestinations extends ConsumerWidget {
           child: ListView.separated(
             key: const ValueKey('home-popular-list'),
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
             itemCount: value.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => _PopularCard(country: value[i]),
+            // Top-aligned so each card keeps its own height, not the row's.
+            itemBuilder: (context, i) => Align(
+              alignment: Alignment.topCenter,
+              child: _PopularCard(country: value[i]),
+            ),
           ),
         ),
       AsyncError() => _Pad(
