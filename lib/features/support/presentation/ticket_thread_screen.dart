@@ -123,13 +123,29 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   /// FR-F12: the list's viewport or content changed size (keyboard, the
   /// subject header collapsing/expanding, a taller bubble): a reader at the
   /// newest message stays there.
-  void _onListMetricsChanged() {
-    if (!_stickToBottom) return;
+  ///
+  /// `ScrollMetricsNotification` also fires on every scroll frame, so this
+  /// acts only when the list's size really changed (content extent or
+  /// viewport), and never while the user is scrolling -- otherwise a reader
+  /// at the bottom could not drag up into history.
+  double? _lastMaxExtent;
+  double? _lastViewport;
+
+  void _onListMetricsChanged(ScrollMetrics m) {
+    final sizeChanged = m.maxScrollExtent != _lastMaxExtent ||
+        m.viewportDimension != _lastViewport;
+    _lastMaxExtent = m.maxScrollExtent;
+    _lastViewport = m.viewportDimension;
+    if (!sizeChanged || !_stickToBottom) return;
+    final userScrolling = _scrollController.hasClients &&
+        _scrollController.position.isScrollingNotifier.value;
+    if (userScrolling) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       final p = _scrollController.position;
       if (p.pixels != p.maxScrollExtent) p.jumpTo(p.maxScrollExtent);
     });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   /// FR-F12: keep the newest message in view while the keyboard opens (the
@@ -161,7 +177,15 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
             _liveMessages.add(message);
           }
         });
-        _scrollToBottom();
+        // FR-F12: follow new messages only for a reader already at the
+        // newest one -- or for the customer's own send. Someone scrolled up
+        // into history is not pulled down by every reply.
+        if (message.senderType == 'CUSTOMER') {
+          _stickToBottom = true; // their own send always goes to the end
+          _scrollToBottom();
+        } else if (_stickToBottom) {
+          _scrollToBottom();
+        }
         // FR-R21: an AI reply may be its handoff (the backend then turns
         // `ai_enabled` off, and the socket doesn't carry it) -- one refetch
         // keeps the header/banner/menu true. Staff messages need none: see
@@ -217,11 +241,15 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       if (!jump) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
+        // The lazy list only knows its true end once it has laid out
+        // toward it: animate to the estimate, then settle on the real end.
+        _scrollController
+            .animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+            )
+            .then((_) => _jumpToEnd(3));
         return;
       }
       _jumpToEnd(3);
@@ -254,7 +282,16 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     if (newest.id == _newestLoadedId) return;
     final firstLoad = _newestLoadedId == null;
     _newestLoadedId = newest.id;
-    _scrollToBottom(jump: firstLoad);
+    // FR-F12: a refetch (an AI reply, a reconnect) follows only a reader
+    // already at the newest message; the customer's own send always does.
+    if (firstLoad) {
+      _scrollToBottom(jump: true);
+    } else if (newest.senderType == 'CUSTOMER') {
+      _stickToBottom = true;
+      _scrollToBottom();
+    } else if (_stickToBottom) {
+      _scrollToBottom();
+    }
   }
 
   @override
@@ -708,7 +745,7 @@ class _Thread extends StatelessWidget {
   /// FR-F12: while typing, the subject block and Close button step aside
   /// so the conversation keeps its room.
   final bool keyboardOpen;
-  final VoidCallback? onListMetricsChanged;
+  final ValueChanged<ScrollMetrics>? onListMetricsChanged;
   final List<SupportMessage> liveMessages;
   final bool staffTyping;
   final ScrollController scrollController;
@@ -806,8 +843,8 @@ class _Thread extends StatelessWidget {
           // Keyed so a sibling appearing/disappearing never rebuilds it.
           key: const ValueKey('ticket-thread-list-slot'),
           child: NotificationListener<ScrollMetricsNotification>(
-            onNotification: (_) {
-              onListMetricsChanged?.call();
+            onNotification: (n) {
+              onListMetricsChanged?.call(n.metrics);
               return false;
             },
             child: ListView.builder(

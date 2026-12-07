@@ -193,6 +193,15 @@ class _AuthedBody extends ConsumerWidget {
                 title: 'Legal',
                 onTap: () => context.push('/legal'),
               ),
+              // FR-F11: the Support tab dropped its Contact us tile; email /
+              // phone / WhatsApp stay reachable here and from the chat menu.
+              IconTileRow(
+                key: const ValueKey('account-contact-row'),
+                icon: Icons.contact_support_outlined,
+                accent: AppColors.warning,
+                title: 'Contact us',
+                onTap: () => context.push('/support/contact'),
+              ),
             ],
           ),
           // FR-L9xx adapter tools (rested by the user 2026-12-07, left as

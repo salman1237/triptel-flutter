@@ -513,4 +513,88 @@ void main() {
       expect(find.text('A staff reply from the web admin.'), findsOneWidget);
     });
   });
+  group('FR-F12 following new messages', () {
+    // Varied bubble heights, so the lazy list's extent estimate is wrong
+    // until it lays out toward the end.
+    List<SupportMessage> history() => [
+          for (var i = 0; i < 30; i++)
+            SupportMessage(
+              id: 'h-$i',
+              body: i.isEven
+                  ? 'Question $i'
+                  : List.filled(1 + i % 5, 'A long AI answer line $i.')
+                      .join(' '),
+              isStaff: false,
+              senderType: i.isEven ? 'CUSTOMER' : 'AI',
+              author: i.isEven ? 'You' : 'AI Assistant',
+              createdAt: DateTime.utc(2026, 12, 8, 9, i),
+              attachments: const [],
+              messageType: 'TEXT',
+            ),
+        ];
+
+    ScrollPosition pos(WidgetTester tester) => tester
+        .state<ScrollableState>(find.descendant(
+            of: find.byKey(const ValueKey('ticket-thread-messages')),
+            matching: find.byType(Scrollable)))
+        .position;
+
+    Map<String, dynamic> live(String id, String sender, String body) => {
+          'type': 'message',
+          'message': {
+            'id': id,
+            'body': body,
+            'is_staff': false,
+            'sender_type': sender,
+            'author': sender == 'AI' ? 'AI Assistant' : 'You',
+            'created_at': '2026-12-08T10:00:00Z',
+            'attachments': [],
+          },
+        };
+
+    testWidgets(
+        'an AI reply (socket + its refetch) does not pull a reader out of '
+        'history', (tester) async {
+      final api = _FakeSupportApi(_ticket(messages: history()));
+      final connection = _FakeConnection();
+      await tester.pumpWidget(_app(api, (_) => connection));
+      await tester.pumpAndSettle();
+      pos(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+
+      final ai = SupportMessage(
+        id: 'ai-new',
+        body: 'A fresh AI answer.',
+        isStaff: false,
+        senderType: 'AI',
+        author: 'AI Assistant',
+        createdAt: DateTime.utc(2026, 12, 8, 10),
+        attachments: const [],
+        messageType: 'TEXT',
+      );
+      api.ticket = _ticket(messages: [...history(), ai]);
+      connection.emit(live('ai-new', 'AI', 'A fresh AI answer.'));
+      await tester.pumpAndSettle();
+
+      expect(api.getTicketCalls, greaterThan(1)); // the handoff refetch ran
+      expect(pos(tester).pixels, 0);
+    });
+
+    testWidgets(
+        "the customer's own message from deep history lands at the real "
+        'end, in view', (tester) async {
+      final api = _FakeSupportApi(_ticket(messages: history()));
+      final connection = _FakeConnection();
+      await tester.pumpWidget(_app(api, (_) => connection));
+      await tester.pumpAndSettle();
+      pos(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+
+      connection.emit(live('mine-1', 'CUSTOMER', 'my new reply'));
+      await tester.pumpAndSettle();
+
+      expect(pos(tester).pixels, pos(tester).maxScrollExtent);
+      expect(find.text('my new reply'), findsOneWidget);
+    });
+  });
 }

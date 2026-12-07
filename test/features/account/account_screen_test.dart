@@ -114,6 +114,10 @@ Widget _testApp(
         builder: (context, state) => const Text('set-password-placeholder'),
       ),
       GoRoute(
+        path: '/support/contact',
+        builder: (context, state) => const Text('contact-support-placeholder'),
+      ),
+      GoRoute(
         path: '/refer',
         builder: (context, state) => const Text('refer-screen-placeholder'),
       ),
@@ -441,7 +445,8 @@ void main() {
       'account-compatibility-row',
       'account-setup-guide-row',
       'account-support-row',
-      'account-contact-row',
+      // FR-F11 (feedback round 1) brought Contact us back to Account,
+      // once the Support tab dropped its tile.
       'account-track-row',
     ]) {
       expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
@@ -456,6 +461,18 @@ void main() {
     await tester.ensureVisible(versionFinder);
     expect(versionFinder, findsOneWidget);
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
+  });
+
+  testWidgets('FR-F11: Contact us opens Contact Support', (tester) async {
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('account-contact-row'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.text('contact-support-placeholder'), findsOneWidget);
   });
 
   testWidgets('tapping Legal documents navigates to the real FR-1201 screen',

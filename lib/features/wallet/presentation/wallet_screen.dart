@@ -431,7 +431,7 @@ class WalletGuestPrompt extends StatelessWidget {
         (
           icon: Icons.card_giftcard_rounded,
           accent: AppColors.promo,
-          text: 'Earn reward credit when friends join with your code',
+          text: 'Referral rewards land here as reward credit',
         ),
         (
           icon: Icons.receipt_long_rounded,

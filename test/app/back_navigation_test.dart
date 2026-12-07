@@ -201,6 +201,38 @@ void main() {
     expect(exited(), isFalse);
   });
 
+  testWidgets(
+      'Create account -> Sign in -> back returns to Account, not to Create '
+      'account', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('register-sign-in')));
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+
+    await back(tester);
+    expect(find.byType(AccountScreen), findsOneWidget);
+  });
+
+  testWidgets('first launch: back on the welcome asks before exiting',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarding.seen': false});
+    await pump(tester);
+    expect(find.byKey(const ValueKey('welcome-screen')), findsOneWidget);
+
+    await back(tester);
+    expect(find.byKey(const ValueKey('exit-confirm-dialog')), findsOneWidget);
+    expect(exited(), isFalse);
+    await tester.tap(find.byKey(const ValueKey('exit-confirm-exit')));
+    await tester.pumpAndSettle();
+    expect(exited(), isTrue);
+  });
+
   testWidgets('Forgot password -> back returns to Sign in', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tab-Account')));

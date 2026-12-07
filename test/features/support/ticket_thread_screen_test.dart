@@ -1849,6 +1849,51 @@ void main() {
           findsNothing);
     });
 
+    testWidgets('a slow drag up from the newest message stays up',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: longThread())));
+      await tester.pumpAndSettle();
+      final list = find.byKey(const ValueKey('ticket-thread-messages'));
+      ScrollPosition pos() => tester
+          .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)))
+          .position;
+      expect(pos().pixels, pos().maxScrollExtent);
+
+      final gesture = await tester.startGesture(tester.getCenter(list));
+      for (var i = 0; i < 30; i++) {
+        await gesture.moveBy(const Offset(0, 8));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(pos().maxScrollExtent - pos().pixels, greaterThan(150));
+    });
+
+    testWidgets('the keyboard opening and closing never rebuilds the list',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: longThread())));
+      await tester.pumpAndSettle();
+      final list = find.byKey(const ValueKey('ticket-thread-messages'));
+      ScrollableState scrollable() => tester.state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)));
+      final before = scrollable();
+
+      await tester.tap(find.byKey(const ValueKey('ticket-reply-field')));
+      await openKeyboard(tester);
+      expect(identical(scrollable(), before), isTrue);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      // A rebuilt list re-attaches at offset 0 -- the oldest message.
+      expect(identical(scrollable(), before), isTrue);
+    });
+
     testWidgets('a reader scrolled up into history is not yanked down',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
