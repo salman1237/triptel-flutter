@@ -66,6 +66,8 @@ void main() {
 
     final tile = find.byKey(const ValueKey('support-topic-compatibility'));
     expect(tile, findsOneWidget);
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
 

@@ -59,29 +59,68 @@ class AppShell extends StatelessWidget {
       child: Scaffold(
         key: const ValueKey('app-shell'),
         body: navigationShell,
+        // FR-F16: a floating, rounded bar with an animated selected pill.
         bottomNavigationBar: ColoredBox(
-          color: AppColors.surface,
+          color: AppColors.lilac50,
           child: SafeArea(
             top: false,
-            child: SizedBox(
-              height: 64,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _tabs.length; i++)
-                    Expanded(
-                      child: _TabButton(
-                        key: ValueKey('tab-${_tabs[i].label}'),
-                        icon: _tabs[i].icon,
-                        selectedIcon: _tabs[i].selectedIcon,
-                        label: _tabs[i].label,
-                        selected: navigationShell.currentIndex == i,
-                        onTap: () => navigationShell.goBranch(
-                          i,
-                          initialLocation: i == navigationShell.currentIndex,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.gutter - 4, 4, AppSpacing.gutter - 4, 10),
+              child: Container(
+                key: const ValueKey('floating-navbar'),
+                height: 68,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.sheet),
+                  boxShadow: const [appCardShadow],
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final slot = constraints.maxWidth / _tabs.length;
+                    return Stack(
+                      children: [
+                        // Directional: in RTL the Row puts Home at the right,
+                        // so the pill counts from the start edge too.
+                        AnimatedPositionedDirectional(
+                          key: const ValueKey('navbar-indicator'),
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          start: navigationShell.currentIndex * slot + 6,
+                          top: 8,
+                          bottom: 8,
+                          width: slot - 12,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.lilac100,
+                              borderRadius: BorderRadius.all(
+                                  Radius.circular(AppRadius.sheet - 8)),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                ],
+                        Row(
+                          children: [
+                            for (var i = 0; i < _tabs.length; i++)
+                              Expanded(
+                                child: _TabButton(
+                                  key: ValueKey('tab-${_tabs[i].label}'),
+                                  icon: _tabs[i].icon,
+                                  selectedIcon: _tabs[i].selectedIcon,
+                                  label: _tabs[i].label,
+                                  selected: navigationShell.currentIndex == i,
+                                  onTap: () => navigationShell.goBranch(
+                                    i,
+                                    initialLocation:
+                                        i == navigationShell.currentIndex,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -110,15 +149,37 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.primary : AppColors.inkMuted;
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(selected ? selectedIcon : icon, color: color, size: 24),
-          const SizedBox(height: 2),
-          Text(label, style: AppTypography.caption(color: color)),
-        ],
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.sheet - 8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedScale(
+                scale: selected ? 1.12 : 1,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(selected ? selectedIcon : icon,
+                    color: color, size: 24),
+              ),
+              const SizedBox(height: 2),
+              // Five tabs on a 360 dp phone at a large font: shrink, never
+              // overflow or wrap.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: AppTypography.caption(color: color).copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500)),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -170,8 +170,11 @@ Source: [`design-reference/Triptel_UI_UX_Screenbook.pdf`](./design-reference/Tri
   (`IconTileRow`) and tiles (`CategoryTile`) are built on it.
 - **Cards** keep radius 24 / `appCardShadow`; list rows inside one card are
   separated by `line` dividers (p13, p16).
-- **Bottom nav** (FR-R03): 5 tabs, outlined icons, selected tab = filled icon +
-  `primary` bold label; white bar with a top hairline.
+- **Bottom nav** (FR-R03, FR-F16): 5 tabs, outlined icons, selected tab =
+  filled icon + `primary` bold label on a `lilac100` pill that slides
+  (260 ms ease-out) to the selected tab; a floating white bar (radius
+  `sheet`, `appCardShadow`) inset from the screen edges on a `lilac50` strip.
+  Directional positioning, so the pill follows the tab in RTL.
 - **Chat** (FR-R21): customer bubble filled `primary`, white text, right;
   support bubble `surface`, AI bubble `aiBubble` (FR-C906) on the left; time
   inside the bubble bottom-right; composer = round "+" button, pill field, round
