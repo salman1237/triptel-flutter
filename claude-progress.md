@@ -1,6 +1,28 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 (end) — Feedback round 1 complete: F16 + F18 shipped
+- **F16** `e54e9b1`: a floating rounded navbar.
+  - A lilac pill slides to the selected tab.
+  - Positioning is directional. The reviewer caught the pill landing on the
+    wrong tab in RTL; there is now an RTL test.
+  - Design_System's bottom-nav entry was updated.
+- **F18** `1504462`: PillButton labels scale down next to an icon (the
+  Google button at text scale 1.3). Reviewer PASS.
+- **feature_list:** no `not_started` or `active` items remain.
+- **Blocked:** F03, R23 and the blocked halves of F06 and F15.
+  - All wait on the D:\eSim backend APIs FR-M01..M04, which are written up
+    in that repo's harness.
+  - To unblock: open D:\eSim, say "continue", and the backend agent builds
+    them. Then flip these items here and build the app side against beta.
+- **Known pre-existing issue (reviewer note, not in any FR):**
+  - PillButton primary/secondary with `fullWidth: false` still fills its
+    parent, because of `minimumSize: Size.fromHeight(56)`.
+  - It throws in an unbounded-width parent.
+  - No caller hits this today.
+- **Next step:** nothing buildable is left. Waiting on the backend FR-M01..M04
+  or new feedback.
+
 ## 2026-12-08 (later) — Feedback round 1: F07–F15 shipped, F16 next
 - **F07** `5a3f0d6`: sign-in/up hero with a composed travel motif (mirrors
   in RTL), lifted card, field icons, show/hide password.

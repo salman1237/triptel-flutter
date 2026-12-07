@@ -1921,8 +1921,15 @@
       "id": "FR-F16",
       "behavior": "Floating rounded bottom navbar with animated selected indicator",
       "verification": "flutter test test/app && bash harness.sh shot FR-F16",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "e54e9b1",
+        "screens": [
+          "artifacts/FR-F16.png",
+          "artifacts/FR-F16-wallet.png"
+        ],
+        "notes": "Floating rounded bar with a sliding lilac pill (directional; RTL test added after reviewer FAIL), labels scale at 360 dp / 1.3."
+      }
     },
     {
       "id": "FR-F17",
@@ -1941,8 +1948,12 @@
       "id": "FR-F18",
       "behavior": "PillButton label scales down instead of overflowing (narrow card + 1.3 text scale, e.g. Continue with Google)",
       "verification": "flutter test test/core/widgets",
-      "state": "not_started",
-      "evidence": null,
+      "state": "passing",
+      "evidence": {
+        "commit": "1504462",
+        "screens": [],
+        "notes": "Flexible around the label FittedBox; test failed before (216/235 px overflow), passes after; reviewer PASS, caller layout byte-identical."
+      },
       "note": "Reviewer advisory on FR-F07: pill_button.dart puts FittedBox in a Row without Flexible, so scale-down never applies."
     }
   ]
