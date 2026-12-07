@@ -1522,4 +1522,28 @@ void main() {
       expect(api.lastCreateSubject, 'Chat with Support');
     });
   });
+
+  group('FR-R20: initialDraft', () {
+    testWidgets("prefills an existing thread's message box, unsent",
+        (tester) async {
+      final api = _FakeSupportApi(ticket: _ticket());
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          supportApiProvider.overrideWithValue(api),
+          myEsimsProvider.overrideWith((ref) async => const []),
+          featuredPackagesProvider.overrideWith((ref) async => const []),
+        ],
+        child: const MaterialApp(
+          home: TicketThreadScreen(
+              ticketId: _ticketId,
+              initialDraft: "I'd like to talk to a human agent."),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final field = tester
+          .widget<TextField>(find.byKey(const ValueKey('ticket-reply-field')));
+      expect(field.controller!.text, "I'd like to talk to a human agent.");
+      expect(api.lastReplyBody, isNull); // nothing was sent
+    });
+  });
 }

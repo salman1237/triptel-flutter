@@ -136,6 +136,7 @@ Widget _app(
   _FakeSupportApi api,
   SupportSocketConnector connector, {
   List<Duration>? backoffSchedule,
+  String? initialDraft,
 }) =>
     ProviderScope(
       overrides: [
@@ -153,7 +154,9 @@ Widget _app(
           return socket;
         }),
       ],
-      child: const MaterialApp(home: TicketThreadScreen(ticketId: _ticketId)),
+      child: MaterialApp(
+          home: TicketThreadScreen(
+              ticketId: _ticketId, initialDraft: initialDraft)),
     );
 
 void main() {
@@ -312,5 +315,24 @@ void main() {
 
     expect(connections, hasLength(2));
     expect(api.getTicketCalls, callsAfterFirstLoad + 1);
+  });
+
+  testWidgets(
+      'FR-R20: a prefilled draft sends no typing event; typing afterwards '
+      'still does', (tester) async {
+    final api = _FakeSupportApi(_ticket());
+    final connection = _FakeConnection();
+    await tester.pumpWidget(_app(api, (_) => connection,
+        initialDraft: "I'd like to talk to a human agent."));
+    await tester.pumpAndSettle();
+
+    bool sentTyping() => connection.sent.any((f) => f.contains('typing'));
+    expect(sentTyping(), isFalse);
+
+    // Control: real typing is still reported, so the check above can fail.
+    await tester.enterText(
+        find.byKey(const ValueKey('ticket-reply-field')), 'Hi there');
+    await tester.pumpAndSettle();
+    expect(sentTyping(), isTrue);
   });
 }

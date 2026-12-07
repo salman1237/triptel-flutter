@@ -20,7 +20,15 @@ final openingSupportChatProvider = StateProvider<bool>((ref) => false);
 /// (an empty body 400s on the backend). A signed-out customer gets guest
 /// mode: the stored guest ticket if any, else a fresh guest compose, never
 /// the authed `getTickets()`.
-Future<void> openSupportChat(BuildContext context, WidgetRef ref) async {
+///
+/// FR-R20: [draft] is put in the chat's message box (not sent) -- e.g.
+/// "I'd like to talk to a human agent." for Contact Support's agent card;
+/// the customer sends it themselves.
+Future<void> openSupportChat(BuildContext context, WidgetRef ref,
+    {String? draft}) async {
+  String withDraft(String path) => draft == null
+      ? path
+      : Uri(path: path, queryParameters: {'draft': draft}).toString();
   if (ref.read(openingSupportChatProvider)) return;
   ref.read(openingSupportChatProvider.notifier).state = true;
   try {
@@ -29,9 +37,9 @@ Future<void> openSupportChat(BuildContext context, WidgetRef ref) async {
       final guestTicketId =
           await ref.read(secureStoreProvider).readGuestTicketId();
       if (!context.mounted) return;
-      context.push(guestTicketId != null
+      context.push(withDraft(guestTicketId != null
           ? '/support/guest/$guestTicketId'
-          : '/support/guest');
+          : '/support/guest'));
       return;
     }
     final tickets = await ref.read(supportApiProvider).getTickets();
@@ -43,8 +51,8 @@ Future<void> openSupportChat(BuildContext context, WidgetRef ref) async {
       }
     }
     if (!context.mounted) return;
-    context.push(
-        openTicketId != null ? '/support/$openTicketId' : '/support/chat');
+    context.push(withDraft(
+        openTicketId != null ? '/support/$openTicketId' : '/support/chat'));
   } on ApiException catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)

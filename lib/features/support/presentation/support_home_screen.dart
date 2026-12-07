@@ -10,7 +10,6 @@ import '../../auth/application/auth_state.dart';
 import '../../tracking/presentation/track_esim_dialog.dart';
 import '../application/open_support_chat.dart';
 import '../application/support_topics.dart';
-import 'contact_shortcuts_sheet.dart';
 
 /// FR-R03 / FR-R17: the Support tab (screenbook p25 / p15).
 ///
@@ -67,7 +66,7 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
         SupportTopic.contact => (
             icon: Icons.contact_support_outlined,
             accent: AppColors.warning,
-            onTap: () => showContactShortcutsSheet(context),
+            onTap: () => context.push('/support/contact'),
           ),
         SupportTopic.track => (
             icon: Icons.location_searching,

@@ -161,6 +161,10 @@ Widget _app(AuthState auth, {SupportApi? supportApi}) {
             'support-guest-thread-placeholder-${state.pathParameters['id']}'),
       ),
       GoRoute(
+          path: '/support/contact',
+          builder: (context, state) =>
+              const Text('contact-support-placeholder')),
+      GoRoute(
         path: '/support/:id',
         builder: (context, state) =>
             Text('support-thread-placeholder-${state.pathParameters['id']}'),
@@ -339,11 +343,12 @@ void main() {
     expect(find.text('guest-chat-placeholder'), findsOneWidget);
   });
 
-  testWidgets('contact tile opens the FR-1104 shortcuts sheet', (tester) async {
+  testWidgets('FR-R20: Contact us opens the Contact Support screen',
+      (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();
     await _tapRow(tester, 'support-topic-contact');
-    expect(find.text('support@triptel.co'), findsOneWidget);
+    expect(find.text('contact-support-placeholder'), findsOneWidget);
   });
 
   testWidgets('track: a full link and a bare token both navigate',

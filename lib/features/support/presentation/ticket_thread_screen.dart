@@ -63,10 +63,14 @@ const _typingSendThrottle = Duration(seconds: 2);
 /// [ticketId] and [isGuest] in a way that would mix a guest ticket id with
 /// an authed call or vice versa.
 class TicketThreadScreen extends ConsumerStatefulWidget {
-  const TicketThreadScreen({super.key, this.ticketId, this.isGuest = false});
+  const TicketThreadScreen(
+      {super.key, this.ticketId, this.isGuest = false, this.initialDraft});
 
   final String? ticketId;
   final bool isGuest;
+
+  /// FR-R20: text placed in the message box on open (never auto-sent).
+  final String? initialDraft;
 
   @override
   ConsumerState<TicketThreadScreen> createState() => _TicketThreadScreenState();
@@ -98,6 +102,8 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     super.initState();
     final id = widget.ticketId;
     if (id != null) _connectSocket(id);
+    // Before the listener, so a prefilled draft sends no typing event.
+    _replyController.text = widget.initialDraft ?? '';
     _replyController.addListener(_onReplyTextChanged);
   }
 

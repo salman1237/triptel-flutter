@@ -1,6 +1,21 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R20 contact support: the agent card prefills, never sends
+- **"Chat with a Support Agent" opens the usual chat with "I'd like to talk
+  to a human agent." in the message box**: `openSupportChat(draft:)` →
+  `?draft=` → `TicketThreadScreen(initialDraft)`. The customer sends it. The
+  backend AI's HAND OFF rule covers "asks for a person" (`ai_svc.py`), so
+  the request really reaches the team. No fake "connecting to an agent"
+  state, and nothing is sent on the customer's behalf. FR-R21's handover
+  dialog is the one that sends.
+- **FR-1104's contact sheet became this screen's "Other ways to reach
+  us"**. Rows were moved (still each hidden when null), the sheet was
+  deleted, and its tests moved to contact_support_screen_test.dart. Order
+  follows p22: Email, WhatsApp, then phone (the backend has one too).
+- "Instant · 24/7" on the AI card: the AI replies immediately while
+  `ai_enabled` (backend), and 24/7 is the web's own claim (see FR-R17).
+
 ## 2026-12-07 — FR-R19 device compatibility: intro in front of the check
 - `/compatibility` is now p20's intro. FR-951's result moved to
   `/compatibility/result`, behind "Check My Device". Only the Support tile

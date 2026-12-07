@@ -33,6 +33,7 @@ import '../features/legal/presentation/legal_documents_screen.dart';
 import '../features/support/presentation/new_ticket_screen.dart';
 import '../features/support/presentation/report_problem_screen.dart';
 import '../features/support/presentation/support_home_screen.dart';
+import '../features/support/presentation/contact_support_screen.dart';
 import '../features/support/presentation/support_ticket_list_screen.dart';
 import '../features/support/presentation/ticket_thread_screen.dart';
 import '../features/tracking/presentation/tracking_screen.dart';
@@ -202,7 +203,8 @@ final appRouter = GoRouter(
       // ticket is open yet -- distinct from '/support/new' (FR-1102's
       // formal category/subject/body ticket form).
       path: '/support/chat',
-      builder: (context, state) => const TicketThreadScreen(),
+      builder: (context, state) =>
+          TicketThreadScreen(initialDraft: state.uri.queryParameters['draft']),
     ),
     GoRoute(
       // FR-C908: a signed-out customer's guest chat -- compose-first (no
@@ -210,17 +212,26 @@ final appRouter = GoRouter(
       // '/support/:id' so the static 'guest' segment isn't swallowed by
       // that dynamic route, same reasoning as '/support/chat' above.
       path: '/support/guest',
-      builder: (context, state) => const TicketThreadScreen(isGuest: true),
+      builder: (context, state) => TicketThreadScreen(
+          isGuest: true, initialDraft: state.uri.queryParameters['draft']),
+    ),
+    // FR-R20: Contact Support (p22); before '/support/:id' like the others.
+    GoRoute(
+      path: '/support/contact',
+      builder: (context, state) => const ContactSupportScreen(),
     ),
     GoRoute(
       path: '/support/guest/:id',
       builder: (context, state) => TicketThreadScreen(
-          ticketId: state.pathParameters['id']!, isGuest: true),
+          ticketId: state.pathParameters['id']!,
+          isGuest: true,
+          initialDraft: state.uri.queryParameters['draft']),
     ),
     GoRoute(
       path: '/support/:id',
-      builder: (context, state) =>
-          TicketThreadScreen(ticketId: state.pathParameters['id']!),
+      builder: (context, state) => TicketThreadScreen(
+          ticketId: state.pathParameters['id']!,
+          initialDraft: state.uri.queryParameters['draft']),
     ),
     GoRoute(
       path: '/guides/esim-setup-guide',
