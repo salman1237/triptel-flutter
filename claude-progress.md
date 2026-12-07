@@ -134,17 +134,26 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
 - **FR-R19** Device compatibility intro (p20): /compatibility is the intro,
   with the result at /compatibility/result. `6779fd0`. Reviewer PASS first round.
 
-**Next step:** FR-R20 Contact support (p22). New /support/contact screen:
-- an AI Assistant card ("Instant · 24/7") → openSupportChat;
-- a Support Agent card → the same chat with "I'd like to talk to a human
-  agent." **prefilled** for the customer to send (openSupportChat gains a
-  `draft`, carried as `?draft=` to TicketThreadScreen(initialDraft));
-- "Other ways to reach us": the FR-1104 rows (email / WhatsApp / phone,
-  each hidden when null).
+- **FR-R20** Contact support (p22): AI card → chat; agent card → chat with
+  "I'd like to talk to a human agent." **prefilled, not sent**; FR-1104
+  rows as "Other ways to reach us" (sheet folded in). `a7f3df4`.
+  `openSupportChat(draft:)` → `?draft=` → `TicketThreadScreen(initialDraft)`.
 
-The contact sheet's rows move into the screen, the sheet is deleted and
-FR-1104's tests move with the rows. The Support "Contact us" tile pushes
-/support/contact.
+**Next step:** FR-R21 Chat v2 (p23, p24, p26–p31), the biggest item. Read the
+FR-R21 bullet in §Q and ticket_thread_screen.dart (~1200 lines; compose-first
+`_NewChatCompose`, `_Thread`, `_MessageBubble`) first. Pieces:
+- header with avatar and "Triptel Support", then "AI Assistant • Online"
+  while `ai_enabled`, else "Human Support", plus the human-mode banner;
+- restyled bubbles: customer filled primary on the right, support light on
+  the left, time inside the bubble;
+- composer: + attach, pill field, round send;
+- compose-first becomes the AI welcome (p26) with 6 quick replies sent as
+  the first message;
+- header menu "Talk to a human" → p30 dialog → sends "I'd like to talk to a
+  human agent.";
+- package cards restyled (p27), with no "Recommended" badge.
+
+Check that SupportTicket exposes `ai_enabled` (API.md §12) before using it.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

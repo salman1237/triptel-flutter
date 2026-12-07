@@ -1052,7 +1052,7 @@
           "artifacts/fr1104-sheet.png",
           "artifacts/fr1104-whatsapp-tap.png"
         ],
-        "notes": "New ContactShortcutsSheet, reachable via a new 'Contact us' row on the Account screen's Support section. WhatsApp/phone/email shortcuts built from GET /settings/public's support_whatsapp/support_phone/support_email (already-loaded PublicSettings, bootstrapProvider -- no new API call needed). Each row only shows when its field is real and non-null (never invented); an EmptyState covers the edge case where all three are null; a load error shows a real message instead of a crash. New pure URI builders (contactWhatsappUri strips non-digit formatting to build a real wa.me link; contactPhoneUri/contactEmailUri build real tel:/mailto: links) reused via the existing urlLauncherProvider seam (same DI pattern as FR-310/FR-404's install-button launcher). 3 new/changed test files (contact_shortcuts_test.dart, contact_shortcuts_sheet_test.dart, plus a new navigation test in account_screen_test.dart); full suite green, flutter analyze/dart format clean, bash harness.sh verify green (debug APK builds). Non-vacuousness proof: broke contactWhatsappUri's digit-stripping (passed the raw formatted string straight through instead), confirmed a real test failure with the exact malformed URL, restored. On-device evidence is genuine: real signed-in account, real beta backend -- Account > Support > 'Contact us' opens the real sheet showing the real WhatsApp/phone numbers and email from the live GET /settings/public response (+8801979891996, +8801979891996, support@triptel.co), and tapping WhatsApp opened a real browser tab navigating to the real https://wa.me/8801979891996 -- confirming the launch mechanism works end-to-end against the real OS, not just a fake in tests."
+        "notes": "New ContactShortcutsSheet, reachable via a new 'Contact us' row on the Account screen's Support section. WhatsApp/phone/email shortcuts built from GET /settings/public's support_whatsapp/support_phone/support_email (already-loaded PublicSettings, bootstrapProvider -- no new API call needed). Each row only shows when its field is real and non-null (never invented); an EmptyState covers the edge case where all three are null; a load error shows a real message instead of a crash. New pure URI builders (contactWhatsappUri strips non-digit formatting to build a real wa.me link; contactPhoneUri/contactEmailUri build real tel:/mailto: links) reused via the existing urlLauncherProvider seam (same DI pattern as FR-310/FR-404's install-button launcher). 3 new/changed test files (contact_shortcuts_test.dart, contact_shortcuts_sheet_test.dart, plus a new navigation test in account_screen_test.dart); full suite green, flutter analyze/dart format clean, bash harness.sh verify green (debug APK builds). Non-vacuousness proof: broke contactWhatsappUri's digit-stripping (passed the raw formatted string straight through instead), confirmed a real test failure with the exact malformed URL, restored. On-device evidence is genuine: real signed-in account, real beta backend -- Account > Support > 'Contact us' opens the real sheet showing the real WhatsApp/phone numbers and email from the live GET /settings/public response (+8801979891996, +8801979891996, support@triptel.co), and tapping WhatsApp opened a real browser tab navigating to the real https://wa.me/8801979891996 -- confirming the launch mechanism works end-to-end against the real OS, not just a fake in tests. UPDATE 2026-12-07 (FR-R20): the sheet became Contact Support's 'Other ways to reach us' (contact_support_screen.dart); same rows/behaviour, tests moved to test/features/support/contact_support_screen_test.dart."
       }
     },
     {
@@ -1639,14 +1639,14 @@
       "id": "FR-R20",
       "behavior": "Contact support (p22): AI / agent chat cards, email/WhatsApp/phone from /settings/public, hidden when null",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R20",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "a7f3df4", "screens": ["artifacts/fr-r20-support-scrolled.png", "artifacts/fr-r20-contact.png", "artifacts/fr-r20-agent-draft.png"], "notes": "harness verify green (1189 tests). Mutations caught: agent card without draft, signed-in/guest paths drop draft, draft not prefilled, prefill after typing listener, /support/chat route drops draft, contact route after /support/:id, contact tile dead, WhatsApp shown when null. Reviewer PASS (2 test gaps closed before commit). Device: draft prefilled on a real open ticket, NOT sent."}
     },
     {
       "id": "FR-R21",
       "behavior": "Chat v2 (p23-p31): header with AI/Human mode, restyled bubbles + composer, AI welcome quick replies, talk-to-human handover dialog",
       "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-R21",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
