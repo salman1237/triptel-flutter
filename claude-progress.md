@@ -1,6 +1,29 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 — Feedback round 1 (§R): F01/F02/F04/F05/F06 shipped (`193ce93`), F07 in review
+- **Plans screen**, in one commit. DECISIONS 2026-12-08 explains why one
+  commit, and why the Day Pass total is shown.
+  - "Recommended for you": the real `is_featured` pick.
+  - The selected card is wider and filled deep.
+  - Back, Share and currency stay pinned at the top.
+  - Data and Days filters plus sort for fixed plans.
+  - Day Pass: GB/day chips and a days stepper ("15 days · 7.32 GB total · ৳2824.23").
+- **Reviewer round 1 failed it on five items. All are fixed and mutation-tested.**
+  - The recommended price overflowed in BDT at text scale 1.3. It is now capped and scaled down.
+  - The stepper didn't show the total or the price.
+  - "Try another filter" showed even when no filter applied.
+  - Rules.md said the Day Pass total must never show. It now allows the total as a secondary line.
+  - Picking a recommended card left it off-screen in the carousel. The carousel now scrolls to it (horizontal only).
+- **Evidence:** artifacts/FR-F01, F02, F04, F05 and F06 .png (Japan, live beta, BDT). Verify green (1260+ tests).
+- **FR-F07** (sign-in/sign-up redesign) is built:
+  - A gradient hero with a travel motif made from icons. There is no licensed photo, so the stock-photo reference isn't copied.
+  - The form sits in a lifted card, with an icon in every field.
+  - Show/hide password, an "or" divider, and the "New to Triptel? / Already have an account?" switches.
+  - The reviewer is running. Then commit and mark passing.
+- **Next step:** finish F07, then F08 (back navigation and exit confirm).
+  Then F09–F16 in order.
+
 ## 2026-12-07 — Screenbook redesign (FR-R01–R23, docs §Q): R01–R04 shipped
 User asked for the client's `splash_screen.mp4` as the splash and a redesign
 following `Triptel_UI_UX_Screenbook.pdf` (now in `docs/design-reference/`),
