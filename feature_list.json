@@ -1731,7 +1731,7 @@
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R23",
       "state": "blocked",
       "evidence": null,
-      "blocked_reason": "FaqArticle is only exposed at admin-only GET /admin/faq in D:\\eSim\backend; needs a public read endpoint (active articles: id, title, body, tags) before the app can show real FAQs. Not fabricating FAQ copy client-side."
+      "blocked_reason": "FaqArticle is only exposed at admin-only GET /admin/faq in D:\\eSim\backend; needs a public read endpoint (active articles: id, title, body, tags) before the app can show real FAQs. Not fabricating FAQ copy client-side. Queued in the backend harness as D:\\eSim FR-M04 (2026-12-08)."
     },
     {
       "id": "FR-F01",
@@ -1753,7 +1753,7 @@
       "verification": "flutter test test/features/catalog",
       "state": "blocked",
       "evidence": null,
-      "blocked_reason": "CountryResponse has no image field (D:\\eSim\\backend Country model); needs a destination image_url before the app can show a photo. The purple header remains the (spec'd) fallback."
+      "blocked_reason": "CountryResponse has no image field (D:\\eSim\\backend Country model); needs a destination image_url before the app can show a photo. The purple header remains the (spec'd) fallback. Queued in the backend harness as D:\\eSim FR-M01 (2026-12-08)."
     },
     {
       "id": "FR-F04",
