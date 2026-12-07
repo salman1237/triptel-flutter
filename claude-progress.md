@@ -154,14 +154,30 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
 118 passing, 7 blocked, none not_started or active. Verify is green with
 1209 tests.
 
+**Live AI + handover verified on device (2026-12-07, beta).** Customer
+account: the Triptel Google account (not staff). Results:
+- A question about Japan for 7 days got a real AI reply plus three Japan
+  package cards (p27 cards, BDT display, Buy Now).
+- "Talk to a human" → Connect sent "I'd like to talk to a human agent."
+  alone. The AI handoff message followed, and the header flipped live to
+  "Human Support" with the banner; the menu disappeared.
+- A staff reply from the web admin (Salman, admin) reached the app as a
+  "Support" bubble on the left, and the status went to Answered.
+
+Two findings:
+- The thread doesn't scroll to the newest message on open or after a
+  refetch.
+- The web admin is hard to use on a phone (horizontal overflow).
+
+Screens are in artifacts/live-ai-*.png (gitignored).
+
 **Blocked / user actions pending:**
 - **FR-R23 FAQs.** Needs a public FAQ read endpoint in `D:\eSimackend`.
   Today `FaqArticle` is only served at admin-only `GET /admin/faq`.
 - **FR-L917–L922 adapter / SIM manager.** Rested by the user (2026-12-07);
   L917 also has an open native-USB bug.
-- **A non-staff beta test account** is needed to verify AI replies and
-  the human handover live. The current test account is STAFF: its
-  messages count as staff and switch tickets to human mode (FR-R21).
+- The Salman account is an admin on beta, so its app messages count as
+  staff. Use the Triptel Google account as the customer for live checks.
 
 **Next step:** nothing buildable is left. Waiting on the user, for the FAQ
 endpoint or to un-rest the adapter work.
