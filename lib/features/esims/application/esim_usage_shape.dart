@@ -22,6 +22,12 @@ String validityCountdownLabel(EsimValidityInfo validity, DateTime now) {
   if (validity.activatedAt == null) return 'Validity starts on install';
   final expires = validity.expiresAt;
   if (expires == null) return '${validity.days}-day validity';
+  return daysLeftLabel(expires, now);
+}
+
+/// The one days-left rule (FR-403's detail screen and FR-R09's list must
+/// never disagree): whole days remaining, rounded down.
+String daysLeftLabel(DateTime expires, DateTime now) {
   final daysLeft = expires.difference(now).inDays;
   if (daysLeft <= 0) return 'Expires today';
   return daysLeft == 1 ? '1 day left' : '$daysLeft days left';

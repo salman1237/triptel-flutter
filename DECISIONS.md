@@ -1,6 +1,26 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R09 My eSIMs: tab rules, country from the title, one days-left rule
+- **Tabs:**
+  - **Expired:** `expires_at` has passed, or the status is
+    EXPIRED/REVOKED/CANCELLED.
+  - **Active:** `activated_at` is set (FR-201b), or the status says
+    ACTIVE/INSTALLED. INSTALLED keeps its own chip.
+  - **Upcoming:** RELEASED/ALLOCATED and not yet started.
+  - **"All" only:** SUSPENDED and any status the app doesn't know. The card
+    can't honestly claim either "about to start" or "running". Its footer
+    names the status, and never says "Ready to install"; Rules.md says
+    SUSPENDED disables install.
+- **Country from the product title.** `/orders/my-esims` has no country, so
+  the title is matched against `/catalog/countries` names: longest
+  word-bounded prefix wins. Checked against all 4,859 beta product titles:
+  0 wrong matches. 5 destinations never match because suppliers use other
+  names ("Philippine", "Eswatini"…); those show the plain title and a neutral
+  SIM icon, not the regional globe.
+- **Days left uses the detail screen's own rule** (`daysLeftLabel`: whole
+  days, rounded down), so the list and FR-403 never disagree.
+
 ## 2026-12-07 — FR-R08 checkout: inline "Pay with", wallet preselected, one payment per tap
 - **The method choice is inline (p05), not FR-305's sheet.** The rule is
   unchanged: Wallet is selectable only when DEFAULT+REWARD covers the total.

@@ -2,17 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:triptel/features/catalog/application/catalog_providers.dart';
+import 'package:triptel/features/catalog/data/models/country.dart';
+import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/esims/application/my_esims_providers.dart';
 import 'package:triptel/features/esims/data/models/my_esim.dart';
 import 'package:triptel/features/esims/data/my_esims_api.dart';
 import 'package:triptel/features/esims/presentation/my_esims_screen.dart';
 
 MyEsim _esim(String id,
-        {String status = 'RELEASED', bool isBeneficiary = false}) =>
+        {String status = 'RELEASED',
+        bool isBeneficiary = false,
+        String title = 'Japan 100MB 7Days',
+        DateTime? activatedAt,
+        DateTime? expiresAt}) =>
     MyEsim(
       id: id,
       orderNo: 'ORD-$id',
-      productTitle: 'Japan 100MB 7Days',
+      productTitle: title,
       dataAmountGb: 0.1,
       isUnlimited: false,
       validityDays: 7,
@@ -23,8 +30,8 @@ MyEsim _esim(String id,
       status: status,
       isMockFallback: false,
       createdAt: DateTime.utc(2026, 1, 1),
-      activatedAt: null,
-      expiresAt: null,
+      activatedAt: activatedAt,
+      expiresAt: expiresAt,
       isBeneficiary: isBeneficiary,
     );
 
@@ -42,6 +49,17 @@ class _FakeMyEsimsApi implements MyEsimsApi {
   }
 }
 
+final _now = DateTime.utc(2026, 12, 7, 12);
+
+const _japan = Country(
+  id: 107,
+  iso2: 'JP',
+  nameEn: 'Japan',
+  isActive: true,
+  slug: 'japan',
+  flagUrl: 'https://flagcdn.com/w80/jp.png',
+);
+
 Widget _app(Object apiResult) {
   final router = GoRouter(routes: [
     GoRoute(
@@ -49,8 +67,9 @@ Widget _app(Object apiResult) {
       builder: (context, state) => ProviderScope(
         overrides: [
           myEsimsApiProvider.overrideWithValue(_FakeMyEsimsApi(apiResult)),
+          allCountriesProvider.overrideWith((ref) async => const [_japan]),
         ],
-        child: const MyEsimsScreen(),
+        child: MyEsimsScreen(clock: () => _now),
       ),
     ),
     GoRoute(
@@ -67,21 +86,98 @@ Widget _app(Object apiResult) {
 
 void main() {
   testWidgets(
-      'shows a card per eSIM with title, chip, data/validity, ownership',
-      (tester) async {
+      'FR-R09: cards show "{Country} eSIM" from the catalog match, data · '
+      'days, a status chip, the footer and ownership', (tester) async {
     await tester.pumpWidget(_app([
-      _esim('1', status: 'RELEASED', isBeneficiary: true),
-      _esim('2', status: 'ACTIVE'),
+      _esim('1', isBeneficiary: true),
+      _esim('2',
+          activatedAt: DateTime.utc(2026, 12, 1),
+          expiresAt: DateTime.utc(2026, 12, 17, 12)),
+      _esim('3', title: 'Mystery Plan 1GB'),
     ]));
     await tester.pumpAndSettle();
 
-    expect(find.text('Japan 100MB 7Days'), findsNWidgets(2));
-    expect(find.text('Ready to install'), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Japan eSIM'), findsNWidgets(2));
+    // No catalog match: the real title, never a guessed country.
+    expect(find.text('Mystery Plan 1GB'), findsOneWidget);
+    expect(find.text('100 MB · 7 days'), findsNWidgets(3));
+    expect(find.text('Upcoming'), findsNWidgets(3)); // 2 chips + the tab
+    expect(find.text('Ready to install'), findsNWidgets(2));
+    expect(find.text('10 days left'), findsOneWidget);
     expect(find.text('Bought for me'), findsOneWidget);
-    expect(find.text('Bought by me'), findsOneWidget);
-    expect(find.textContaining('100 MB'), findsNWidgets(2));
-    expect(find.textContaining('Validity starts on install'), findsNWidgets(2));
+    expect(find.text('Bought by me'), findsNWidgets(2));
+  });
+
+  testWidgets(
+      'FR-R09: the filter chips split All / Active / Upcoming / Expired',
+      (tester) async {
+    await tester.pumpWidget(_app([
+      _esim('up'),
+      _esim('act',
+          activatedAt: DateTime.utc(2026, 12, 1),
+          expiresAt: DateTime.utc(2026, 12, 20)),
+      _esim('old',
+          activatedAt: DateTime.utc(2026, 11, 1),
+          expiresAt: DateTime.utc(2026, 11, 8)),
+    ]));
+    await tester.pumpAndSettle();
+    Finder card(String id) => find.byKey(ValueKey('esim-card-$id'));
+
+    expect(card('up'), findsOneWidget);
+    expect(card('act'), findsOneWidget);
+    expect(card('old'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('filter-chip-Active')));
+    await tester.pumpAndSettle();
+    expect(card('act'), findsOneWidget);
+    expect(card('up'), findsNothing);
+    expect(card('old'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('filter-chip-Expired')));
+    await tester.pumpAndSettle();
+    expect(card('old'), findsOneWidget);
+    expect(find.textContaining('Expired on'), findsOneWidget);
+    expect(card('act'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('filter-chip-Upcoming')));
+    await tester.pumpAndSettle();
+    expect(card('up'), findsOneWidget);
+    expect(card('act'), findsNothing);
+  });
+
+  testWidgets(
+      'FR-R09: a matched eSIM gets its catalog flag; an unmatched one a '
+      'neutral SIM icon, never the regional globe', (tester) async {
+    await tester.pumpWidget(_app([
+      _esim('jp'),
+      _esim('x', title: 'Mystery Plan 1GB'),
+    ]));
+    await tester.pumpAndSettle();
+
+    final flag = tester
+        .widget<FlagAvatar>(find.byKey(const ValueKey('esim-card-flag-jp')));
+    expect(flag.flagUrl, 'https://flagcdn.com/w80/jp.png');
+    expect(find.byKey(const ValueKey('esim-card-no-flag')), findsOneWidget);
+  });
+
+  testWidgets('FR-R09: a suspended eSIM shows under All only', (tester) async {
+    await tester.pumpWidget(_app([_esim('s', status: 'SUSPENDED')]));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('esim-card-s')), findsOneWidget);
+    expect(find.text('Ready to install'), findsNothing);
+    for (final tab in ['Active', 'Upcoming', 'Expired']) {
+      await tester.tap(find.byKey(ValueKey('filter-chip-$tab')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('esim-card-s')), findsNothing);
+    }
+  });
+
+  testWidgets('FR-R09: an empty filter says so', (tester) async {
+    await tester.pumpWidget(_app([_esim('up')]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('filter-chip-Expired')));
+    await tester.pumpAndSettle();
+    expect(find.text('No expired eSIMs right now.'), findsOneWidget);
   });
 
   testWidgets('tapping a card navigates to /my-esims/<id>', (tester) async {
@@ -126,13 +222,16 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('pull to refresh re-fetches the list', (tester) async {
-    final api = _FakeMyEsimsApi([_esim('1')]);
+  testWidgets('tapping Retry after a load error fetches again', (tester) async {
+    final api = _FakeMyEsimsApi(Exception('Network error'));
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
         builder: (context, state) => ProviderScope(
-          overrides: [myEsimsApiProvider.overrideWithValue(api)],
+          overrides: [
+            myEsimsApiProvider.overrideWithValue(api),
+            allCountriesProvider.overrideWith((ref) async => const []),
+          ],
           child: const MyEsimsScreen(),
         ),
       ),
@@ -141,7 +240,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, 1);
 
-    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(api.calls, 2);
+  });
+
+  testWidgets('pull to refresh re-fetches the list', (tester) async {
+    final api = _FakeMyEsimsApi([_esim('1')]);
+    final router = GoRouter(routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => ProviderScope(
+          overrides: [
+            myEsimsApiProvider.overrideWithValue(api),
+            allCountriesProvider.overrideWith((ref) async => const []),
+          ],
+          child: const MyEsimsScreen(),
+        ),
+      ),
+    ]);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    expect(api.calls, 1);
+
+    await tester.fling(find.byType(ListView).last, const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
 
     expect(api.calls, 2);

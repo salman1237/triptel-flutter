@@ -5,121 +5,272 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../catalog/application/catalog_providers.dart';
+import '../../catalog/data/models/country.dart';
 import '../../guides/presentation/new_to_esim_sheet.dart';
 import '../application/esim_card_shape.dart';
 import '../application/my_esims_providers.dart';
 import '../data/models/my_esim.dart';
 
-/// FR-402: `GET /orders/my-esims` cards -- plan title, status chip,
-/// data/validity, "starts on install" or expiry; pull to refresh; empty
-/// state routes to Home to explore destinations.
-class MyEsimsScreen extends ConsumerWidget {
-  const MyEsimsScreen({super.key});
+/// FR-402 / FR-R09 (screenbook p06): `GET /orders/my-esims` as cards with
+/// FilterChips **All · Active · Upcoming · Expired** (from the real dates,
+/// [esimBucket]). Each card: flag + "{Country} eSIM" when the product title
+/// matches a catalog country (else the plain title), "{data} · {days}
+/// days", a status chip, and a footer ("Ready to install" / "{n} days
+/// left" / "Expired on {date}"). No usage bar -- the list endpoint carries
+/// no telemetry. Pull to refresh; empty state routes to Home.
+class MyEsimsScreen extends ConsumerStatefulWidget {
+  const MyEsimsScreen({super.key, DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final esimsAsync = ref.watch(myEsimsProvider);
+  ConsumerState<MyEsimsScreen> createState() => _MyEsimsScreenState();
+}
 
-    return TriptelScaffold(
+class _MyEsimsScreenState extends ConsumerState<MyEsimsScreen> {
+  /// Null = "All".
+  EsimBucket? _bucket;
+
+  Future<void> _refresh() async {
+    // A failed country lookup only cost the flags -- retry it too.
+    if (ref.read(allCountriesProvider).hasError) {
+      ref.invalidate(allCountriesProvider);
+    }
+    ref.invalidate(myEsimsProvider);
+    await ref.read(myEsimsProvider.future);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final esimsAsync = ref.watch(myEsimsProvider);
+    // Only for flags/names; a failure just means no flags.
+    final countries =
+        ref.watch(allCountriesProvider).valueOrNull ?? const <Country>[];
+    final now = widget._clock();
+
+    return Scaffold(
       key: const ValueKey('my-esims-tab'),
-      scrollable: false,
-      body: switch (esimsAsync) {
-        AsyncData(:final value) when value.isEmpty => RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(myEsimsProvider);
-              await ref.read(myEsimsProvider.future);
-            },
-            child: ListView(
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.6,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+      backgroundColor: AppColors.lilac50,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter, 16, AppSpacing.gutter, 14),
+              child: Text('My eSIMs', style: AppTypography.title()),
+            ),
+            Expanded(
+              child: switch (esimsAsync) {
+                AsyncData(:final value) when value.isEmpty => RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.6,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              EmptyState(
+                                icon: Icons.sim_card_outlined,
+                                message: "You haven't bought an eSIM yet -- "
+                                    'explore destinations to get started.',
+                                ctaLabel: 'Explore destinations',
+                                onCtaPressed: () => context.go('/home'),
+                              ),
+                              PillButton(
+                                key:
+                                    const ValueKey('my-esims-new-to-esim-link'),
+                                label: 'New to eSIM?',
+                                variant: PillButtonVariant.text,
+                                fullWidth: false,
+                                onPressed: () => showNewToEsimSheet(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                AsyncData(:final value) => _List(
+                    esims: value,
+                    bucket: _bucket,
+                    now: now,
+                    countries: countries,
+                    onBucketChanged: (b) => setState(() => _bucket = b),
+                    onRefresh: _refresh,
+                  ),
+                AsyncError() => Center(
+                    child: ErrorState(
+                      message: "We couldn't load your eSIMs.",
+                      onRetry: () => ref.invalidate(myEsimsProvider),
+                    ),
+                  ),
+                _ => const Center(child: CircularProgressIndicator()),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _List extends StatelessWidget {
+  const _List({
+    required this.esims,
+    required this.bucket,
+    required this.now,
+    required this.countries,
+    required this.onBucketChanged,
+    required this.onRefresh,
+  });
+
+  final List<MyEsim> esims;
+  final EsimBucket? bucket;
+  final DateTime now;
+  final List<Country> countries;
+  final ValueChanged<EsimBucket?> onBucketChanged;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = bucket == null
+        ? esims
+        : esims.where((e) => esimBucket(e, now) == bucket).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilterChips(
+          key: const ValueKey('my-esims-filter'),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+          options: ['All', for (final b in EsimBucket.values) b.label],
+          selectedIndex: bucket == null ? 0 : bucket!.index + 1,
+          onChanged: (i) =>
+              onBucketChanged(i == 0 ? null : EsimBucket.values[i - 1]),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: onRefresh,
+            child: shown.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.all(AppSpacing.gutter),
                     children: [
                       EmptyState(
                         icon: Icons.sim_card_outlined,
-                        message: "You haven't bought an eSIM yet -- explore "
-                            'destinations to get started.',
-                        ctaLabel: 'Explore destinations',
-                        onCtaPressed: () => context.go('/home'),
-                      ),
-                      PillButton(
-                        key: const ValueKey('my-esims-new-to-esim-link'),
-                        label: 'New to eSIM?',
-                        variant: PillButtonVariant.text,
-                        fullWidth: false,
-                        onPressed: () => showNewToEsimSheet(context),
+                        message:
+                            'No ${bucket!.label.toLowerCase()} eSIMs right now.',
                       ),
                     ],
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.gutter, 0, AppSpacing.gutter, 16),
+                    itemCount: shown.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) => _EsimCard(
+                      esim: shown[i],
+                      now: now,
+                      country: esimDestination(
+                          shown[i].productTitle, countries, (c) => c.nameEn),
+                    ),
                   ),
-                ),
-              ],
-            ),
           ),
-        AsyncData(:final value) => RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(myEsimsProvider);
-              await ref.read(myEsimsProvider.future);
-            },
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.gutter, vertical: 12),
-              itemCount: value.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) => _EsimCard(esim: value[index]),
-            ),
-          ),
-        AsyncError() => Center(
-            child: ErrorState(
-              message: "We couldn't load your eSIMs.",
-              onRetry: () => ref.invalidate(myEsimsProvider),
-            ),
-          ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+        ),
+      ],
     );
   }
 }
 
 class _EsimCard extends StatelessWidget {
-  const _EsimCard({required this.esim});
+  const _EsimCard({required this.esim, required this.now, this.country});
 
   final MyEsim esim;
+  final DateTime now;
+  final Country? country;
 
   @override
   Widget build(BuildContext context) {
-    final chip = esimStatusChip(esim.status);
-    return InkWell(
-      key: ValueKey('esim-card-${esim.id}'),
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      onTap: () => context.push('/my-esims/${esim.id}'),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
+    final chip = esimBucketChip(esim, now);
+    final c = country;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        boxShadow: const [appCardShadow],
+      ),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: InkWell(
+          key: ValueKey('esim-card-${esim.id}'),
           borderRadius: BorderRadius.circular(AppRadius.card),
-          boxShadow: const [appCardShadow],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+          onTap: () => context.push('/my-esims/${esim.id}'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(esim.productTitle,
-                      style: AppTypography.body(), maxLines: 2),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // No catalog match: a neutral SIM icon, not the globe
+                    // (which means "regional" elsewhere in the app).
+                    c == null
+                        ? const TintedIcon(
+                            key: ValueKey('esim-card-no-flag'),
+                            icon: Icons.sim_card_outlined,
+                            size: 40,
+                          )
+                        : FlagAvatar(
+                            key: ValueKey('esim-card-flag-${esim.id}'),
+                            flagUrl: c.flagUrl,
+                            size: 40),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c == null ? esim.productTitle : '${c.nameEn} eSIM',
+                            key: ValueKey('esim-card-title-${esim.id}'),
+                            style: AppTypography.label(),
+                            maxLines: 2,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${esimDataLabel(esim)} · '
+                            '${esim.validityDays} days',
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusChip(label: chip.label, tone: chip.tone),
+                    const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                StatusChip(label: chip.label, tone: chip.tone),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(esimFooterLabel(esim, now),
+                          key: ValueKey('esim-card-footer-${esim.id}'),
+                          style: AppTypography.label()),
+                    ),
+                    Text(esimOwnershipLabel(esim),
+                        style:
+                            AppTypography.caption(color: AppColors.inkMuted)),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text('${esimDataLabel(esim)} · ${esimValidityLabel(esim)}',
-                style: AppTypography.caption(color: AppColors.inkMuted)),
-            const SizedBox(height: 4),
-            Text(esimOwnershipLabel(esim),
-                style: AppTypography.caption(color: AppColors.inkMuted)),
-          ],
+          ),
         ),
       ),
     );

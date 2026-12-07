@@ -108,4 +108,121 @@ void main() {
       expect(chip.tone, StatusTone.warning);
     });
   });
+
+  group('FR-R09', () {
+    final now = DateTime.utc(2026, 12, 7, 12);
+
+    test('esimBucket: dates win; ended statuses are Expired', () {
+      expect(esimBucket(_esim(), now), EsimBucket.upcoming);
+      // A stale RELEASED with a real activated_at is Active (FR-201b).
+      expect(
+          esimBucket(
+              _esim(
+                  activatedAt: DateTime.utc(2026, 12, 1),
+                  expiresAt: DateTime.utc(2026, 12, 20)),
+              now),
+          EsimBucket.active);
+      expect(esimBucket(_esim(status: 'ACTIVE'), now), EsimBucket.active);
+      expect(
+          esimBucket(
+              _esim(
+                  activatedAt: DateTime.utc(2026, 11, 1),
+                  expiresAt: DateTime.utc(2026, 11, 8)),
+              now),
+          EsimBucket.expired);
+      expect(esimBucket(_esim(status: 'REVOKED'), now), EsimBucket.expired);
+    });
+
+    test('esimBucketChip keeps Suspended/Revoked/Cancelled labels', () {
+      expect(esimBucketChip(_esim(), now).label, 'Upcoming');
+      expect(esimBucketChip(_esim(status: 'ACTIVE'), now).tone,
+          StatusTone.success);
+      expect(esimBucketChip(_esim(status: 'REVOKED'), now).label, 'Revoked');
+      expect(
+          esimBucketChip(_esim(status: 'SUSPENDED'), now).label, 'Suspended');
+    });
+
+    test('esimFooterLabel uses only real fields', () {
+      expect(esimFooterLabel(_esim(), now), 'Ready to install');
+      expect(esimFooterLabel(_esim(status: 'ALLOCATED'), now),
+          'Preparing your eSIM');
+      expect(
+          esimFooterLabel(
+              _esim(
+                  activatedAt: DateTime.utc(2026, 12, 1),
+                  expiresAt: DateTime.utc(2026, 12, 17, 12)),
+              now),
+          '10 days left');
+      expect(
+          esimFooterLabel(
+              _esim(
+                  activatedAt: DateTime.utc(2026, 12, 1),
+                  expiresAt: DateTime.utc(2026, 12, 7, 20)),
+              now),
+          'Expires today');
+      expect(
+          esimFooterLabel(
+              _esim(
+                  activatedAt: DateTime.utc(2026, 11, 1),
+                  expiresAt: DateTime.utc(2026, 11, 8, 12)),
+              now),
+          startsWith('Expired on '));
+    });
+
+    test('esimDestination: longest catalog-name prefix, word-bounded', () {
+      const names = ['Japan', 'Asia', 'Asia (12 areas)', 'Oman'];
+      String? match(String title) => esimDestination(title, names, (n) => n);
+      expect(match('Japan 1GB 7Days (IIJ)'), 'Japan');
+      expect(match('Asia (12 areas) 3GB 30Days'), 'Asia (12 areas)');
+      expect(match('Asia-20 5GB'), 'Asia');
+      expect(match('Omanland 1GB'), isNull); // not a word boundary
+      expect(match('Global139 10GB'), isNull);
+    });
+  });
+
+  group('FR-R09 review fixes', () {
+    final now = DateTime.utc(2026, 12, 7, 12);
+    MyEsim started(DateTime expires) =>
+        _esim(activatedAt: DateTime.utc(2026, 12, 1), expiresAt: expires);
+
+    test('days left matches the detail screen (rounded down)', () {
+      // 9 days 12 hours: 9, same as FR-403's validityCountdownLabel.
+      expect(esimFooterLabel(started(DateTime.utc(2026, 12, 17)), now),
+          '9 days left');
+      // Exactly 24 hours: "1 day left", not "less than a day".
+      expect(esimFooterLabel(started(DateTime.utc(2026, 12, 8, 12)), now),
+          '1 day left');
+    });
+
+    test('SUSPENDED is in no tab, and never says "Ready to install"', () {
+      final e = _esim(status: 'SUSPENDED');
+      expect(esimBucket(e, now), isNull);
+      expect(esimBucketChip(e, now).label, 'Suspended');
+      expect(esimFooterLabel(e, now), isNot('Ready to install'));
+      expect(esimFooterLabel(e, now), startsWith('Suspended'));
+    });
+
+    test('INSTALLED is Active but keeps its own chip; no contradicting footer',
+        () {
+      final e = _esim(status: 'INSTALLED');
+      expect(esimBucket(e, now), EsimBucket.active);
+      expect(esimBucketChip(e, now).label, 'Installed');
+      expect(esimFooterLabel(e, now), '7-day validity');
+      expect(esimFooterLabel(_esim(status: 'ACTIVE'), now), '7-day validity');
+    });
+
+    test('CANCELLED is Expired; expiry exactly now is Expired', () {
+      expect(esimBucket(_esim(status: 'CANCELLED'), now), EsimBucket.expired);
+      expect(esimBucket(started(now), now), EsimBucket.expired);
+      expect(esimBucket(started(now.add(const Duration(minutes: 1))), now),
+          EsimBucket.active);
+    });
+
+    test('an unknown status is in no tab and shows its own label', () {
+      final e = _esim(status: 'MIGRATING');
+      expect(esimBucket(e, now), isNull);
+      expect(esimBucketChip(e, now).label, 'MIGRATING');
+      expect(esimFooterLabel(e, now), 'MIGRATING');
+    });
+  });
 }
