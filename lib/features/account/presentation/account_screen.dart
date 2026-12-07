@@ -52,13 +52,13 @@ class AccountScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 PillButton(
                   label: 'Create account',
-                  onPressed: () => context.go('/register'),
+                  onPressed: () => context.push('/register'),
                 ),
                 const SizedBox(height: 12),
                 PillButton(
                   label: 'Sign in',
                   variant: PillButtonVariant.secondary,
-                  onPressed: () => context.go('/login'),
+                  onPressed: () => context.push('/login'),
                 ),
               ],
             ),
@@ -138,7 +138,7 @@ class _AuthedBody extends ConsumerWidget {
             const SizedBox(height: 12),
             PillButton(
               label: 'Set password',
-              onPressed: () => context.go('/set-password'),
+              onPressed: () => context.push('/set-password'),
             ),
           ],
           const SizedBox(height: 20),

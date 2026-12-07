@@ -118,7 +118,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         key: const ValueKey('login-create-account'),
         prompt: 'New to Triptel?',
         action: 'Create an account',
-        onTap: () => context.go('/register'),
+        onTap: () => context.pushReplacement('/register'),
       ),
       children: [
         Text('Sign in', style: AppTypography.title()),
@@ -160,7 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             label: 'Forgot password?',
             variant: PillButtonVariant.text,
             fullWidth: false,
-            onPressed: () => context.go('/forgot-password'),
+            onPressed: () => context.push('/forgot-password'),
           ),
         ),
         const SizedBox(height: 4),

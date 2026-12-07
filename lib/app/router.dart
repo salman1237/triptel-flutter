@@ -47,6 +47,7 @@ import '../features/withdrawals/presentation/withdrawal_history_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_receipt_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_request_screen.dart';
 import 'app_shell.dart';
+import 'back_guards.dart';
 
 /// FR-004/FR-R03's 5-tab shell, one branch per tab so each keeps its own navigation
 /// stack (Architecture.md: `go_router` `StatefulShellRoute`). The top-level
@@ -67,144 +68,176 @@ final appRouter = GoRouter(
   routes: [
     GoRoute(
       path: '/welcome',
-      builder: (context, state) => const WelcomeScreen(),
+      builder: (context, state) =>
+          const ExitConfirmBackGuard(child: WelcomeScreen()),
     ),
     GoRoute(
       path: '/track/:token',
-      builder: (context, state) =>
-          TrackingScreen(token: state.pathParameters['token']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: TrackingScreen(token: state.pathParameters['token']!)),
     ),
     GoRoute(
-        path: '/register', builder: (context, state) => const RegisterScreen()),
-    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+        path: '/register',
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: RegisterScreen())),
+    GoRoute(
+        path: '/login',
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: LoginScreen())),
     GoRoute(
         path: '/forgot-password',
-        builder: (context, state) => const ForgotPasswordScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: ForgotPasswordScreen())),
     GoRoute(
         path: '/set-password',
-        builder: (context, state) => const SetPasswordScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: SetPasswordScreen())),
     GoRoute(
         path: '/suspended',
-        builder: (context, state) => const SuspendedScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: SuspendedScreen())),
     // FR-R19: the intro (p20); "Check My Device" opens FR-951's result.
     GoRoute(
         path: '/compatibility',
-        builder: (context, state) => const CompatibilityIntroScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: CompatibilityIntroScreen())),
     GoRoute(
         path: '/compatibility/result',
-        builder: (context, state) => const CompatibilityResultScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: CompatibilityResultScreen())),
     GoRoute(
         path: '/compatibility/devices',
-        builder: (context, state) => const SupportedDevicesScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: SupportedDevicesScreen())),
     GoRoute(
         path: '/adapter/omapi-probe',
-        builder: (context, state) => const OmapiProbeScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: OmapiProbeScreen())),
     GoRoute(
         path: '/adapter/activation-input',
-        builder: (context, state) =>
-            ActivationInputScreen(deviceId: (state.extra as int?))),
+        builder: (context, state) => HomeFallbackBackGuard(
+            child: ActivationInputScreen(deviceId: (state.extra as int?)))),
     GoRoute(
         path: '/adapter/usb',
-        builder: (context, state) => const AdapterScreen()),
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: AdapterScreen())),
     GoRoute(
       path: '/adapter/download',
       builder: (context, state) {
         final extra = state.extra as ({int deviceId, ActivationCode code});
-        return DownloadProfileScreen(
-            deviceId: extra.deviceId, code: extra.code);
+        return HomeFallbackBackGuard(
+            child: DownloadProfileScreen(
+                deviceId: extra.deviceId, code: extra.code));
       },
     ),
     // FR-R06: full-screen package browser; `?tab=countries|regional|global`.
     GoRoute(
       path: '/browse',
-      builder: (context, state) => BrowseScreen(
-          initialTab: BrowseTab.fromQuery(state.uri.queryParameters['tab'])),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: BrowseScreen(
+              initialTab:
+                  BrowseTab.fromQuery(state.uri.queryParameters['tab']))),
     ),
     GoRoute(
       path: '/explore/:slug',
-      builder: (context, state) =>
-          DestinationPlansScreen(slug: state.pathParameters['slug']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: DestinationPlansScreen(slug: state.pathParameters['slug']!)),
     ),
     GoRoute(
       path: '/checkout/review',
-      builder: (context, state) =>
-          CheckoutReviewScreen(args: state.extra! as CheckoutReviewArgs),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child:
+              CheckoutReviewScreen(args: state.extra! as CheckoutReviewArgs)),
     ),
     GoRoute(
       path: '/my-esims/:id',
-      builder: (context, state) =>
-          EsimDetailScreen(esimId: state.pathParameters['id']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: EsimDetailScreen(esimId: state.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/my-esims/:id/print',
-      builder: (context, state) =>
-          EsimReceiptScreen(esimId: state.pathParameters['id']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: EsimReceiptScreen(esimId: state.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/my-esims/:id/report-problem',
-      builder: (context, state) =>
-          ReportProblemScreen(args: state.extra! as ReportProblemArgs),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: ReportProblemScreen(args: state.extra! as ReportProblemArgs)),
     ),
     GoRoute(
       path: '/wallet/history',
-      builder: (context, state) => const LedgerScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: LedgerScreen()),
     ),
     GoRoute(
       path: '/wallet/topup',
-      builder: (context, state) => const WalletTopupScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: WalletTopupScreen()),
     ),
     GoRoute(
       path: '/wallet/manual-deposit',
-      builder: (context, state) => const ManualDepositScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: ManualDepositScreen()),
     ),
     GoRoute(
       path: '/wallet/withdraw',
-      builder: (context, state) => const WithdrawalRequestScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: WithdrawalRequestScreen()),
     ),
     GoRoute(
       path: '/wallet/withdraw/accounts',
-      builder: (context, state) => const PayoutAccountsScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: PayoutAccountsScreen()),
     ),
     GoRoute(
       path: '/wallet/withdraw/accounts/add',
-      builder: (context, state) => const AddPayoutAccountScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: AddPayoutAccountScreen()),
     ),
     GoRoute(
       path: '/wallet/withdraw/history',
-      builder: (context, state) => const WithdrawalHistoryScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: WithdrawalHistoryScreen()),
     ),
     GoRoute(
       path: '/wallet/withdraw/:id/receipt',
-      builder: (context, state) =>
-          WithdrawalReceiptScreen(withdrawalId: state.pathParameters['id']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: WithdrawalReceiptScreen(
+              withdrawalId: state.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/refer',
-      builder: (context, state) => const ReferEarnScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: ReferEarnScreen()),
     ),
     GoRoute(
       path: '/profile',
-      builder: (context, state) => const ProfileScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: ProfileScreen()),
     ),
     GoRoute(
       path: '/kyc',
-      builder: (context, state) => const KycScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: KycScreen()),
     ),
     GoRoute(
       path: '/support',
-      builder: (context, state) => const SupportTicketListScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: SupportTicketListScreen()),
     ),
     GoRoute(
       path: '/support/new',
-      builder: (context, state) => const NewTicketScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: NewTicketScreen()),
     ),
     GoRoute(
       // FR-C905: Home's "Chat with Support" compose-first entry when no
       // ticket is open yet -- distinct from '/support/new' (FR-1102's
       // formal category/subject/body ticket form).
       path: '/support/chat',
-      builder: (context, state) =>
-          TicketThreadScreen(initialDraft: state.uri.queryParameters['draft']),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: TicketThreadScreen(
+              initialDraft: state.uri.queryParameters['draft'])),
     ),
     GoRoute(
       // FR-C908: a signed-out customer's guest chat -- compose-first (no
@@ -212,26 +245,30 @@ final appRouter = GoRouter(
       // '/support/:id' so the static 'guest' segment isn't swallowed by
       // that dynamic route, same reasoning as '/support/chat' above.
       path: '/support/guest',
-      builder: (context, state) => TicketThreadScreen(
-          isGuest: true, initialDraft: state.uri.queryParameters['draft']),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: TicketThreadScreen(
+              isGuest: true, initialDraft: state.uri.queryParameters['draft'])),
     ),
     // FR-R20: Contact Support (p22); before '/support/:id' like the others.
     GoRoute(
       path: '/support/contact',
-      builder: (context, state) => const ContactSupportScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: ContactSupportScreen()),
     ),
     GoRoute(
       path: '/support/guest/:id',
-      builder: (context, state) => TicketThreadScreen(
-          ticketId: state.pathParameters['id']!,
-          isGuest: true,
-          initialDraft: state.uri.queryParameters['draft']),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: TicketThreadScreen(
+              ticketId: state.pathParameters['id']!,
+              isGuest: true,
+              initialDraft: state.uri.queryParameters['draft'])),
     ),
     GoRoute(
       path: '/support/:id',
-      builder: (context, state) => TicketThreadScreen(
-          ticketId: state.pathParameters['id']!,
-          initialDraft: state.uri.queryParameters['draft']),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: TicketThreadScreen(
+              ticketId: state.pathParameters['id']!,
+              initialDraft: state.uri.queryParameters['draft'])),
     ),
     GoRoute(
       path: '/guides/esim-setup-guide',
@@ -241,30 +278,35 @@ final appRouter = GoRouter(
     // FR-R11: the install guide (p17 overview, p18 step-by-step).
     GoRoute(
       path: '/guides/install',
-      builder: (context, state) => const EsimSetupGuideScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: EsimSetupGuideScreen()),
     ),
     GoRoute(
       path: '/guides/install/steps',
-      builder: (context, state) => const InstallGuideStepsScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: InstallGuideStepsScreen()),
     ),
     // FR-R18: troubleshooting (p19) and one issue's fix steps.
     GoRoute(
       path: '/troubleshooting',
-      builder: (context, state) => const TroubleshootingScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: TroubleshootingScreen()),
     ),
     GoRoute(
       path: '/troubleshooting/:id',
-      builder: (context, state) =>
-          TroubleshootingIssueScreen(issueId: state.pathParameters['id']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child:
+              TroubleshootingIssueScreen(issueId: state.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/legal',
-      builder: (context, state) => const LegalDocumentsScreen(),
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: LegalDocumentsScreen()),
     ),
     GoRoute(
       path: '/legal/:slug',
-      builder: (context, state) =>
-          LegalDocumentScreen(slug: state.pathParameters['slug']!),
+      builder: (context, state) => HomeFallbackBackGuard(
+          child: LegalDocumentScreen(slug: state.pathParameters['slug']!)),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>

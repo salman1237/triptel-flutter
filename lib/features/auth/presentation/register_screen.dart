@@ -148,7 +148,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         key: const ValueKey('register-sign-in'),
         prompt: 'Already have an account?',
         action: 'Sign in',
-        onTap: () => context.go('/login'),
+        onTap: () => context.pushReplacement('/login'),
       ),
       children: [
         Text('Create your account', style: AppTypography.title()),
