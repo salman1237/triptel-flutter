@@ -8,6 +8,9 @@ import '../../../core/money/money.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../auth/application/auth_state.dart';
+import '../../auth/presentation/guest_prompt.dart';
 import '../../referrals/application/referrals_providers.dart';
 import '../application/wallet_balance.dart';
 import '../application/wallet_providers.dart';
@@ -35,6 +38,24 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // FR-F09: signed out = a guest prompt, never a wallet load error (the
+    // wallet call would only 401).
+    final auth = ref.watch(authNotifierProvider);
+    if (!auth.hasValue && auth.isLoading) {
+      // Don't fire the signed-in call before we know who's here.
+      return const Scaffold(
+        key: ValueKey('wallet-tab'),
+        backgroundColor: AppColors.lilac50,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (auth.hasValue && auth.value is! AuthAuthenticated) {
+      return const Scaffold(
+        key: ValueKey('wallet-tab'),
+        backgroundColor: AppColors.lilac50,
+        body: SafeArea(bottom: false, child: WalletGuestPrompt()),
+      );
+    }
     final walletsAsync = ref.watch(myWalletsProvider);
     final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
     final code = ref.watch(currencyPreferenceProvider).valueOrNull;
@@ -382,6 +403,42 @@ class _QuickAction extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// FR-F09: the signed-out Wallet -- what an account's wallet gives, all
+/// real: wallet balance to pay for eSIMs (FR-601), referral reward credit
+/// (FR-801), and the full history (FR-603).
+class WalletGuestPrompt extends StatelessWidget {
+  const WalletGuestPrompt({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const GuestPrompt(
+      key: ValueKey('wallet-guest'),
+      icon: Icons.account_balance_wallet_outlined,
+      secondaryIcon: Icons.card_giftcard_rounded,
+      title: 'Your Triptel wallet',
+      message: 'Create an account to keep a balance for your trips and '
+          'earn rewards.',
+      benefits: [
+        (
+          icon: Icons.bolt_rounded,
+          accent: AppColors.primary,
+          text: 'Top up once, then pay for eSIMs with your balance',
+        ),
+        (
+          icon: Icons.card_giftcard_rounded,
+          accent: AppColors.promo,
+          text: 'Earn reward credit when friends join with your code',
+        ),
+        (
+          icon: Icons.receipt_long_rounded,
+          accent: AppColors.sky,
+          text: 'See every top-up, purchase and reward in one history',
+        ),
+      ],
     );
   }
 }

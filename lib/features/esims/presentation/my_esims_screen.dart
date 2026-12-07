@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../auth/application/auth_state.dart';
+import '../../auth/presentation/guest_prompt.dart';
 import '../../catalog/application/catalog_providers.dart';
 import '../../catalog/data/models/country.dart';
 import '../../guides/presentation/new_to_esim_sheet.dart';
@@ -44,6 +47,24 @@ class _MyEsimsScreenState extends ConsumerState<MyEsimsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // FR-F10: signed out = a guest prompt, never the load error (the list
+    // call would only 401).
+    final auth = ref.watch(authNotifierProvider);
+    if (!auth.hasValue && auth.isLoading) {
+      // Don't fire the signed-in call before we know who's here.
+      return const Scaffold(
+        key: ValueKey('my-esims-tab'),
+        backgroundColor: AppColors.lilac50,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (auth.hasValue && auth.value is! AuthAuthenticated) {
+      return const Scaffold(
+        key: ValueKey('my-esims-tab'),
+        backgroundColor: AppColors.lilac50,
+        body: SafeArea(bottom: false, child: MyEsimsGuestPrompt()),
+      );
+    }
     final esimsAsync = ref.watch(myEsimsProvider);
     // Only for flags/names; a failure just means no flags.
     final countries =
@@ -273,6 +294,42 @@ class _EsimCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// FR-F10: the signed-out My eSIMs -- what an account keeps for them, all
+/// real: every eSIM with its QR / install details (FR-402/403), live usage
+/// and validity (FR-404) and top-ups (FR-405).
+class MyEsimsGuestPrompt extends StatelessWidget {
+  const MyEsimsGuestPrompt({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const GuestPrompt(
+      key: ValueKey('my-esims-guest'),
+      icon: Icons.sim_card_outlined,
+      secondaryIcon: Icons.flight_takeoff_rounded,
+      title: 'Your eSIMs live here',
+      message: 'Sign in to see the eSIMs you bought and install them on '
+          'this phone.',
+      benefits: [
+        (
+          icon: Icons.qr_code_2_rounded,
+          accent: AppColors.primary,
+          text: 'Every eSIM with its QR code and install steps',
+        ),
+        (
+          icon: Icons.data_usage_rounded,
+          accent: AppColors.sky,
+          text: 'Live data usage and days left for each plan',
+        ),
+        (
+          icon: Icons.add_circle_outline_rounded,
+          accent: AppColors.promo,
+          text: 'Top up a plan before it runs out',
+        ),
+      ],
     );
   }
 }

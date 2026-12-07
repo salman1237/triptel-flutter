@@ -9,6 +9,7 @@ import 'package:triptel/features/esims/application/my_esims_providers.dart';
 import 'package:triptel/features/esims/data/models/my_esim.dart';
 import 'package:triptel/features/esims/data/my_esims_api.dart';
 import 'package:triptel/features/esims/presentation/my_esims_screen.dart';
+import '../auth/signed_in_override.dart';
 
 MyEsim _esim(String id,
         {String status = 'RELEASED',
@@ -66,6 +67,7 @@ Widget _app(Object apiResult) {
       path: '/',
       builder: (context, state) => ProviderScope(
         overrides: [
+          signedInOverride(),
           myEsimsApiProvider.overrideWithValue(_FakeMyEsimsApi(apiResult)),
           allCountriesProvider.overrideWith((ref) async => const [_japan]),
         ],
@@ -229,6 +231,7 @@ void main() {
         path: '/',
         builder: (context, state) => ProviderScope(
           overrides: [
+            signedInOverride(),
             myEsimsApiProvider.overrideWithValue(api),
             allCountriesProvider.overrideWith((ref) async => const []),
           ],
@@ -252,6 +255,7 @@ void main() {
         path: '/',
         builder: (context, state) => ProviderScope(
           overrides: [
+            signedInOverride(),
             myEsimsApiProvider.overrideWithValue(api),
             allCountriesProvider.overrideWith((ref) async => const []),
           ],

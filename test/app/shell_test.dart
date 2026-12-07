@@ -22,6 +22,7 @@ import 'package:triptel/features/wallet/data/models/wallet.dart';
 import 'package:triptel/features/wallet/data/wallets_api.dart';
 import 'package:triptel/features/wallet/presentation/wallet_screen.dart';
 import 'package:triptel/main.dart';
+import '../features/auth/secure_storage_test_mock.dart';
 
 class _FakeMyEsimsApi implements MyEsimsApi {
   @override
@@ -80,8 +81,11 @@ Future<void> _pumpApp(WidgetTester tester) async {
 
 void main() {
   // FR-R04: these tests aren't about the first-launch welcome.
-  setUp(
-      () => SharedPreferences.setMockInitialValues({'onboarding.seen': true}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'onboarding.seen': true});
+    // FR-F09/F10: Wallet and My eSIMs wait for auth to resolve.
+    installFakeSecureStorage();
+  });
 
   testWidgets('FR-004/FR-R03: the 5-tab shell starts on Home and switches tabs',
       (tester) async {

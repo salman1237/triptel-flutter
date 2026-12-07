@@ -16,6 +16,7 @@ import 'package:triptel/features/wallet/data/models/topup_checkout.dart';
 import 'package:triptel/features/wallet/data/models/wallet.dart';
 import 'package:triptel/features/wallet/data/wallets_api.dart';
 import 'package:triptel/features/wallet/presentation/wallet_screen.dart';
+import '../auth/signed_in_override.dart';
 
 class _FixedCurrency extends CurrencyPreferenceNotifier {
   @override
@@ -73,6 +74,7 @@ Widget _app(Object result,
         {_FakeWalletsApi? api, bool referralFails = false}) =>
     ProviderScope(
       overrides: [
+        signedInOverride(),
         walletsApiProvider.overrideWithValue(api ?? _FakeWalletsApi(result)),
         selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
         currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
