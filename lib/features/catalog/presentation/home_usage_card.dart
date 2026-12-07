@@ -7,13 +7,12 @@ import '../../esims/application/esim_usage_shape.dart';
 import '../../esims/data/models/esim_status.dart';
 import '../../esims/data/models/my_esim.dart';
 
-/// FR-201b: replaces Home's empty hero for a signed-in user with an active
-/// eSIM. Shows [status]'s real usage ring/remaining data and validity
-/// countdown (same pure functions FR-403's detail screen uses, so the two
-/// screens can never disagree about what "X left"/"Y days left" means) --
-/// tapping the card opens that eSIM's real detail screen; "Buy more data"
-/// still reaches the explore sheet, since this card replaces the hero's
-/// search entry point too.
+/// FR-201b / FR-R05: a compact card under Home's greeting for a signed-in
+/// user with an active eSIM. Shows [status]'s real usage ring/remaining
+/// data and validity countdown (same pure functions FR-403's detail screen
+/// uses, so the two screens can never disagree about what "X left"/"Y days
+/// left" means) -- tapping the card opens that eSIM's real detail screen;
+/// "Buy more data" opens Browse.
 class HomeUsageCard extends StatelessWidget {
   const HomeUsageCard({
     super.key,
@@ -37,42 +36,53 @@ class HomeUsageCard extends StatelessWidget {
     final countdown =
         validityCountdownLabel(status.validity, _now ?? DateTime.now());
 
-    return HeroHeader(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.nightSoft, AppColors.primary],
+        ),
+      ),
       child: InkWell(
         key: const ValueKey('home-usage-card'),
         onTap: onViewEsim,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        child: Row(
-          children: [
-            UsageRing(
-              fraction: fraction,
-              centerText: centerText,
-              size: 88,
-              textColor: AppColors.surface,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(status.product.title,
-                      style: AppTypography.title(color: AppColors.surface),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Text(countdown,
-                      style: AppTypography.body(color: AppColors.surface)),
-                  const SizedBox(height: 12),
-                  PillButton(
-                    key: const ValueKey('home-usage-card-buy-more'),
-                    label: 'Buy more data',
-                    fullWidth: false,
-                    onPressed: onBuyMore,
-                  ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              UsageRing(
+                fraction: fraction,
+                centerText: centerText,
+                size: 72,
+                textColor: AppColors.surface,
               ),
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(status.product.title,
+                        style: AppTypography.headline(color: AppColors.surface),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 4),
+                    Text(countdown,
+                        style: AppTypography.body(color: AppColors.surface)),
+                    const SizedBox(height: 12),
+                    PillButton(
+                      key: const ValueKey('home-usage-card-buy-more'),
+                      label: 'Buy more data',
+                      fullWidth: false,
+                      onPressed: onBuyMore,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

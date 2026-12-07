@@ -36,6 +36,7 @@ void main() {
         ),
         authNotifierProvider.overrideWith(_ControllableAuthNotifier.new),
         popularCountriesProvider.overrideWith((ref) async => const []),
+        featuredPackagesProvider.overrideWith((ref) async => const []),
       ],
     );
     addTearDown(container.dispose);

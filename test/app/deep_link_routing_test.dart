@@ -37,6 +37,7 @@ void main() {
           ),
         ),
         popularCountriesProvider.overrideWith((ref) async => const []),
+        featuredPackagesProvider.overrideWith((ref) async => const []),
         trackingApiProvider.overrideWithValue(_FakeTrackingApi()),
       ],
     );

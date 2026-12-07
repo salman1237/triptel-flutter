@@ -68,6 +68,7 @@ Future<void> _pumpApp(WidgetTester tester) async {
           ),
         ),
         popularCountriesProvider.overrideWith((ref) async => const []),
+        featuredPackagesProvider.overrideWith((ref) async => const []),
         myEsimsApiProvider.overrideWithValue(_FakeMyEsimsApi()),
         walletsApiProvider.overrideWithValue(_FakeWalletsApi()),
       ],

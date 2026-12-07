@@ -7,12 +7,14 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_state.dart';
+import '../../compatibility/presentation/compatibility_promo_card.dart';
 import '../../tracking/presentation/track_esim_dialog.dart';
 import '../application/open_support_chat.dart';
 import 'contact_shortcuts_sheet.dart';
 
 /// FR-R03: the Support tab (screenbook p15/p25). Hosts "Chat with Support"
-/// (guest or signed-in) and the help rows that used to sit in Account.
+/// (guest or signed-in), FR-953's compatibility check card (moved here
+/// from Home by FR-R05) and the help rows that used to sit in Account.
 /// FR-R17 layers the screenbook's hero, search and topic tiles on top.
 class SupportHomeScreen extends ConsumerWidget {
   const SupportHomeScreen({super.key});
@@ -41,7 +43,9 @@ class SupportHomeScreen extends ConsumerWidget {
             label: 'Chat with Support',
             onPressed: opening ? null : () => openSupportChat(context, ref),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          const CompatibilityPromoCard(),
+          const SizedBox(height: 16),
           IconTileGroup(
             children: [
               if (signedIn)
@@ -55,7 +59,7 @@ class SupportHomeScreen extends ConsumerWidget {
                 key: const ValueKey('support-compatibility-row'),
                 icon: Icons.phone_iphone_outlined,
                 accent: AppColors.sky,
-                title: 'Check device compatibility',
+                title: 'Supported devices',
                 onTap: () => context.push('/compatibility/devices'),
               ),
               IconTileRow(

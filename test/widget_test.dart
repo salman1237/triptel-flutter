@@ -34,6 +34,7 @@ void main() {
           // Avoids a real Dio network call during the test (Home's hero
           // renders its popular-destinations list eagerly).
           popularCountriesProvider.overrideWith((ref) async => const []),
+          featuredPackagesProvider.overrideWith((ref) async => const []),
         ],
         child: const TriptelApp(),
       ),

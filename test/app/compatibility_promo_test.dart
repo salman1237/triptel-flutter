@@ -44,6 +44,7 @@ Future<void> _pumpApp(WidgetTester tester) async {
               ),
             )),
         popularCountriesProvider.overrideWith((ref) async => const []),
+        featuredPackagesProvider.overrideWith((ref) async => const []),
       ],
       child: const TriptelApp(),
     ),
@@ -57,9 +58,11 @@ void main() {
       () => SharedPreferences.setMockInitialValues({'onboarding.seen': true}));
 
   testWidgets(
-      'FR-953: Home shows the compatibility promo card and it navigates',
-      (tester) async {
+      'FR-953/FR-R05: the Support tab shows the compatibility promo card and '
+      'it navigates', (tester) async {
     await _pumpApp(tester);
+    await tester.tap(find.text('Support'));
+    await tester.pumpAndSettle();
 
     expect(find.byType(CompatibilityPromoCard), findsOneWidget);
     expect(find.text('Check device compatibility'), findsOneWidget);
@@ -71,9 +74,10 @@ void main() {
   });
 
   testWidgets(
-      "FR-953: Account doesn't duplicate the compatibility promo card (Home-only, by request)",
-      (tester) async {
+      "FR-953/FR-R05: neither Home nor Account duplicates the compatibility "
+      'promo card (one place only, by request)', (tester) async {
     await _pumpApp(tester);
+    expect(find.byType(CompatibilityPromoCard), findsNothing);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();

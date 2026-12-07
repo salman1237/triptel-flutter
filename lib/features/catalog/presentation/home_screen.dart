@@ -1,98 +1,72 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/money/currency_format.dart';
 import '../../../core/money/currency_pill_switcher.dart';
+import '../../../core/money/currency_providers.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_state.dart';
-import '../../compatibility/presentation/compatibility_promo_card.dart';
 import '../../esims/application/esim_status_providers.dart';
 import '../../esims/application/my_esims_providers.dart';
-import '../../support/application/open_support_chat.dart';
 import '../application/catalog_providers.dart';
 import '../application/home_usage_card_shape.dart';
+import '../application/home_v2.dart';
+import '../data/models/country.dart';
 import 'home_usage_card.dart';
 
-/// FR-201 Home: dark hero (search entry + quick actions), promo cards,
-/// popular destinations. The search pill and "Buy data" both open FR-202's
-/// explore sheet. Destination-row taps now navigate to FR-204's plans
-/// screen. "My eSIMs" and "Top up" are deliberately not quick actions here
-/// -- the bottom tab bar already covers "My eSIMs", and "Top up" would
-/// today just land on the same Wallet tab (FR-408's real top-up flow
-/// doesn't exist yet) -- both would be redundant duplicate buttons rather
-/// than real shortcuts. Revisit once FR-408 gives "Top up" something
-/// distinct to do. FR-201b: a signed-in user with a real ACTIVE/INSTALLED
-/// eSIM (`activeEsimForHomeCard`) sees FR-403's own usage data in
-/// `HomeUsageCard` instead of this hero -- fails soft back to the plain
-/// hero while that data is loading or on any error, since this is a
-/// nice-to-have, never a reason to block the Home tab.
+/// FR-R05 Home v2 (screenbook p02): logo + currency pill, greeting from
+/// `/auth/me`, search pill → Browse, the featured banner from
+/// `GET /catalog/featured`, Countries/Regional/Global tiles → Browse on that
+/// tab, and popular destinations with a real "From" price. A signed-in
+/// user with a genuinely active eSIM (FR-201b) also gets the compact usage
+/// card under the greeting. Every block fails soft: anything still loading
+/// or failed is left out rather than shown with made-up content. "Chat with
+/// Support" and the compatibility promo live on the Support tab (FR-R03).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final popularAsync = ref.watch(popularCountriesProvider);
-    final authState = ref.watch(authNotifierProvider).value;
-    final openingChat = ref.watch(openingSupportChatProvider);
+    final signedIn = ref.watch(authNotifierProvider).value is AuthAuthenticated;
 
-    return TriptelScaffold(
+    return Scaffold(
       key: const ValueKey('home-tab'),
-      scrollable: true,
-      hero: authState is AuthAuthenticated
-          ? const _SignedInHero()
-          : const _DefaultHero(),
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      backgroundColor: AppColors.lilac50,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.gutter),
           children: [
-            const SizedBox(height: AppSpacing.gutter),
-            const Align(
-              alignment: Alignment.centerRight,
-              child: CurrencyPillSwitcher(),
-            ),
+            const _Pad(child: _TopBar()),
+            const SizedBox(height: 18),
+            _Pad(child: _Greeting(signedIn: signedIn)),
             const SizedBox(height: 16),
-            const CompatibilityPromoCard(),
-            const SizedBox(height: 12),
-            PillButton(
-              key: const ValueKey('home-chat-with-support'),
-              label: 'Chat with Support',
-              variant: PillButtonVariant.secondary,
-              onPressed:
-                  openingChat ? null : () => openSupportChat(context, ref),
+            _Pad(
+              child: GestureDetector(
+                key: const ValueKey('home-search-entry'),
+                onTap: () => context.push('/browse'),
+                child: const AbsorbPointer(
+                  child: SearchPill(hintText: 'Search destination or package'),
+                ),
+              ),
             ),
+            if (signedIn) const _UsageCardSlot(),
+            const _FeaturedBanner(),
             const SizedBox(height: 20),
-            Text('Popular destinations', style: AppTypography.headline()),
+            const _Pad(child: _CategoryTiles()),
+            const SizedBox(height: 24),
+            _Pad(
+              child: SectionHeader(
+                title: 'Popular Destinations',
+                actionLabel: 'See All',
+                onAction: () => context.push('/browse'),
+              ),
+            ),
             const SizedBox(height: 12),
-            switch (popularAsync) {
-              AsyncData(:final value) => value.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.explore_outlined,
-                      message: 'No popular destinations right now.',
-                    )
-                  : Column(
-                      children: [
-                        for (final country in value)
-                          CountryRow(
-                            name: country.nameEn,
-                            flagUrl: country.flagUrl,
-                            onTap: () =>
-                                context.push('/explore/${country.slug}'),
-                          ),
-                      ],
-                    ),
-              AsyncError() => ErrorState(
-                  message: "We couldn't load popular destinations.",
-                  onRetry: () => ref.invalidate(popularCountriesProvider),
-                ),
-              _ => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-            },
-            const SizedBox(height: AppSpacing.gutter),
+            const _PopularDestinations(),
           ],
         ),
       ),
@@ -100,111 +74,208 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _DefaultHero extends StatelessWidget {
-  const _DefaultHero();
+class _Pad extends StatelessWidget {
+  const _Pad({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+        child: child,
+      );
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar();
 
   @override
   Widget build(BuildContext context) {
-    return HeroHeader(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
         children: [
-          Text(
-            'Travel smart.\nStay connected.',
-            style: AppTypography.title(color: AppColors.surface),
+          Image.asset(
+            'assets/branding/logo_light.png',
+            key: const ValueKey('home-logo'),
+            height: 30,
+            semanticLabel: 'Triptel',
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  key: const ValueKey('home-search-entry'),
-                  onTap: () => context.push('/browse'),
-                  child: const AbsorbPointer(
-                    child: SearchPill(hintText: 'Find your destination'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _QuickAction(
-                icon: Icons.add_circle_outline,
-                label: 'Buy data',
-                onTap: () => context.push('/browse'),
-              ),
-            ],
-          ),
+          const Spacer(),
+          // FR-005's real currency switcher sits where p02 has a bell --
+          // there's no notifications backend to put behind a bell.
+          const CurrencyPillSwitcher(),
         ],
       ),
     );
   }
 }
 
-/// FR-201b: resolves the signed-in user's real eSIMs, then their real
-/// usage, before deciding what to show -- any loading/error state along
-/// the way falls back to [_DefaultHero] rather than blocking Home on data
-/// this card treats as a bonus, not a requirement.
-class _SignedInHero extends ConsumerWidget {
-  const _SignedInHero();
+class _Greeting extends ConsumerWidget {
+  const _Greeting({required this.signedIn});
+
+  final bool signedIn;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final esimsAsync = ref.watch(myEsimsProvider);
-    final esims = esimsAsync.valueOrNull;
-    if (esims == null) return const _DefaultHero();
-
-    final activeEsim = activeEsimForHomeCard(esims, DateTime.now());
-    if (activeEsim == null) return const _DefaultHero();
-
-    final statusAsync = ref.watch(esimStatusProvider(activeEsim.id));
-    final status = statusAsync.valueOrNull;
-    if (status == null) return const _DefaultHero();
-
-    return HomeUsageCard(
-      esim: activeEsim,
-      status: status,
-      onViewEsim: () => context.push('/my-esims/${activeEsim.id}'),
-      onBuyMore: () => context.push('/browse'),
+    final name = signedIn
+        ? greetingName(ref.watch(currentUserProvider).valueOrNull)
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name == null ? 'Hi there 👋' : 'Hi, $name 👋',
+          key: const ValueKey('home-greeting'),
+          style: AppTypography.title(),
+        ),
+        const SizedBox(height: 4),
+        Text('Where are you traveling next?',
+            style: AppTypography.body(color: AppColors.inkMuted)),
+      ],
     );
   }
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+/// FR-201b: resolves the signed-in user's real eSIMs, then their real
+/// usage; shows nothing at all while loading, on error, or without a
+/// genuinely activated eSIM -- a bonus, never a reason to block Home.
+class _UsageCardSlot extends ConsumerWidget {
+  const _UsageCardSlot();
 
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final esims = ref.watch(myEsimsProvider).valueOrNull;
+    if (esims == null) return const SizedBox.shrink();
+    final activeEsim = activeEsimForHomeCard(esims, DateTime.now());
+    if (activeEsim == null) return const SizedBox.shrink();
+    final status = ref.watch(esimStatusProvider(activeEsim.id)).valueOrNull;
+    if (status == null) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter, 16, AppSpacing.gutter, 0),
+      child: HomeUsageCard(
+        esim: activeEsim,
+        status: status,
+        onViewEsim: () => context.push('/my-esims/${activeEsim.id}'),
+        onBuyMore: () => context.push('/browse'),
+      ),
+    );
+  }
+}
+
+/// p02's banner, from the admin-picked `GET /catalog/featured` package
+/// (FR-202b's data): "Global eSIMs for {country_count}+ countries". Hidden
+/// when there's none, or no real coverage count to quote.
+class _FeaturedBanner extends ConsumerWidget {
+  const _FeaturedBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final packages = ref.watch(featuredPackagesProvider).valueOrNull;
+    final package = packages == null ? null : bannerPackage(packages);
+    if (package == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter, 18, AppSpacing.gutter, 0),
+      child: GradientBanner(
+        key: const ValueKey('home-featured-banner'),
+        title: 'Global eSIMs for ${package.countryCount}+ countries',
+        subtitle: 'Instant activation · Great prices',
+        onTap: () => context.push('/explore/${package.countrySlug}'),
+      ),
+    );
+  }
+}
+
+class _CategoryTiles extends StatelessWidget {
+  const _CategoryTiles();
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(
-                  color: AppColors.nightSoft, shape: BoxShape.circle),
-              child: Icon(icon, color: AppColors.surface, size: 22),
-            ),
-            const SizedBox(height: 6),
-            Text(label, style: AppTypography.caption(color: AppColors.surface)),
-          ],
+    Widget tile(String tab, String label, IconData icon, Color accent) =>
+        Expanded(
+          child: CategoryTile(
+            key: ValueKey('home-category-$tab'),
+            icon: icon,
+            label: label,
+            accent: accent,
+            onTap: () => context.push('/browse?tab=$tab'),
+          ),
+        );
+    return Row(
+      children: [
+        tile('countries', 'Countries', Icons.public_rounded, AppColors.primary),
+        const SizedBox(width: 12),
+        tile('regional', 'Regional', Icons.map_rounded, AppColors.promo),
+        const SizedBox(width: 12),
+        tile('global', 'Global', Icons.language_rounded, AppColors.sky),
+      ],
+    );
+  }
+}
+
+class _PopularDestinations extends ConsumerWidget {
+  const _PopularDestinations();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(popularCountriesProvider)) {
+      AsyncData(:final value) when value.isEmpty => const _Pad(
+          child: EmptyState(
+            icon: Icons.explore_outlined,
+            message: 'No popular destinations right now.',
+          ),
         ),
-      ),
+      AsyncData(:final value) => SizedBox(
+          height: 150,
+          child: ListView.separated(
+            key: const ValueKey('home-popular-list'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+            itemCount: value.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _PopularCard(country: value[i]),
+          ),
+        ),
+      AsyncError() => _Pad(
+          child: ErrorState(
+            message: "We couldn't load popular destinations.",
+            onRetry: () => ref.invalidate(popularCountriesProvider),
+          ),
+        ),
+      _ => const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+    };
+  }
+}
+
+/// One popular destination. "From {price}" is the lowest real product
+/// price in the selected display currency; left off while loading or if
+/// that destination's products fail to load.
+class _PopularCard extends ConsumerWidget {
+  const _PopularCard({required this.country});
+
+  final Country country;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final from =
+        ref.watch(destinationFromPriceProvider(country.slug)).valueOrNull;
+    final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
+    final code = ref.watch(currencyPreferenceProvider).valueOrNull;
+    final fromPrice = (from == null || rate == null || code == null)
+        ? null
+        : formatMoney(from, currencyCode: code, rateToBase: rate);
+    return DestinationCard(
+      key: ValueKey('home-destination-${country.slug}'),
+      name: country.nameEn,
+      flagUrl: country.flagUrl,
+      fromPrice: fromPrice,
+      onTap: () => context.push('/explore/${country.slug}'),
     );
   }
 }
