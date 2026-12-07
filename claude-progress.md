@@ -29,13 +29,29 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   Home's search pill, Buy data and Buy more now open Browse. The explore
   sheet (and its FR-202b featured Global card) is unreachable until FR-R05.
 
-**Next step:** FR-R05 Home v2 (p02): greeting from `/auth/me`, search pill
-→ /browse, GradientBanner from `GET /catalog/featured` (this replaces the
-explore sheet's featured card, so then delete `explore_sheet.dart` and its
-test), Countries/Regional/Global CategoryTiles → `/browse?tab=…`, popular
-DestinationCards with a real "From" price (min retail_price over that
-destination's products), compact usage card; Chat with Support and the
-compatibility promo move off Home (they're on the Support tab already).
+- **FR-R05** Home v2 (p02), real data only: greeting from `/auth/me`,
+  featured banner from `/catalog/featured` (replaces the explore sheet, now
+  deleted), Countries/Regional/Global tiles → `/browse?tab=`, popular cards
+  with "From" = lowest active retail_price (11 cached destination requests
+  on beta), compact usage card. Chat with Support and the compatibility card
+  moved to the Support tab, and their tests moved with them. `6997421`, plus
+  a polish commit: shadows moved outside Material so they stop clipping,
+  ripple on the usage card, "superseded" notes on FR-201/202/202b/953/C904.
+  **Gotcha:** an app-level test that pumps only once fails with "Timer still
+  pending" when Home makes an unstubbed request. Stub `featuredPackagesProvider`
+  next to `popularCountriesProvider`.
+  The reviewer was interrupted once by the usage limit. Resuming the same
+  agent with SendMessage worked and it returned PASS.
+
+**Next step:** FR-R07 Package details v2 (p04), rebuilding
+`destination_plans_screen.dart`. Gradient hero (back, share, currency pill,
+large flag), "{Country} eSIM" + selected price, FilterChips for plan shapes
+(only shapes that exist), horizontal selectable plan cards (data label,
+days, price, "Recommended" only for real `is_featured`), info rows Coverage
+(country, or "{n} countries" → coverage sheet), Validity, Plan type, Plan
+details (FR-205 sheet), and a sticky "Buy Now" → FR-301 gate → checkout.
+The wheel picker goes. Rewrite test/features/catalog/destination_plans_screen_test.dart
+and keep its FR-206 share, FR-205 sheet and FR-953b gate tests.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

@@ -370,7 +370,8 @@
           "artifacts/fr202b-live-check.png"
         ],
         "notes": "New GET /catalog/featured integration (FeaturedPackage model, CatalogApi.getFeaturedPackages, featuredPackagesProvider), unblocked this session by the user's backend session shipping the endpoint (documented in this repo's docs/API.md, commit 2cb8ff8 -- an admin-picked storefront highlight via a new Product.is_storefront_highlight flag, deliberately its own endpoint rather than fields on CountryResponse/ProductResponse since there's no automatic way to derive 'the one global package' from those alone). The explore sheet shows it as a card above the Country/Regional tabs, hidden while actively searching, hidden when the list is empty (a documented normal response, never an error). Real currency-converted price via the same formatMoney/selectedCurrencyRateProvider pattern destination_plans_screen.dart already uses; data/validity label and country-count line via two new pure functions (featuredPackageDataLabel, featuredPackageCoverageLabel) -- the latter omits the line entirely (never '0 countries') when country_count is null, per the documented VivaPe-Global edge case. Tapping the card closes the sheet and navigates via country_slug, same as any other catalog entry. 6 new/changed test files (featured_package_test.dart, plus featured-card coverage added to catalog_providers_test.dart/explore_sheet_test.dart/plan_shape_test.dart, plus the 4 other test files' CatalogApi fakes updated for the grown interface); full suite green, flutter analyze/dart format clean, bash harness.sh verify green (debug APK builds). Non-vacuousness proof: broke featuredPackageCoverageLabel's null-handling (defaulted null to 0 instead of omitting), confirmed both a unit test and a widget test fail for real, restored. On-device evidence is genuine and complete, not just the empty-state fallback: first confirmed (via temporary debug logging, removed before the final build) that the live beta backend genuinely returned an empty list -- proving the hide-don't-error path works against the real API, not just in tests. The user then flagged the real Global139 10GB 30Days product live via the backend's admin console (same real product id documented in API.md's own example) specifically so this feature could be verified end-to-end; re-checked and the real card now renders on-device with the real globe icon (flag_url null), 'Global139 10GB 30Days', '10 GB · 30 days · 127 countries', and the real converted price (BDT 15752.52 from the real EUR-treated amount) -- confirmed via debug log to be the exact live API response, not a coincidence. Tapping it opens the real destination-plans screen for Global139 with its real two real products (1GB 7Days / 1GB 365Days, real BDT prices). Debug logging was removed and the file diffed clean before the final bash harness.sh verify and APK build used for this evidence."
-      }
+      },
+      "superseded_by": "FR-R05 (2026-12-07): the explore sheet is gone; the featured package is Home's GradientBanner, tested in test/features/catalog/home_screen_test.dart + home_v2_test.dart"
     },
     {
       "id": "FR-203",
@@ -1474,14 +1475,22 @@
       "id": "FR-R05",
       "behavior": "Home v2 (p02): greeting, search -> Browse, featured GradientBanner, Countries/Regional/Global tiles, popular DestinationCards with real From price, compact usage card",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R05",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "6997421",
+        "screens": [
+          "artifacts/fr-r05-home.png",
+          "artifacts/fr-r05-support-promo.png",
+          "artifacts/fr-r05-tile-regional.png"
+        ],
+        "notes": "harness verify green (1023 tests). Reviewer PASS (independent mutations: minRetailPrice <->, bannerPackage count check, fromPrice null -> tests fail). Polish follow-ups (banner/card shadows clipped, usage-card ripple, stale FR-201/202/953/C904 docs) fixed in the next commit. Usage card not captured on device: the test account has no active eSIM. Beta: 11 popular countries -> 11 cached destination requests."
+      }
     },
     {
       "id": "FR-R07",
       "behavior": "Package details v2 (p04): gradient hero, shape chips, horizontal plan cards, Coverage/Validity/Plan type rows, sticky Buy Now via compat gate",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R07",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
