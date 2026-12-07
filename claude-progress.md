@@ -89,11 +89,16 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   wallet filter), Today/Yesterday/date groups by local day, type icons,
   signed rows, 200-entry cap with a visible note. `f01c66f`.
 
-**Next step:** FR-R14 Refer & Earn v2 (p12): restyle
-`lib/features/referrals/presentation/refer_earn_screen.dart`. Illustration,
-real reward terms from `/referrals/me` (`events`, not a fixed "$2.00"),
-code with copy, Share, real referred count / earned. Read the FR-R14 bullet
-in §Q, API.md §8, and the existing refer tests first.
+- **FR-R14** Refer & Earn v2 (p12): real reward terms (enabled events
+  only, no "each friend" promise), code copy, Share Invitation, stats in the
+  display currency. `75a4faf`. Beta's programme is off, so the device shows the
+  empty state; re-capture the real layout when it's switched on.
+
+**Next step:** FR-R15 Account v2 (p13): "My Account" with avatar
+(`avatar_url`, else initials), name, email, IconTileRow settings list
+(Profile, KYC, Currency, Legal, Logout…), keeping the Android-only "eSIM
+adapter" group as-is (rested). Read the FR-R15 bullet in §Q and
+lib/features/account/presentation/account_screen.dart + its tests first.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

@@ -1591,14 +1591,20 @@
       "id": "FR-R14",
       "behavior": "Refer & Earn v2 (p12): illustration, real reward terms, code copy, Share Invitation, earnings row",
       "verification": "flutter test test/features/referrals && bash harness.sh shot FR-R14",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "75a4faf",
+        "screens": [
+          "artifacts/fr-r14-refer.png"
+        ],
+        "notes": "harness verify green (1118 tests). Device: beta's referral programme is_enabled=false, so the screenshot is the real 'programme isn't available' state; the enabled layout is covered by widget tests (DECISIONS.md, re-capture when switched on). The reviewer failed it once: How-it-works listed disabled events; 'for each friend' over-promised (admin cap); 'first purchase' vs paid-on-delivery; 6 surviving mutations. All fixed; those mutations now fail tests."
+      }
     },
     {
       "id": "FR-R15",
       "behavior": "Account v2 (p13): avatar/initials, name, email, IconTileRow settings list, KYC chip, sign out",
       "verification": "flutter test test/features/account && bash harness.sh shot FR-R15",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
