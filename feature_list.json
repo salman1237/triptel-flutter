@@ -1646,14 +1646,14 @@
       "id": "FR-R21",
       "behavior": "Chat v2 (p23-p31): header with AI/Human mode, restyled bubbles + composer, AI welcome quick replies, talk-to-human handover dialog",
       "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-R21",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "00d0464", "screens": ["artifacts/fr-r21-welcome.png", "artifacts/fr-r21-welcome-replies.png", "artifacts/fr-r21-handover.png", "artifacts/fr-r21-typed.png", "artifacts/fr-r21-live-1.png", "artifacts/fr-r21-live-2.png"], "notes": "harness verify green (1205 tests). Mutations caught: header always AI / null in compose, banner removed, quick reply not sent, handover text changed, handover carries photo, typed text lost, customer bubble colour, model ignoring ai_enabled, menu on closed, AI refetch removed, staff rule removed, sticky human mode. Reviewer FAIL (stale mode, handover extras, vacuous tests, evidence) fixed -> PASS. Welcome shot via never-committed main.dart rig. Device finding: beta test account is STAFF (its message flipped the test ticket to human mode, shown truthfully); customer bubble/package card covered by widget tests only."}
     },
     {
       "id": "FR-R22",
       "behavior": "Conversation history (p32): restyled ticket list, AI/agent icon, With-label, date, status chip",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R22",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

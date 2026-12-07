@@ -139,21 +139,20 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   rows as "Other ways to reach us" (sheet folded in). `a7f3df4`.
   `openSupportChat(draft:)` → `?draft=` → `TicketThreadScreen(initialDraft)`.
 
-**Next step:** FR-R21 Chat v2 (p23, p24, p26–p31), the biggest item. Read the
-FR-R21 bullet in §Q and ticket_thread_screen.dart (~1200 lines; compose-first
-`_NewChatCompose`, `_Thread`, `_MessageBubble`) first. Pieces:
-- header with avatar and "Triptel Support", then "AI Assistant • Online"
-  while `ai_enabled`, else "Human Support", plus the human-mode banner;
-- restyled bubbles: customer filled primary on the right, support light on
-  the left, time inside the bubble;
-- composer: + attach, pill field, round send;
-- compose-first becomes the AI welcome (p26) with 6 quick replies sent as
-  the first message;
-- header menu "Talk to a human" → p30 dialog → sends "I'd like to talk to a
-  human agent.";
-- package cards restyled (p27), with no "Recommended" badge.
+- **FR-R21** Chat v2 (p23/26/27/30): real AI/human mode header + banner
+  (follows the server live), AI welcome + quick replies, "Talk to a human"
+  dialog sending the request alone, restyled bubbles/composer/package
+  cards. `00d0464`. **Gotcha: the beta test account is STAFF.** Its messages
+  are `is_staff` and switch a ticket to human mode, so live AI checks need
+  a real customer account.
 
-Check that SupportTicket exposes `ai_enabled` (API.md §12) before using it.
+**Next step:** FR-R22 Conversation history (p32), the last buildable item.
+- Restyle support_ticket_list_screen.dart: AI or agent icon (by
+  `ai_enabled`, neutral when null), subject, "With Triptel AI" / "With
+  Support", date, status chip.
+- `GET /support/tickets` uses `serialize_ticket`, so `ai_enabled` is present.
+- Then FR-R23 stays blocked (FAQs need a public endpoint), and the adapter
+  features stay rested.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
