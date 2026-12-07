@@ -28,6 +28,10 @@ real logo (`/settings/public.logo_light`).
 | `warning` | `#F59E0B` | Unknown compatibility, preparing |
 | `danger` | `#E5484D` | Not supported, failed, "Not verified" |
 | `promo` | `#C026D3` | Badges like "Recommended"/"Best value" (Eskimo pink role, kept in the purple family) |
+| `successInk` | `#166534` | Status-chip text on a `success` 12 % tint (6.2:1) |
+| `warningInk` | `#B45309` | Status-chip text on a `warning` tint (4.6:1) |
+| `dangerInk` | `#B91C1C` | Status-chip text on a `danger` tint (5.5:1) |
+| `skyInk` | `#1D5F99` | Status-chip text on a `sky` tint (6.0:1) |
 | `offerDeep` | `#C2720A` | `PromoBanner` gradient end only (2026-11-17 UI refresh, §5) -- never a status colour |
 
 Gradients: hero `night → primaryDeep` (top → bottom, fading into `lilac50`);
@@ -69,7 +73,9 @@ flow), in Triptel colours. Open the matching screenshot before building a screen
 - Selected card/radio: `lilac100` fill + `primary` 1.5 px border.
 - Prices: current price `ink` 800; original (when discounted) strike-through `inkMuted`.
 - Status chips: Active/Installed `success`, Not installed `sky`, Preparing `warning`,
-  Suspended/Revoked/Cancelled/Expired/Failed `danger`.
+  Suspended/Revoked/Cancelled/Expired/Failed `danger`. The chip fill is the
+  tone at 12 %; its **text is the matching `*Ink` token** (`statusToneInk`),
+  because the base colours are only 2.0–3.4:1 on their own tint (FR-R15).
 - Bottom sheets for choices (payment method, currency, language, coverage); full
   screens for tasks.
 - Motion: 200–300 ms ease-out; wheel snaps with light haptic.

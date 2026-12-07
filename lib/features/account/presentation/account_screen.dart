@@ -5,10 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/language_pill_switcher.dart';
-import '../../../core/money/currency_format.dart';
 import '../../../core/money/currency_pill_switcher.dart';
-import '../../../core/money/currency_providers.dart';
-import '../../../core/money/money.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
@@ -17,13 +14,14 @@ import '../../auth/application/auth_state.dart';
 import '../../auth/data/models/auth_token.dart';
 import '../../kyc/application/kyc_providers.dart';
 import '../../kyc/application/kyc_status_label.dart';
-import '../../wallet/application/wallet_balance.dart';
-import '../../wallet/application/wallet_providers.dart';
 import '../application/app_version_provider.dart';
 
-/// FR-1001: greeting card (name, wallet balance, reward credit) + Invite
-/// CTA, then grouped rows (Account/Settings/eSIM adapter/About), Sign out.
-/// Support/help rows live in the Support tab since FR-R03.
+/// FR-1001 / FR-R15 (screenbook p13): "My Account" -- avatar (`avatar_url`,
+/// else initials), name and email from `/auth/me`, then one IconTileRow list:
+/// Identity Verification (real KYC chip), Personal Information, Language,
+/// Currency, Security & Password, Legal; the rested Android adapter group;
+/// Sign out and the version. The wallet greeting card left for the Wallet
+/// tab (FR-R12); support rows live in the Support tab (FR-R03).
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -77,42 +75,58 @@ class _AuthedBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final walletsAsync = ref.watch(myWalletsProvider);
-    final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
-    final code = ref.watch(currencyPreferenceProvider).valueOrNull;
+    final user = ref.watch(currentUserProvider).valueOrNull;
     final kycAsync = ref.watch(kycStatusProvider);
     final versionAsync = ref.watch(appVersionProvider);
-
-    String money(Money amount) => rate == null || code == null
-        ? ''
-        : formatMoney(amount, currencyCode: code, rateToBase: rate);
+    final name = (user?.fullName?.trim().isNotEmpty ?? false)
+        ? user!.fullName!.trim()
+        : (user?.username ?? token.username);
+    final kyc = kycAsync.valueOrNull;
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          switch (walletsAsync) {
-            AsyncData(:final value) => BalanceCard(
-                key: const ValueKey('account-greeting-card'),
-                title: 'Hello, ${token.username}!',
-                amountText: money(walletBalance(value, 'DEFAULT')),
-                stats: [
-                  ('Reward credit', money(walletBalance(value, 'REWARD'))),
-                ],
+          Text('My Account', style: AppTypography.title()),
+          const SizedBox(height: 16),
+          // Decorative: the name is read right below it.
+          ExcludeSemantics(
+            child: Center(
+              child: CircleAvatar(
+                key: const ValueKey('account-avatar'),
+                radius: 44,
+                backgroundColor: AppColors.lilac100,
+                foregroundImage: user?.avatarUrl != null
+                    ? NetworkImage(user!.avatarUrl!)
+                    : null,
+                // A broken avatar URL just leaves the initials showing.
+                onForegroundImageError:
+                    user?.avatarUrl != null ? (_, __) {} : null,
+                // Initials when there's no avatar (there's no upload
+                // endpoint, so no camera badge either).
+                child: Text(accountInitials(name),
+                    style: AppTypography.title(color: AppColors.primary)),
               ),
-            _ => BalanceCard(
-                key: const ValueKey('account-greeting-card'),
-                title: 'Hello, ${token.username}!',
-                amountText: '',
-              ),
-          },
-          const SizedBox(height: 12),
-          PillButton(
-            key: const ValueKey('account-invite-button'),
-            label: 'Invite friends',
-            onPressed: () => context.push('/refer'),
+            ),
           ),
+          const SizedBox(height: 10),
+          Text(name,
+              key: const ValueKey('account-name'),
+              textAlign: TextAlign.center,
+              style: AppTypography.headline()),
+          if (user != null)
+            // One line, scaled down if long: an email must never wrap
+            // mid-address ("…gmail.co / m" on a real device).
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(user.email,
+                  key: const ValueKey('account-email'),
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body(color: AppColors.inkMuted)),
+            ),
           if (token.mustChangePassword) ...[
             const SizedBox(height: 16),
             InfoBox(
@@ -127,57 +141,64 @@ class _AuthedBody extends ConsumerWidget {
               onPressed: () => context.go('/set-password'),
             ),
           ],
-          const SizedBox(height: 24),
-          Text('Account',
-              style: AppTypography.label(color: AppColors.inkMuted)),
-          const SizedBox(height: 8),
-          ListGroup(
+          const SizedBox(height: 20),
+          IconTileGroup(
             children: [
-              ListRow(
-                key: const ValueKey('account-profile-row'),
-                icon: Icons.person_outline,
-                title: 'Profile',
-                onTap: () => context.push('/profile'),
-              ),
-              ListRow(
+              IconTileRow(
                 key: const ValueKey('account-kyc-row'),
                 icon: Icons.verified_user_outlined,
-                title: 'Identity verification',
-                subtitle: switch (kycAsync) {
-                  AsyncData(:final value) => kycStatusLabel(value).label,
-                  AsyncError() => 'Unavailable',
-                  _ => null,
-                },
-                subtitleColor: switch (kycAsync) {
-                  AsyncData(:final value) => kycStatusLabel(value).color,
-                  _ => null,
-                },
+                title: 'Identity Verification',
+                subtitle: kycAsync is AsyncError ? 'Unavailable' : null,
+                trailing: kyc == null
+                    ? null
+                    : StatusChip(
+                        key: const ValueKey('account-kyc-chip'),
+                        label: kycStatusLabel(kyc).label,
+                        tone: kycStatusLabel(kyc).tone),
                 onTap: () => context.push('/kyc'),
               ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Text('Settings',
-              style: AppTypography.label(color: AppColors.inkMuted)),
-          const SizedBox(height: 8),
-          ListGroup(
-            children: [
-              _SwitcherRow(
+              IconTileRow(
+                key: const ValueKey('account-profile-row'),
+                icon: Icons.person_outline,
+                title: 'Personal Information',
+                onTap: () => context.push('/profile'),
+              ),
+              IconTileRow(
+                key: const ValueKey('account-language-row'),
                 icon: Icons.language,
+                accent: AppColors.sky,
                 title: 'Language',
-                switcher: const LanguagePillSwitcher(),
+                showChevron: false,
+                trailing: const LanguagePillSwitcher(),
               ),
-              _SwitcherRow(
+              IconTileRow(
+                key: const ValueKey('account-currency-row'),
                 icon: Icons.attach_money,
+                accent: AppColors.success,
                 title: 'Currency',
-                switcher: const CurrencyPillSwitcher(),
+                showChevron: false,
+                trailing: const CurrencyPillSwitcher(),
+              ),
+              IconTileRow(
+                key: const ValueKey('account-security-row'),
+                icon: Icons.lock_outline,
+                accent: AppColors.warning,
+                title: 'Security & Password',
+                onTap: () => context.push('/set-password'),
+              ),
+              IconTileRow(
+                key: const ValueKey('account-legal-row'),
+                icon: Icons.description_outlined,
+                accent: AppColors.promo,
+                title: 'Legal',
+                onTap: () => context.push('/legal'),
               ),
             ],
           ),
-          const SizedBox(height: 24),
           // FR-L9xx adapter tools (rested by the user 2026-12-07, left as
           // they were). Support rows moved to the Support tab (FR-R03).
           if (Platform.isAndroid) ...[
+            const SizedBox(height: 20),
             Text('eSIM adapter',
                 style: AppTypography.label(color: AppColors.inkMuted)),
             const SizedBox(height: 8),
@@ -203,76 +224,34 @@ class _AuthedBody extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
           ],
-          Text('About', style: AppTypography.label(color: AppColors.inkMuted)),
-          const SizedBox(height: 8),
-          ListGroup(
-            children: [
-              ListRow(
-                key: const ValueKey('account-legal-row'),
-                icon: Icons.description_outlined,
-                title: 'Legal documents',
-                onTap: () => context.push('/legal'),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline,
-                        color: AppColors.primary, size: 22),
-                    const SizedBox(width: 14),
-                    Expanded(
-                        child: Text('Version', style: AppTypography.body())),
-                    switch (versionAsync) {
-                      AsyncData(:final value) => Text(value,
-                          key: const ValueKey('account-version'),
-                          style:
-                              AppTypography.caption(color: AppColors.inkMuted)),
-                      _ => const SizedBox.shrink(),
-                    },
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           PillButton(
             key: const ValueKey('account-sign-out-button'),
             label: 'Sign out',
             variant: PillButtonVariant.secondary,
             onPressed: () => ref.read(authNotifierProvider.notifier).logout(),
           ),
+          const SizedBox(height: 12),
+          switch (versionAsync) {
+            AsyncData(:final value) => Text('Version $value',
+                key: const ValueKey('account-version'),
+                textAlign: TextAlign.center,
+                style: AppTypography.caption(color: AppColors.inkMuted)),
+            _ => const SizedBox.shrink(),
+          },
         ],
       ),
     );
   }
 }
 
-class _SwitcherRow extends StatelessWidget {
-  const _SwitcherRow({
-    required this.icon,
-    required this.title,
-    required this.switcher,
-  });
-
-  final IconData icon;
-  final String title;
-  final Widget switcher;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.primary, size: 22),
-          const SizedBox(width: 14),
-          Expanded(child: Text(title, style: AppTypography.body())),
-          switcher,
-        ],
-      ),
-    );
-  }
+/// "Sharif Rahman" → "SR"; "alice" → "A".
+String accountInitials(String name) {
+  final parts =
+      name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '?';
+  final first = parts.first.characters.first;
+  final last = parts.length > 1 ? parts.last.characters.first : '';
+  return (first + last).toUpperCase();
 }

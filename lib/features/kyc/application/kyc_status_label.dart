@@ -1,16 +1,15 @@
-import 'package:flutter/material.dart';
-import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/status_chip.dart';
 import '../data/models/kyc_status.dart';
 
-/// FR-1001's Identity verification row label/colour.
-({String label, Color color}) kycStatusLabel(KycStatus status) {
+/// FR-1001 / FR-R15: the Identity Verification row's chip label and tone.
+({String label, StatusTone tone}) kycStatusLabel(KycStatus status) {
   if (!status.submitted) {
-    return (label: 'Not verified', color: AppColors.danger);
+    return (label: 'Not verified', tone: StatusTone.danger);
   }
   return switch (status.status) {
-    'APPROVED' => (label: 'Verified', color: AppColors.success),
-    'REJECTED' => (label: 'Rejected', color: AppColors.danger),
-    'PENDING' => (label: 'Pending', color: AppColors.warning),
-    _ => (label: status.status ?? 'Unknown', color: AppColors.warning),
+    'APPROVED' => (label: 'Verified', tone: StatusTone.success),
+    'REJECTED' => (label: 'Rejected', tone: StatusTone.danger),
+    'PENDING' => (label: 'Pending', tone: StatusTone.warning),
+    _ => (label: status.status ?? 'Unknown', tone: StatusTone.warning),
   };
 }

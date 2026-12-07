@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:triptel/core/network/api_exception.dart';
 import 'package:triptel/features/auth/application/auth_providers.dart';
+import 'package:triptel/features/auth/application/auth_state.dart';
 import 'package:triptel/features/auth/data/auth_api.dart';
 import 'package:triptel/features/auth/data/models/auth_token.dart';
 import 'package:triptel/features/auth/data/models/current_user.dart';
@@ -54,10 +55,32 @@ class _FakeAuthApi implements AuthApi {
   Future<void> updatePhone(String phone) => throw UnimplementedError();
 }
 
-Widget _testApp({AuthApi? authApi}) {
+class _SignedIn extends AuthNotifier {
+  @override
+  Future<AuthState> build() async => const AuthAuthenticated(AuthToken(
+        accessToken: 'jwt',
+        tokenType: 'bearer',
+        role: 'USER',
+        userId: 'u-1',
+        username: 'alice',
+        mustChangePassword: false,
+      ));
+}
+
+Widget _testApp({AuthApi? authApi, bool signedInNoPending = false}) {
   final router = GoRouter(
-    initialLocation: '/set-password',
+    initialLocation: signedInNoPending ? '/account' : '/set-password',
     routes: [
+      GoRoute(
+        path: '/account',
+        builder: (context, state) => TextButton(
+            onPressed: () => context.push('/set-password'),
+            child: const Text('account-placeholder')),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) => const Text('forgot-placeholder'),
+      ),
       GoRoute(
         path: '/set-password',
         builder: (context, state) => const SetPasswordScreen(),
@@ -74,7 +97,8 @@ Widget _testApp({AuthApi? authApi}) {
 
   return ProviderScope(
     overrides: [
-      if (authApi != null) authApiProvider.overrideWithValue(authApi)
+      if (authApi != null) authApiProvider.overrideWithValue(authApi),
+      if (signedInNoPending) authNotifierProvider.overrideWith(_SignedIn.new),
     ],
     child: MaterialApp.router(routerConfig: router),
   );
@@ -157,4 +181,44 @@ void main() {
       expect(find.text('my-esims-placeholder'), findsOneWidget);
     },
   );
+
+  group('FR-R15: from Account, as a plain password change', () {
+    Future<void> open(WidgetTester tester) async {
+      await tester.pumpWidget(
+          _testApp(authApi: _FakeAuthApi(), signedInNoPending: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('account-placeholder'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('says "Change password", with no "Not now" skip',
+        (tester) async {
+      await open(tester);
+      expect(find.text('Change password'), findsOneWidget);
+      expect(find.text('Set your password'), findsNothing);
+      expect(find.byKey(const ValueKey('set-password-skip')), findsNothing);
+      expect(find.textContaining('buy eSIMs'), findsNothing);
+    });
+
+    testWidgets('Continue after success goes back to Account', (tester) async {
+      await open(tester);
+      await tester.enterText(
+          find.byKey(const ValueKey('set-password-current')), 'old-pass');
+      await tester.enterText(
+          find.byKey(const ValueKey('set-password-new')), 'newpass123');
+      await tester.tap(find.byKey(const ValueKey('set-password-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('set-password-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('account-placeholder'), findsOneWidget);
+      expect(find.text('home-placeholder'), findsNothing);
+    });
+
+    testWidgets('offers "Forgot your current password?"', (tester) async {
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('set-password-forgot')));
+      await tester.pumpAndSettle();
+      expect(find.text('forgot-placeholder'), findsOneWidget);
+    });
+  });
 }

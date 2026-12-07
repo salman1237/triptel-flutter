@@ -1,6 +1,37 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R15 account: what changed beyond the Account screen
+- **User-scoped data now follows the signed-in user.** The reviewer found
+  `currentUserProvider` / `kycStatusProvider` (plain `FutureProvider`s) kept
+  user A's name, email, avatar and KYC after A signed out and B signed in.
+  The same was true of wallets, ledger, My eSIMs, referrals and tickets. Fix:
+  `sessionUserIdProvider` (auth_providers.dart) and each of those providers
+  watches it, so a different user refetches. A password change keeps the id,
+  so no refetch. Watching instead of invalidating from `AuthNotifier` keeps
+  auth from importing every feature. Also covered: payout accounts,
+  withdrawal config/history, and the per-id lookups (eSIM status, top-up
+  options, ticket, withdrawal). Not covered, on purpose: public data
+  (catalog, legal, tracking by link token, guest ticket). A new per-user
+  provider must watch `sessionUserIdProvider` **and** go into the table in
+  test/features/auth/session_user_scope_test.dart.
+- **"Security & Password" reuses /set-password**, which now has a "Change
+  password" mode when signed in with no pending `must_change_password`: no
+  "Not now" skip, back on success, and a "Forgot your current password?" link.
+  That link matters for Google sign-ups, which get a random server password
+  (backend auth.py) they never saw.
+- **StatusChip text uses darker `*Ink` tokens** (success/warning/danger/sky).
+  The base colours measured 2.0–3.4:1 on their 12 % tint, below the NFR's
+  4.5:1. This changes every status chip in the app; the background tint is
+  unchanged. `kycStatusLabel` now returns a `StatusTone`, not a colour.
+- **IconTileRow's trailing widget is bounded** (Flexible + scale-down). At
+  360 dp, "Identity Verification" plus a chip overflowed by 13 px.
+- **Avatar is excluded from semantics** (the name is read right below). A
+  broken avatar URL keeps the initials instead of reporting an error.
+- Not changed: the Language/Currency rows themselves aren't tappable; only
+  their pill switchers are (pre-existing; reviewer note). Revisit with
+  FR-R16+ if the rows should open the same sheets.
+
 ## 2026-12-07 — FR-R14 refer & earn: reward terms wording
 - The terms line is built only from **enabled** events with a positive
   referrer amount. "How it works" also hides switched-off events (as the web

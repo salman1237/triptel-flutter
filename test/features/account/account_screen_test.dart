@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:triptel/core/i18n/language_providers.dart';
+import 'package:triptel/core/network/api_exception.dart';
+import 'package:triptel/core/i18n/language_pill_switcher.dart';
+import 'package:triptel/core/money/currency_pill_switcher.dart';
 import '../auth/secure_storage_test_mock.dart';
 import 'package:triptel/core/money/currency_providers.dart';
 import 'package:triptel/core/money/money.dart';
@@ -11,6 +15,7 @@ import 'package:triptel/features/account/presentation/account_screen.dart';
 import 'package:triptel/features/auth/application/auth_providers.dart';
 import 'package:triptel/features/auth/application/auth_state.dart';
 import 'package:triptel/features/auth/data/models/auth_token.dart';
+import 'package:triptel/features/auth/data/models/current_user.dart';
 import 'package:triptel/features/bootstrap/application/bootstrap_providers.dart';
 import 'package:triptel/features/bootstrap/data/models/bootstrap_data.dart';
 import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
@@ -61,11 +66,15 @@ class _FakeWalletsApi implements WalletsApi {
 }
 
 class _FakeKycApi implements KycApi {
-  _FakeKycApi(this._status);
+  _FakeKycApi(this._status, {this.fails = false});
   final KycStatus _status;
+  final bool fails;
 
   @override
-  Future<KycStatus> getMe() async => _status;
+  Future<KycStatus> getMe() async {
+    if (fails) throw const ApiException(statusCode: 500, message: 'boom');
+    return _status;
+  }
 
   @override
   Future<void> submit({
@@ -84,6 +93,16 @@ Widget _testApp(
   ],
   KycStatus kyc = const KycStatus(submitted: false),
   BootstrapData? bootstrap,
+  CurrentUser? user = const CurrentUser(
+    id: 'u-1',
+    email: 'alice@example.com',
+    username: 'alice',
+    role: 'USER',
+    status: 'ACTIVE',
+    fullName: 'Alice Rahman',
+  ),
+  bool userFails = false,
+  bool kycFails = false,
 }) {
   final router = GoRouter(
     initialLocation: '/account',
@@ -138,8 +157,13 @@ Widget _testApp(
       selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
       currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
       languagePreferenceProvider.overrideWith(() => _FixedLanguage()),
-      kycApiProvider.overrideWithValue(_FakeKycApi(kyc)),
+      kycApiProvider.overrideWithValue(_FakeKycApi(kyc, fails: kycFails)),
       appVersionProvider.overrideWith((ref) async => '1.2.3 (45)'),
+      if (userFails)
+        currentUserProvider.overrideWith((ref) async =>
+            throw const ApiException(statusCode: 500, message: 'boom'))
+      else if (user != null)
+        currentUserProvider.overrideWith((ref) async => user),
       bootstrapProvider.overrideWith((ref) async =>
           bootstrap ??
           const BootstrapData(
@@ -214,25 +238,139 @@ void main() {
   });
 
   testWidgets(
-      'shows a real greeting with username, DEFAULT balance, and REWARD '
-      'credit', (tester) async {
+      'FR-R15: "My Account" shows initials, the /auth/me name and email; no '
+      'wallet card or Invite button any more', (tester) async {
     await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello, alice!'), findsOneWidget);
-    expect(find.text('€10.00'), findsOneWidget);
-    expect(find.text('€2.00'), findsOneWidget);
+    expect(find.text('My Account'), findsOneWidget);
+    expect(find.text('AR'), findsOneWidget); // initials, no avatar_url
+    expect(find.text('Alice Rahman'), findsOneWidget);
+    expect(find.text('alice@example.com'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-greeting-card')), findsNothing);
+    expect(find.byKey(const ValueKey('account-invite-button')), findsNothing);
+    expect(find.text('€10.00'), findsNothing); // the Wallet tab has balances
   });
 
-  testWidgets('tapping Invite friends navigates to the real FR-801 screen',
+  testWidgets('FR-R15: no full name falls back to the username',
+      (tester) async {
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk),
+        user: const CurrentUser(
+            id: 'u-1',
+            email: 'a@example.com',
+            username: 'alice',
+            role: 'USER',
+            status: 'ACTIVE')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-name')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('account-name'))).data,
+        'alice');
+    expect(find.text('A'), findsOneWidget);
+  });
+
+  testWidgets('FR-R15: a long email stays on one line, never wraps',
+      (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    const email = 'someone.with.a.long.address.1234@example-mail.com';
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk),
+        user: const CurrentUser(
+            id: 'u-1',
+            email: email,
+            username: 'alice',
+            role: 'USER',
+            status: 'ACTIVE',
+            fullName: 'Alice Rahman')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // no row overflows at 360 dp
+    final p = tester.renderObject<RenderParagraph>(find.text(email));
+    expect(p.maxLines, 1); // never wraps mid-address
+    expect(p.didExceedMaxLines, isFalse); // scaled to fit, not clipped
+  });
+
+  testWidgets(
+      'FR-R15: /auth/me failing falls back to the session username, '
+      'initials and no email', (tester) async {
+    await tester.pumpWidget(
+        _testApp(const AuthAuthenticated(_tokenOk), userFails: true));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('account-name'))).data,
+        'alice');
+    expect(find.text('A'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-email')), findsNothing);
+  });
+
+  testWidgets('FR-R15: an avatar_url is shown as the profile picture',
+      (tester) async {
+    const url = 'https://example.com/a.png';
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk),
+        user: const CurrentUser(
+            id: 'u-1',
+            email: 'a@example.com',
+            username: 'alice',
+            role: 'USER',
+            status: 'ACTIVE',
+            avatarUrl: url)));
+    await tester.pump(); // auth + /auth/me futures resolve
+    await tester.pump();
+    final avatar = tester
+        .widget<CircleAvatar>(find.byKey(const ValueKey('account-avatar')));
+    expect(avatar.foregroundImage, isA<NetworkImage>());
+    expect((avatar.foregroundImage! as NetworkImage).url, url);
+  });
+
+  testWidgets('FR-R15: KYC failing says "Unavailable" with no chip',
+      (tester) async {
+    await tester.pumpWidget(
+        _testApp(const AuthAuthenticated(_tokenOk), kycFails: true));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('account-kyc-row')),
+            matching: find.text('Unavailable')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('account-kyc-chip')), findsNothing);
+  });
+
+  testWidgets('FR-R15: Language and Currency rows carry their switchers',
       (tester) async {
     await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
     await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('account-language-row')),
+            matching: find.byType(LanguagePillSwitcher)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('account-currency-row')),
+            matching: find.byType(CurrencyPillSwitcher)),
+        findsOneWidget);
+  });
 
-    await tester.tap(find.byKey(const ValueKey('account-invite-button')));
+  testWidgets('FR-R15: the KYC status is a chip on Identity Verification',
+      (tester) async {
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk),
+        kyc: const KycStatus(submitted: true, status: 'APPROVED')));
     await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('account-kyc-chip')),
+            matching: find.text('Verified')),
+        findsOneWidget);
+  });
 
-    expect(find.text('refer-screen-placeholder'), findsOneWidget);
+  testWidgets('FR-R15: Security & Password opens the change-password screen',
+      (tester) async {
+    await tester.pumpWidget(_testApp(const AuthAuthenticated(_tokenOk)));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('account-security-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-security-row')));
+    await tester.pumpAndSettle();
+    expect(find.text('set-password-placeholder'), findsOneWidget);
   });
 
   testWidgets('shows the real KYC status from GET /kyc/me', (tester) async {
@@ -298,7 +436,7 @@ void main() {
     final versionFinder = find.byKey(const ValueKey('account-version'));
     await tester.ensureVisible(versionFinder);
     expect(versionFinder, findsOneWidget);
-    expect(find.text('1.2.3 (45)'), findsOneWidget);
+    expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
   });
 
   testWidgets('tapping Legal documents navigates to the real FR-1201 screen',

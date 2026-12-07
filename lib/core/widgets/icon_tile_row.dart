@@ -37,34 +37,49 @@ class IconTileRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              TintedIcon(icon: icon, accent: accent),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, style: AppTypography.label()),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!,
-                          style: AppTypography.caption(
-                              color: subtitleColor ?? AppColors.inkMuted)),
-                    ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxTrailing = constraints.maxWidth * 0.4;
+              return Row(
+                children: [
+                  TintedIcon(icon: icon, accent: accent),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title, style: AppTypography.label()),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(subtitle!,
+                              style: AppTypography.caption(
+                                  color: subtitleColor ?? AppColors.inkMuted)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 8),
+                    // Natural width, capped at 40 % of the row: a wide chip/pill
+                    // on a narrow phone scales down instead of overflowing, and
+                    // the title keeps the rest (a flex split broke words).
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxTrailing),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: trailing!,
+                      ),
+                    ),
                   ],
-                ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing!,
-              ],
-              if (showChevron && onTap != null) ...[
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, color: AppColors.inkMuted),
-              ],
-            ],
+                  if (showChevron && onTap != null) ...[
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+                  ],
+                ],
+              );
+            },
           ),
         ),
       ),

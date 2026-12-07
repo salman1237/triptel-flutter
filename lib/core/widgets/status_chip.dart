@@ -19,16 +19,26 @@ class StatusChip extends StatelessWidget {
         StatusTone.danger => AppColors.danger,
       };
 
+  Color get _ink => statusToneInk(tone);
+
   @override
   Widget build(BuildContext context) {
-    final color = _color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: _color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: Text(label, style: AppTypography.caption(color: color)),
+      child: Text(label, style: AppTypography.caption(color: _ink)),
     );
   }
 }
+
+/// Text colour for a [StatusTone] on a light surface or its own 12 % tint:
+/// the darker `*Ink` tokens, ≥4.5:1 (tokens.dart).
+Color statusToneInk(StatusTone tone) => switch (tone) {
+      StatusTone.success => AppColors.successInk,
+      StatusTone.info => AppColors.skyInk,
+      StatusTone.warning => AppColors.warningInk,
+      StatusTone.danger => AppColors.dangerInk,
+    };

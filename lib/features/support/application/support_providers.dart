@@ -4,6 +4,7 @@ import '../../bootstrap/application/bootstrap_providers.dart';
 import '../data/models/support_category.dart';
 import '../data/models/support_ticket.dart';
 import '../data/support_api.dart';
+import '../../auth/application/auth_providers.dart';
 
 final supportApiProvider = Provider<SupportApi>(
   (ref) => SupportApiImpl(ref.watch(apiClientProvider)),
@@ -11,6 +12,7 @@ final supportApiProvider = Provider<SupportApi>(
 
 /// FR-1101: the signed-in user's support tickets, newest activity first.
 final supportTicketsProvider = FutureProvider<List<SupportTicket>>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(supportApiProvider).getTickets();
 });
 
@@ -23,6 +25,7 @@ final supportCategoriesProvider = FutureProvider<List<SupportCategory>>((ref) {
 /// FR-1103: a single ticket's full thread (`GET /support/tickets/{id}`).
 final supportTicketProvider =
     FutureProvider.family<SupportTicket, String>((ref, id) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(supportApiProvider).getTicket(id);
 });
 

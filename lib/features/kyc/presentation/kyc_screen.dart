@@ -121,7 +121,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
       children: [
         Text(chip.label,
             key: const ValueKey('kyc-status-label'),
-            style: AppTypography.title(color: chip.color)),
+            style: AppTypography.title(color: statusToneInk(chip.tone))),
         if (status.status == 'REJECTED' && status.rejectionReason != null) ...[
           const SizedBox(height: 4),
           Text(status.rejectionReason!,

@@ -13,6 +13,7 @@ final authApiProvider =
 
 /// FR-1002's Profile screen.
 final currentUserProvider = FutureProvider<CurrentUser>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(authApiProvider).fetchCurrentUser();
 });
 
@@ -149,3 +150,12 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 
 final authNotifierProvider =
     AsyncNotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+
+/// The signed-in user's id, or null. Every provider holding one user's data
+/// watches this, so signing out and back in as someone else refetches
+/// instead of showing the previous account's name, balance or eSIMs. A
+/// password change keeps the same id, so it triggers no refetch.
+final sessionUserIdProvider = Provider<String?>((ref) {
+  final state = ref.watch(authNotifierProvider).valueOrNull;
+  return state is AuthAuthenticated ? state.token.userId : null;
+});

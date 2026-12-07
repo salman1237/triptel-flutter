@@ -21,6 +21,15 @@ class AppColors {
   static const danger = Color(0xFFE5484D);
   static const promo = Color(0xFFC026D3);
 
+  /// Text on a 12 % tint of the matching status colour (`StatusChip`):
+  /// the base colours fall to ~2–3.4:1 there; these clear the 4.5:1 body
+  /// bar (NFR accessibility) — success 6.2, warning 4.6, danger 5.5,
+  /// sky 6.0.
+  static const successInk = Color(0xFF166534);
+  static const warningInk = Color(0xFFB45309);
+  static const dangerInk = Color(0xFFB91C1C);
+  static const skyInk = Color(0xFF1D5F99);
+
   /// FR-C906: the AI assistant's chat bubble -- a light tint of [sky]
   /// (the same "info" tone `StatusChip`'s AI badge uses), deliberately
   /// distinct from both the staff bubble ([surface]) and the customer's
