@@ -1533,14 +1533,21 @@
       "id": "FR-R10",
       "behavior": "eSIM details v2 (p07): header, usage ring card, validity card, ICCID copy, Install / Refill Data, extras in overflow",
       "verification": "flutter test test/features/esims && bash harness.sh shot FR-R10",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "4c44968",
+        "screens": [
+          "artifacts/fr-r10-detail.png",
+          "artifacts/fr-r10-install.png"
+        ],
+        "notes": "harness verify green (1073 tests). The reviewer failed it once: a fixed plan with a null used_pct showed 'unlimited'; the chip label (raw telemetry text) contradicted its tone and the list card; 8 mutations survived; no screenshot. All fixed. Device check also caught '102 MB' (0.1 GB x 1024) in the header; the plan size now uses the as-sold rule."
+      }
     },
     {
       "id": "FR-R11",
       "behavior": "Install guide v2 (p17/p18): overview + 4-step StepIndicator guide with iPhone/Android toggle from FR-901 content",
       "verification": "flutter test test/features/guides && bash harness.sh shot FR-R11",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

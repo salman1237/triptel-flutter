@@ -65,13 +65,20 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   country), footer with days left (FR-403's shared rounded-down rule).
   `d93c503`. SUSPENDED and unknown statuses appear under "All" only (DECISIONS).
 
-**Next step:** FR-R10 eSIM details v2 (p07): restyle
-`lib/features/esims/presentation/esim_detail_screen.dart`. Header card
-(flag, name, plan, status), usage card (ring with % used, "{left} left of
-{total}" from `/esims/{id}/status`), validity card (start – end, days
-left via `daysLeftLabel`), ICCID with copy, primary "Install / View eSIM",
-secondary "Refill Data" (FR-405 top-up). Keep every FR-403–FR-408 behaviour
-and test. Read the FR-R10 bullet in §Q first.
+- **FR-R10** eSIM details v2 (p07): header/usage/validity cards, ICCID
+  copy, "Install / View eSIM" + "Refill Data" (both scroll), overflow menu.
+  `4c44968`. **Units gotcha:** telemetry MB are 1024-based (`formatMegabytes`),
+  but a product's `data_amount_gb` is decimal as sold (0.1 → 100 MB,
+  `planSummaryLine`). The chip uses `esimDetailChip` (shared with the list's
+  rules).
+
+**Next step:** FR-R11 Install guide v2 (p17/p18): `/guides/install`
+overview of 4 steps (Buy · Install · Activate & set up · Connect) →
+step-by-step with `StepIndicator` (Install · Activate · Setup · Done), an
+iPhone/Android toggle, numbered sub-steps, and Back / "n of 4" / Next.
+Content is FR-901's existing ported web copy
+(`esim_setup_guide_content.dart`) re-chunked into steps; no new claims.
+Keep `/guides/esim-setup-guide` working (links point at it).
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
