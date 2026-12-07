@@ -85,12 +85,15 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   `Semantics(excludeSemantics: true)` drops the child InkWell's tap action,
   so pass `onTap:` to the Semantics too.
 
-**Next step:** FR-R13 Transactions v2 (p11): restyle
-`lib/features/wallet/presentation/ledger_screen.dart` (`/wallet/history`).
-FilterChips by real entry type (All · Purchase · Top Up · Reward, plus any
-other type present in the data), groups Today / Yesterday / date, type
-icon, signed amount (+success / −danger), time. Read the FR-R13 bullet in
-§Q, API.md §5 ledger, and the existing ledger tests first.
+- **FR-R13** Transactions v2 (p11): type chips (superseding FR-602's
+  wallet filter), Today/Yesterday/date groups by local day, type icons,
+  signed rows, 200-entry cap with a visible note. `f01c66f`.
+
+**Next step:** FR-R14 Refer & Earn v2 (p12): restyle
+`lib/features/referrals/presentation/refer_earn_screen.dart`. Illustration,
+real reward terms from `/referrals/me` (`events`, not a fixed "$2.00"),
+code with copy, Share, real referred count / earned. Read the FR-R14 bullet
+in §Q, API.md §8, and the existing refer tests first.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
