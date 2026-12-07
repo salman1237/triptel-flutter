@@ -1,20 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/money/currency_format.dart';
+import '../../../core/money/currency_providers.dart';
+import '../../../core/money/money.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../application/referral_terms.dart';
 import '../application/referrals_providers.dart';
 import '../data/models/referral_summary.dart';
 
 const _eventLabels = {
   'JOINING': 'When a friend joins',
-  'FIRST_PURCHASE': 'When they make their first purchase',
+  'FIRST_PURCHASE': 'When their first eSIM is delivered',
 };
 
+/// FR-R14 (screenbook p12) layout: illustration, "Invite friends, earn
+/// rewards!", the real reward terms ([referralTermsLine]; omitted when the
+/// API states none), a code box with copy, "Share Invitation", and the
+/// earnings / reward credit / friends-joined rows -- all amounts in the
+/// display currency.
+///
 /// FR-801: refer & earn, Eskimo "Free data" card pattern (docs/design-
 /// reference/10-rewards-referral.png) re-skinned in Triptel tokens. Code +
 /// Invite (shares `share_url`), stats (promo balance/total earned/people
@@ -32,7 +43,10 @@ class ReferEarnScreen extends ConsumerWidget {
 
     return TriptelScaffold(
       key: const ValueKey('refer-earn-screen'),
-      appBar: AppBar(title: const Text('Refer & earn')),
+      appBar: AppBar(
+        centerTitle: true,
+        title: Text('Refer & Earn', style: AppTypography.headline()),
+      ),
       body: switch (summaryAsync) {
         AsyncData(:final value) => !value.isEnabled
             ? const Center(
@@ -99,77 +113,136 @@ class _ReferEarnBodyState extends ConsumerState<_ReferEarnBody> {
     }
   }
 
+  Future<void> _copyCode(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Code copied.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
+    final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
+    final code = ref.watch(currencyPreferenceProvider).valueOrNull;
+    String money(Money m) => rate == null || code == null
+        ? ''
+        : formatMoney(m, currencyCode: code, rateToBase: rate);
+    final terms = referralTermsLine(summary.events, money);
+
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BalanceCard(
-            title: 'Promo balance',
-            amountText: '€${summary.promoBalance.eurValue.toStringAsFixed(2)}',
-            stats: [
-              (
-                'Total earned',
-                '€${summary.totalEarned.eurValue.toStringAsFixed(2)}'
-              ),
-              ('People joined', '${summary.referredCount}'),
-            ],
+          const Center(
+            child: SpotIllustration(
+              icon: Icons.groups_rounded,
+              secondaryIcon: Icons.flight_rounded,
+              size: 170,
+            ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  key: const ValueKey('refer-code-chip'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.line),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+          const SizedBox(height: 8),
+          Text('Invite friends, earn rewards!',
+              textAlign: TextAlign.center, style: AppTypography.title()),
+          if (terms != null) ...[
+            const SizedBox(height: 6),
+            Text(terms,
+                key: const ValueKey('refer-terms'),
+                textAlign: TextAlign.center,
+                style: AppTypography.body(color: AppColors.inkMuted)),
+          ],
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 12, 6, 12),
+            decoration: BoxDecoration(
+              color: AppColors.lilac100,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Your referral code',
+                          style: AppTypography.caption(color: AppColors.ink)),
+                      Text(summary.code,
+                          key: const ValueKey('refer-code-chip'),
+                          style: AppTypography.title()),
+                    ],
                   ),
-                  child: Text(summary.code,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.title()),
                 ),
+                IconButton(
+                  key: const ValueKey('refer-copy-code'),
+                  tooltip: 'Copy code',
+                  onPressed: () => _copyCode(summary.code),
+                  icon:
+                      const Icon(Icons.copy_rounded, color: AppColors.primary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          PillButton(
+            key: const ValueKey('refer-invite-button'),
+            label: 'Share Invitation',
+            onPressed: () =>
+                SharePlus.instance.share(ShareParams(text: summary.shareUrl)),
+          ),
+          const SizedBox(height: 20),
+          IconTileGroup(
+            children: [
+              IconTileRow(
+                key: const ValueKey('refer-earnings-row'),
+                icon: Icons.savings_outlined,
+                accent: AppColors.warning,
+                title: 'Referral earnings',
+                subtitle: money(summary.totalEarned),
+                showChevron: false,
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                // PillButton's primary/secondary variants set a
-                // Size.fromHeight minimumSize (infinite width) regardless
-                // of `fullWidth` -- fine standalone, but inside a Row next
-                // to an Expanded it needs an explicit bound.
-                width: 110,
-                child: PillButton(
-                  key: const ValueKey('refer-invite-button'),
-                  label: 'Invite',
-                  fullWidth: false,
-                  onPressed: () => SharePlus.instance
-                      .share(ShareParams(text: summary.shareUrl)),
-                ),
+              IconTileRow(
+                key: const ValueKey('refer-promo-row'),
+                icon: Icons.card_giftcard,
+                title: 'Reward credit',
+                subtitle: money(summary.promoBalance),
+                showChevron: false,
+              ),
+              IconTileRow(
+                key: const ValueKey('refer-joined-row'),
+                icon: Icons.people_outline,
+                accent: AppColors.sky,
+                title: 'Friends joined',
+                subtitle: '${summary.referredCount}',
+                showChevron: false,
               ),
             ],
           ),
           const SizedBox(height: 24),
-          Text('How it works', style: AppTypography.title()),
+          Text('How it works', style: AppTypography.headline()),
           const SizedBox(height: 8),
-          ListGroup(
-            children: [
-              for (final entry in summary.events.entries)
-                ListRow(
-                  icon: Icons.card_giftcard_outlined,
-                  title: _eventLabels[entry.key] ?? entry.key,
-                  subtitle: 'You get '
-                      '€${entry.value.referrer.eurValue.toStringAsFixed(2)}'
-                      ' · they get '
-                      '€${entry.value.referred.eurValue.toStringAsFixed(2)}',
-                ),
-            ],
-          ),
+          // Only events that are switched on -- a disabled one pays nothing
+          // (the web app hides them too).
+          if (!summary.events.values.any((e) => e.enabled))
+            const EmptyState(
+              icon: Icons.card_giftcard_outlined,
+              message: 'No referral rewards are running right now.',
+            )
+          else
+            ListGroup(
+              children: [
+                for (final entry in summary.events.entries)
+                  if (entry.value.enabled)
+                    ListRow(
+                      icon: Icons.card_giftcard_outlined,
+                      title: _eventLabels[entry.key] ?? entry.key,
+                      subtitle: 'You get ${money(entry.value.referrer)}'
+                          ' · they get ${money(entry.value.referred)}',
+                    ),
+              ],
+            ),
           if (summary.canClaim) ...[
             const SizedBox(height: 24),
-            Text('Have a referral code?', style: AppTypography.title()),
+            Text('Have a referral code?', style: AppTypography.headline()),
             const SizedBox(height: 8),
             TextField(
               key: const ValueKey('refer-claim-code-field'),
@@ -186,7 +259,7 @@ class _ReferEarnBodyState extends ConsumerState<_ReferEarnBody> {
           ],
           const SizedBox(height: 24),
           Text('Referred people (${summary.referred.length})',
-              style: AppTypography.title()),
+              style: AppTypography.headline()),
           const SizedBox(height: 8),
           summary.referred.isEmpty
               ? const Padding(
@@ -208,7 +281,7 @@ class _ReferEarnBodyState extends ConsumerState<_ReferEarnBody> {
                   ],
                 ),
           const SizedBox(height: 24),
-          Text('Rewards', style: AppTypography.title()),
+          Text('Rewards', style: AppTypography.headline()),
           const SizedBox(height: 8),
           summary.rewards.isEmpty
               ? const Padding(
@@ -223,7 +296,7 @@ class _ReferEarnBodyState extends ConsumerState<_ReferEarnBody> {
                     for (final reward in summary.rewards)
                       ListRow(
                         icon: Icons.stars_outlined,
-                        title: '€${reward.amount.eurValue.toStringAsFixed(2)} '
+                        title: '${money(reward.amount)} '
                             '· ${reward.referredUsername}',
                         subtitle: '${reward.status} · '
                             '${DateFormat.yMMMd().format(reward.createdAt.toLocal())}',

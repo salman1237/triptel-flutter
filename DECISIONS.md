@@ -1,6 +1,20 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R14 refer & earn: reward terms wording
+- The terms line is built only from **enabled** events with a positive
+  referrer amount. "How it works" also hides switched-off events (as the web
+  does), so the screen never advertises a reward the backend won't pay.
+- Wording is "when a friend joins with your code" / "when their first eSIM
+  is delivered", **never "for each friend"**. An admin-only
+  `max_rewarded_referrals` cap can zero referrer payouts, and the client
+  can't see it. FIRST_PURCHASE is paid at delivery and reversed on refund
+  (referral_svc / order_fulfilment), matching the web copy.
+- **Beta's referral programme is currently off** (`is_enabled: false`), so
+  on the device the screen shows the "programme isn't available" empty
+  state. The enabled layout is covered by widget tests.
+  Revisit when the programme is switched on: capture the real layout.
+
 ## 2026-12-07 — FR-R13 transactions: entry-type chips replace FR-602's wallet filter
 - **Chips by `reference_type`** (Purchase · Top Up · Reward, plus Refund /
   Withdrawal / Commission / Adjustment when present) replace FR-602's

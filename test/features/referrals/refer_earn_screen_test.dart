@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triptel/core/money/currency_providers.dart';
 import 'package:triptel/core/money/money.dart';
 import 'package:triptel/core/network/api_exception.dart';
 import 'package:triptel/core/widgets/widgets.dart';
@@ -60,27 +62,43 @@ ReferralSummary _summary({
   bool canClaim = true,
   List<ReferredPerson> referred = const [],
   List<ReferralReward> rewards = const [],
+  int? referredCount,
+  Map<String, ReferralEvent>? events,
 }) =>
     ReferralSummary(
       code: 'ALICE12',
       isEnabled: isEnabled,
-      events: {
-        'JOINING': const ReferralEvent(
-            referrer: Money(100), referred: Money(100), enabled: true),
-        'FIRST_PURCHASE': const ReferralEvent(
-            referrer: Money(200), referred: Money(0), enabled: true),
-      },
+      events: events ??
+          {
+            'JOINING': const ReferralEvent(
+                referrer: Money(100), referred: Money(100), enabled: true),
+            'FIRST_PURCHASE': const ReferralEvent(
+                referrer: Money(200), referred: Money(0), enabled: true),
+          },
       promoBalance: const Money(200),
       totalEarned: const Money(300),
-      referredCount: referred.length,
+      referredCount: referredCount ?? referred.length,
       referred: referred,
       rewards: rewards,
       shareUrl: 'https://triptel.co/auth/register?ref=ALICE12',
       canClaim: canClaim,
     );
 
-Widget _app(ReferralsApi api) => ProviderScope(
-      overrides: [referralsApiProvider.overrideWithValue(api)],
+class _FixedCurrency extends CurrencyPreferenceNotifier {
+  _FixedCurrency(this.code);
+  final String code;
+
+  @override
+  Future<String> build() async => code;
+}
+
+Widget _app(ReferralsApi api, {String currency = 'EUR', double rate = 1}) =>
+    ProviderScope(
+      overrides: [
+        referralsApiProvider.overrideWithValue(api),
+        selectedCurrencyRateProvider.overrideWith((ref) async => rate),
+        currencyPreferenceProvider.overrideWith(() => _FixedCurrency(currency)),
+      ],
       child: const MaterialApp(home: ReferEarnScreen()),
     );
 
@@ -91,9 +109,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ALICE12'), findsOneWidget);
-    expect(find.text('€2.00'), findsOneWidget);
-    expect(find.text('€3.00'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
+    Finder sub(String key, String text) => find.descendant(
+        of: find.byKey(ValueKey(key)), matching: find.text(text));
+    expect(sub('refer-promo-row', '€2.00'), findsOneWidget);
+    expect(sub('refer-earnings-row', '€3.00'), findsOneWidget);
+    expect(sub('refer-joined-row', '0'), findsOneWidget);
   });
 
   testWidgets('shows how-it-works amounts for JOINING and FIRST_PURCHASE',
@@ -217,5 +237,119 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ErrorState), findsOneWidget);
+  });
+
+  group('FR-R14', () {
+    testWidgets('the headline and the real reward terms from the API',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeReferralsApi(_summary())));
+      await tester.pumpAndSettle();
+      expect(find.text('Invite friends, earn rewards!'), findsOneWidget);
+      expect(
+          find.text('Get €1.00 when a friend joins with your code, and €2.00 '
+              'when their first eSIM is delivered.'),
+          findsOneWidget);
+    });
+
+    testWidgets('amounts follow the display currency, never a hard-coded €',
+        (tester) async {
+      await tester.pumpWidget(
+          _app(_FakeReferralsApi(_summary()), currency: 'BDT', rate: 120));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('€'), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('refer-earnings-row')),
+              matching: find.text('৳360.00')),
+          findsOneWidget);
+      expect(find.text('You get ৳120.00 · they get ৳120.00'), findsOneWidget);
+    });
+
+    testWidgets('the copy button copies the real code', (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+
+      await tester.pumpWidget(_app(_FakeReferralsApi(_summary())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('refer-copy-code')));
+      await tester.pumpAndSettle();
+      expect(copied, 'ALICE12');
+      expect(find.text('Code copied.'), findsOneWidget);
+    });
+  });
+
+  group('FR-R14 review', () {
+    testWidgets('a switched-off event is not listed in "How it works"',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeReferralsApi(_summary(events: {
+        'JOINING': const ReferralEvent(
+            referrer: Money(100), referred: Money(100), enabled: true),
+        'FIRST_PURCHASE': const ReferralEvent(
+            referrer: Money(500), referred: Money(0), enabled: false),
+      }))));
+      await tester.pumpAndSettle();
+      expect(find.text('When their first eSIM is delivered'), findsNothing);
+      expect(find.textContaining('€5.00'), findsNothing);
+      expect(find.text('When a friend joins'), findsOneWidget);
+    });
+
+    testWidgets('no stated amount: no terms line, never a made-up one',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeReferralsApi(_summary(events: {
+        'JOINING': const ReferralEvent(
+            referrer: Money(0), referred: Money(0), enabled: true),
+      }))));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('refer-terms')), findsNothing);
+      expect(find.textContaining('Get '), findsNothing);
+    });
+
+    testWidgets('"Friends joined" is the API count, not the list length',
+        (tester) async {
+      await tester
+          .pumpWidget(_app(_FakeReferralsApi(_summary(referredCount: 5))));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('refer-joined-row')),
+              matching: find.text('5')),
+          findsOneWidget);
+    });
+
+    testWidgets('rewards list amounts use the display currency too',
+        (tester) async {
+      await tester.pumpWidget(_app(
+          _FakeReferralsApi(_summary(rewards: [
+            ReferralReward(
+              event: 'JOINING',
+              referredUsername: 'carol',
+              amount: const Money(100),
+              status: 'GRANTED',
+              createdAt: DateTime.utc(2026, 12, 1),
+            ),
+          ])),
+          currency: 'BDT',
+          rate: 120));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('৳120.00 · carol'), 300,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('৳120.00 · carol'), findsOneWidget);
+    });
+
+    testWidgets('p12 labels: "Share Invitation" and a "Copy code" tooltip',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeReferralsApi(_summary())));
+      await tester.pumpAndSettle();
+      expect(find.text('Share Invitation'), findsOneWidget);
+      expect(find.byTooltip('Copy code'), findsOneWidget);
+    });
   });
 }
