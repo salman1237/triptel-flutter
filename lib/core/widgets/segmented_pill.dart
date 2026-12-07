@@ -2,18 +2,24 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
-/// Pill-track segmented control, Design_System.md §3.
+/// Pill-track segmented control, Design_System.md §3. Each segment is a
+/// 48 dp-tall button that reports its selected state to screen readers
+/// (NFR: tap targets ≥ 48 dp, semantics on controls). [expand] stretches
+/// the segments into equal halves/thirds of the full width (p18's
+/// iPhone / Android toggle).
 class SegmentedPill extends StatelessWidget {
   const SegmentedPill({
     super.key,
     required this.options,
     required this.selectedIndex,
     required this.onChanged,
+    this.expand = false,
   });
 
   final List<String> options;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -24,37 +30,46 @@ class SegmentedPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
           for (var i = 0; i < options.length; i++)
-            Padding(
-              padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
-              child: GestureDetector(
-                onTap: () => onChanged(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: i == selectedIndex
-                        ? AppColors.surface
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    boxShadow:
-                        i == selectedIndex ? const [appCardShadow] : null,
-                  ),
-                  child: Text(
-                    options[i],
-                    style: AppTypography.label(
-                      color: i == selectedIndex
-                          ? AppColors.primary
-                          : AppColors.inkMuted,
-                    ),
-                  ),
-                ),
+            if (expand) Expanded(child: _segment(i)) else _segment(i),
+        ],
+      ),
+    );
+  }
+
+  Widget _segment(int i) {
+    final selected = i == selectedIndex;
+    return Padding(
+      padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: GestureDetector(
+          key: ValueKey('segmented-pill-${options[i]}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onChanged(i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.surface : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              boxShadow: selected ? const [appCardShadow] : null,
+            ),
+            child: Text(
+              options[i],
+              textAlign: TextAlign.center,
+              style: AppTypography.label(
+                color: selected ? AppColors.primary : AppColors.inkMuted,
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

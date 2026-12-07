@@ -1,6 +1,24 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R11 install guide: re-chunked FR-901 copy, iOS Activate before Setup
+- p18's four steps (Install · Activate · Setup · Done) reuse FR-901's
+  ported web sentences only; a test checks every sentence appears exactly
+  once.
+- **iOS order:** Activate = the roaming sentence (`iosSetupSteps[4]`), Setup
+  = the line-labels sentence (`[3]`). The source has the opposite order,
+  and iPhone's own wizard asks for labels right after the scan. Keeping
+  source order would leave "Activate" without a roaming step or
+  mis-titled. Nothing is lost or invented, but someone following step 1 may
+  see the label prompt before the guide mentions it.
+  Revisit if: users report confusion. Then fold labels into Install's last
+  sub-step.
+- `/guides/esim-setup-guide` now **redirects** to `/guides/install`, so
+  existing links keep working.
+- The shared `SegmentedPill` gained 48 dp segments, button + selected
+  semantics, and `expand` for equal-width halves. This applies to every
+  screen that uses it.
+
 ## 2026-12-07 — FR-R09 My eSIMs: tab rules, country from the title, one days-left rule
 - **Tabs:**
   - **Expired:** `expires_at` has passed, or the status is

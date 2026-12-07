@@ -44,3 +44,66 @@ const setupGuideTroubleshooting = [
   // plain text rather than a dead link.
   'Still stuck? Contact Support with your order number.',
 ];
+
+/// FR-R11 (screenbook p17/p18): the step-by-step guide's platforms.
+enum GuidePlatform {
+  ios('iPhone (iOS)'),
+  android('Android');
+
+  const GuidePlatform(this.label);
+  final String label;
+}
+
+/// One step of the p18 guide: its indicator name, heading, and sub-steps.
+typedef GuideStep = ({String name, String title, List<String> items});
+
+/// The same FR-901 copy as [iosSetupSteps] / [androidSetupSteps], re-chunked
+/// into p18's four steps (Install · Activate · Setup · Done) -- every
+/// sentence is the existing ported web text, nothing new is claimed. The
+/// Done step also shows [setupGuideTroubleshooting].
+List<GuideStep> installGuideSteps(GuidePlatform platform) => switch (platform) {
+      GuidePlatform.ios => [
+          (
+            name: 'Install',
+            title: 'Install the eSIM',
+            items: iosSetupSteps.sublist(0, 3),
+          ),
+          (
+            name: 'Activate',
+            title: 'Turn on data roaming',
+            items: [iosSetupSteps[4]],
+          ),
+          (
+            name: 'Setup',
+            title: 'Set up your lines',
+            items: [iosSetupSteps[3]],
+          ),
+          (
+            name: 'Done',
+            title: 'Connect & enjoy',
+            items: [iosSetupSteps[5]],
+          ),
+        ],
+      GuidePlatform.android => [
+          (
+            name: 'Install',
+            title: 'Install the eSIM',
+            items: androidSetupSteps.sublist(0, 3),
+          ),
+          (
+            name: 'Activate',
+            title: 'Turn on the eSIM and roaming',
+            items: [androidSetupSteps[3]],
+          ),
+          (
+            name: 'Setup',
+            title: 'Use it for mobile data',
+            items: [androidSetupSteps[4]],
+          ),
+          (
+            name: 'Done',
+            title: 'Connect & enjoy',
+            items: const [],
+          ),
+        ],
+    };

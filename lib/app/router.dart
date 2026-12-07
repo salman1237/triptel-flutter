@@ -218,7 +218,17 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/guides/esim-setup-guide',
+      // FR-R11: the old link redirects to the new guide.
+      redirect: (context, state) => '/guides/install',
+    ),
+    // FR-R11: the install guide (p17 overview, p18 step-by-step).
+    GoRoute(
+      path: '/guides/install',
       builder: (context, state) => const EsimSetupGuideScreen(),
+    ),
+    GoRoute(
+      path: '/guides/install/steps',
+      builder: (context, state) => const InstallGuideStepsScreen(),
     ),
     GoRoute(
       path: '/legal',
