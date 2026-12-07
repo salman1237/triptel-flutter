@@ -1625,14 +1625,14 @@
       "id": "FR-R18",
       "behavior": "Troubleshooting (p19): category chips, issue rows, issue detail steps from existing/AI-published copy; adds the Support tab's Troubleshoot tile (deferred from FR-R17)",
       "verification": "flutter test test/features/guides && bash harness.sh shot FR-R18",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "a7d26d7", "screens": ["artifacts/fr-r18-support-tile.png", "artifacts/fr-r18-list.png", "artifacts/fr-r18-detail.png", "artifacts/fr-r18-data-chip.png", "artifacts/fr-r18-detail-install.png"], "notes": "harness verify green (1177 tests). Mutations caught: invented step, wrong-but-real step index, iOS steps on Android, chips ignored, row dead, install action wrong, chat dead, Support tile dead. Reviewer FAIL (platform-specific copy shown to every platform) fixed -> PASS. Dropped p19's slow-speed issue and Other chip (no real copy)."}
     },
     {
       "id": "FR-R19",
       "behavior": "Device compatibility v2 (p20): intro, Check My Device, Browse Compatible Devices (adapter row rested)",
       "verification": "flutter test test/features/compatibility && bash harness.sh shot FR-R19",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

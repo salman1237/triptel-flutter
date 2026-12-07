@@ -126,13 +126,21 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   compatibility promo card is gone (folded into a tile). Follow-up (advisory):
   the GradientBanner subtitle is ~3.5:1 at its right end (shared widget).
 
-**Next step:** FR-R18 Troubleshooting (p19). FilterChips (All · Installation
-· Connection · Data), issue rows with tinted icons → issue detail with fix
-steps. Content: FR-901's troubleshooting copy (`setupGuideTroubleshooting`
-in lib/features/guides/application/esim_setup_guide_content.dart) plus the
-backend AI assistant's published fix list (check backend ai_svc prompts).
-Nothing invented. Also add the Support tab's Troubleshoot tile:
-SupportTopic + `_visual` → the new route. Verification: test/features/guides.
+- **FR-R18** Troubleshooting (p19): chips, five issues, detail with fix
+  steps + "Still stuck?" chat; Troubleshoot tile on Support. `a7d26d7`. Every
+  step is existing copy picked **per platform**. The reviewer caught
+  "Connect your iPhone" on Android; exact step lists are pinned in tests.
+
+**Next step:** FR-R19 Device compatibility v2 (p20).
+- `/compatibility` becomes an intro: illustration, "Does your device
+  support eSIM?", "Check My Device", "Browse Compatible Devices". The
+  adapter row stays omitted (rested).
+- `CompatibilityResultScreen` moves to `/compatibility/result`, and
+  "Check My Device" pushes it. "Browse Compatible Devices" →
+  `/compatibility/devices`.
+- Only the Support tile links to `/compatibility`. Update
+  test/app/compatibility_promo_test.dart (FR-953): tile → intro → Check My
+  Device → result.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
