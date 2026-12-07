@@ -141,3 +141,98 @@ String _withoutCountry(String title, String countryName) {
       ? t.substring(prefix.length).trim()
       : t;
 }
+
+/// FR-F01: the destination's admin-featured picks (`is_featured`, API.md
+/// §3: the per-country recommended product), in browsing order. Empty
+/// means the "Recommended for you" section is hidden.
+List<Product> featuredPlans(List<Product> products) => [
+      for (final shape in PlanShape.values)
+        ...plansInOrder(products, shape).where((p) => p.isFeatured),
+    ];
+
+/// FR-F05: how Fixed Data cards can be ordered.
+enum PlanSort {
+  price('Price'),
+  days('Days'),
+  data('Data');
+
+  const PlanSort(this.label);
+  final String label;
+}
+
+/// FR-F05: Fixed Data plans narrowed to [dataGb] / [days] (null = any),
+/// then ordered by [sort] (ties: price, then data, then days).
+List<Product> filterFixedPlans(
+  List<Product> plans, {
+  double? dataGb,
+  int? days,
+  PlanSort sort = PlanSort.data,
+}) {
+  final out = plans
+      .where((p) => dataGb == null || p.dataAmountGb == dataGb)
+      .where((p) => days == null || p.validityDays == days)
+      .toList();
+  int price(Product a, Product b) =>
+      a.retailPrice.eurCents.compareTo(b.retailPrice.eurCents);
+  int data(Product a, Product b) => a.dataAmountGb.compareTo(b.dataAmountGb);
+  int byDays(Product a, Product b) => a.validityDays.compareTo(b.validityDays);
+  final order = switch (sort) {
+    PlanSort.price => [price, data, byDays],
+    PlanSort.days => [byDays, price, data],
+    PlanSort.data => [data, byDays, price],
+  };
+  out.sort((a, b) {
+    for (final c in order) {
+      final r = c(a, b);
+      if (r != 0) return r;
+    }
+    return 0;
+  });
+  return out;
+}
+
+/// FR-F05: the data-size label for a filter chip ("100 MB", "3 GB").
+String fixedSizeLabel(double gb) => _fixedDataLabel(gb);
+
+/// FR-F06: a Day Pass product's per-day allowance, rounded to the label's
+/// own precision so "0.49" from 3.42/7 and 7.35/15 group together.
+/// A (malformed) zero-day row counts its whole allowance as one day rather
+/// than dividing by zero.
+double dayPassPerDayGb(Product p) =>
+    (p.dataAmountGb / (p.validityDays > 0 ? p.validityDays : 1) * 100).round() /
+    100;
+
+/// FR-F06: distinct per-day allowances, ascending.
+List<double> dayPassPerDayOptions(List<Product> dayPasses) =>
+    (dayPasses.map(dayPassPerDayGb).toSet().toList()..sort());
+
+/// FR-F06: the real day counts on offer for one per-day allowance,
+/// ascending -- what the (− days +) stepper steps through.
+List<int> dayPassDayOptions(List<Product> dayPasses, double perDayGb) =>
+    (dayPasses
+        .where((p) => dayPassPerDayGb(p) == perDayGb)
+        .map((p) => p.validityDays)
+        .toSet()
+        .toList()
+      ..sort());
+
+/// FR-F06: the products matching a per-day allowance and day count,
+/// cheapest first (several suppliers can sell the same shape).
+List<Product> dayPassMatches(
+        List<Product> dayPasses, double perDayGb, int days) =>
+    dayPasses
+        .where((p) => dayPassPerDayGb(p) == perDayGb && p.validityDays == days)
+        .toList()
+      ..sort(
+          (a, b) => a.retailPrice.eurCents.compareTo(b.retailPrice.eurCents));
+
+/// FR-F06: "0.49 GB/day" label for a per-day chip.
+String perDayLabel(double perDayGb) => '${_trimTrailingZeros(perDayGb)} GB/day';
+
+/// FR-F06: a Day Pass total, e.g. "3.42 GB over 7 days".
+String dayPassTotalLabel(Product p) =>
+    '${_trimTrailingZeros(p.dataAmountGb)} GB over ${p.validityDays} days';
+
+/// FR-F06: the stepper's total, e.g. "3.42 GB total".
+String dayPassTotalGbLabel(Product p) =>
+    '${_trimTrailingZeros(p.dataAmountGb)} GB total';

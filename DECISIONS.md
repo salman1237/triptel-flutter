@@ -1,6 +1,26 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-08 — FR-F01/F02/F04/F05/F06 plans screen: shipped as one change
+- **One commit for five FRs.** They all rebuild the same screen
+  (`destination_plans_screen.dart`) and share state (shape, filters,
+  selection), so splitting them would have meant five rewrites of one file.
+  Each FR keeps its own test and screenshot. This is a deliberate exception
+  to WIP = 1.
+- **The Day Pass total is shown, but second.** Rules.md said "per-day, never
+  the total". FR-F06, the user's own feedback, asks for the total. The
+  per-day figure stays the card's headline and the chip label. The total
+  ("3.42 GB over 7 days", and "7.35 GB total · price" in the stepper) is a
+  secondary line. Rules.md was updated to match.
+- **The stepper only steps through real SKUs.** Beta syncs 7 and 15 days
+  only, so arbitrary day counts are not offered until D:\eSim FR-M02 (a
+  server-side day-pass quote) ships.
+- **"Recommended for you" is the admin `is_featured` pick**, not a computed
+  "best value". Tapping it clears the fixed filters and switches the shape,
+  so the card is always shown and selected.
+- Revisit if the backend adds a real recommendation signal, or once FR-M02
+  ships.
+
 ## 2026-12-07 — FR-R22 conversation history: labels from `ai_enabled` only
 - Each conversation shows the AI icon + "With Triptel AI" when the ticket's
   `ai_enabled` is true, the agent icon + "With Support" when false, and a

@@ -40,7 +40,9 @@ app, the RN app, or a backend guarantee. Don't relax one without reading why.
 - Totals come from `/esims/{id}/status` (`usage.allowance_mb`, `validity.days`),
   not `my-esims`/`product` (stale after top-up).
 - Unlimited plans have no allowance: no progress bar, no "remaining".
-- Day Pass: show per-day data (`data_amount_gb / validity_days`), never the total.
+- Day Pass: per-day data (`data_amount_gb / validity_days`) is the main label;
+  the total appears only as a secondary line beside the day count (FR-F06,
+  DECISIONS 2026-12-08), never in place of the per-day figure.
 - Treat only telemetry `is_installed` as installed; never infer from timestamps.
 - Lifecycle `SUSPENDED|REVOKED|CANCELLED|EXPIRED` disables install and top-up.
 

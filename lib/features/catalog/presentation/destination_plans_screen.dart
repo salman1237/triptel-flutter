@@ -19,13 +19,20 @@ import '../data/models/product.dart';
 import 'coverage_sheet.dart';
 import 'plan_detail_sheet.dart';
 
-/// FR-204 / FR-R07 (screenbook p04): package details at `/explore/<slug>`.
-/// Gradient hero with the flag (the API has no destination photos),
-/// "{Country} eSIM", plan-shape chips (only shapes that exist), horizontal
-/// plan cards, info rows (Coverage, Validity, Plan type, Plan details) and
-/// a sticky "Buy Now" that runs FR-301's compatibility gate before FR-302's
-/// checkout. No Network/Hotspot rows: `coverage_networks` isn't carrier
-/// names and hotspot isn't in the API (API.md §3).
+/// FR-204 / FR-R07 (screenbook p04) / FR-F01–F06: package details at
+/// `/explore/<slug>`.
+///
+/// A pinned top bar keeps Back, Share and the currency switcher in reach while
+/// the page scrolls (F04) over a gradient hero with the flag (no destination
+/// photos yet: F03 is blocked on backend FR-M01). Below it:
+/// - "Recommended for you": the country's real `is_featured` pick, hidden if
+///   there is none (F01).
+/// - Plan-shape chips.
+/// - Shape controls: GB / days filters + sort for Fixed Data (F05), and a
+///   GB/day choice plus a (− days +) stepper over the real day variants for a
+///   Day Pass (F06).
+/// - A horizontal card carousel whose selected card is wider and deep (F02).
+/// - Info rows, and a sticky "Buy Now" through FR-301's compatibility gate.
 class DestinationPlansScreen extends ConsumerStatefulWidget {
   const DestinationPlansScreen({super.key, required this.slug});
 
@@ -40,6 +47,26 @@ class _DestinationPlansScreenState
     extends ConsumerState<DestinationPlansScreen> {
   PlanShape? _shape;
   String? _selectedProductId;
+  // F05 (Fixed Data): null = "All".
+  double? _fixedGb;
+  int? _fixedDays;
+  PlanSort _sort = PlanSort.data;
+  // F06 (Day Pass): null = the first real option.
+  double? _perDay;
+  int? _days;
+
+  /// "Recommended for you" picks a product that may sit behind another
+  /// shape, filter or day count: show exactly that card.
+  void _selectRecommended(Product product) => setState(() {
+        _shape = planShape(product);
+        _selectedProductId = product.id;
+        _fixedGb = null;
+        _fixedDays = null;
+        if (_shape == PlanShape.dayPass) {
+          _perDay = dayPassPerDayGb(product);
+          _days = product.validityDays;
+        }
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -53,11 +80,35 @@ class _DestinationPlansScreenState
             destination: value,
             shape: _shape,
             selectedProductId: _selectedProductId,
+            fixedGb: _fixedGb,
+            fixedDays: _fixedDays,
+            sort: _sort,
+            perDay: _perDay,
+            days: _days,
             onShapeChanged: (shape) => setState(() {
               _shape = shape;
               _selectedProductId = null;
             }),
             onProductSelected: (id) => setState(() => _selectedProductId = id),
+            onRecommended: _selectRecommended,
+            onFixedGb: (gb) => setState(() {
+              _fixedGb = gb;
+              _selectedProductId = null;
+            }),
+            onFixedDays: (d) => setState(() {
+              _fixedDays = d;
+              _selectedProductId = null;
+            }),
+            onSort: (s) => setState(() => _sort = s),
+            onPerDay: (v) => setState(() {
+              _perDay = v;
+              _days = null;
+              _selectedProductId = null;
+            }),
+            onDays: (d) => setState(() {
+              _days = d;
+              _selectedProductId = null;
+            }),
             onBuy: (product) => runPreCheckoutCompatibilityGate(
               context,
               ref,
@@ -91,16 +142,38 @@ class _Body extends ConsumerWidget {
     required this.destination,
     required this.shape,
     required this.selectedProductId,
+    required this.fixedGb,
+    required this.fixedDays,
+    required this.sort,
+    required this.perDay,
+    required this.days,
     required this.onShapeChanged,
     required this.onProductSelected,
+    required this.onRecommended,
+    required this.onFixedGb,
+    required this.onFixedDays,
+    required this.onSort,
+    required this.onPerDay,
+    required this.onDays,
     required this.onBuy,
   });
 
   final Destination destination;
   final PlanShape? shape;
   final String? selectedProductId;
+  final double? fixedGb;
+  final int? fixedDays;
+  final PlanSort sort;
+  final double? perDay;
+  final int? days;
   final ValueChanged<PlanShape> onShapeChanged;
   final ValueChanged<String> onProductSelected;
+  final ValueChanged<Product> onRecommended;
+  final ValueChanged<double?> onFixedGb;
+  final ValueChanged<int?> onFixedDays;
+  final ValueChanged<PlanSort> onSort;
+  final ValueChanged<double> onPerDay;
+  final ValueChanged<int> onDays;
   final ValueChanged<Product> onBuy;
 
   static const _shapeLabels = {
@@ -120,13 +193,6 @@ class _Body extends ConsumerWidget {
     final effectiveShape = (shape != null && shapes.contains(shape))
         ? shape!
         : (shapes.isEmpty ? PlanShape.fixed : shapes.first);
-    final plans = plansInOrder(active, effectiveShape);
-    // The first card is selected until the user picks another, so "Buy Now"
-    // always names a real plan (p04 opens with one selected).
-    final selected = plans.isEmpty
-        ? null
-        : plans.firstWhere((p) => p.id == selectedProductId,
-            orElse: () => plans.first);
 
     final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
     final code = ref.watch(currencyPreferenceProvider).valueOrNull;
@@ -134,102 +200,151 @@ class _Body extends ConsumerWidget {
         ? ''
         : formatMoney(p.retailPrice, currencyCode: code, rateToBase: rate);
 
+    // Shape-specific narrowing (F05 / F06).
+    final shapePlans = plansInOrder(active, effectiveShape);
+    Widget? controls;
+    Widget Function(Product? selected)? dayPassControls;
+    List<Product> plans;
+    switch (effectiveShape) {
+      case PlanShape.fixed:
+        final sizes = fixedDataSizes(shapePlans);
+        final dayOpts = planValidityDays(shapePlans);
+        final gb = sizes.contains(fixedGb) ? fixedGb : null;
+        final d = dayOpts.contains(fixedDays) ? fixedDays : null;
+        plans = filterFixedPlans(shapePlans, dataGb: gb, days: d, sort: sort);
+        controls = _FixedControls(
+          sizes: sizes,
+          days: dayOpts,
+          selectedGb: gb,
+          selectedDays: d,
+          sort: sort,
+          showSort: shapePlans.length > 2,
+          onGb: onFixedGb,
+          onDays: onFixedDays,
+          onSort: onSort,
+        );
+      case PlanShape.dayPass:
+        final perDayOpts = dayPassPerDayOptions(shapePlans);
+        final pd = perDayOpts.contains(perDay) ? perDay! : perDayOpts.first;
+        final dayOpts = dayPassDayOptions(shapePlans, pd);
+        final d = dayOpts.contains(days) ? days! : dayOpts.first;
+        plans = dayPassMatches(shapePlans, pd, d);
+        dayPassControls = (Product? selected) => _DayPassControls(
+              perDayOptions: perDayOpts,
+              perDay: pd,
+              dayOptions: dayOpts,
+              days: d,
+              selected: selected,
+              priceOf: price,
+              onPerDay: onPerDay,
+              onDays: onDays,
+            );
+      case PlanShape.unlimited:
+        plans = shapePlans;
+    }
+
+    // The first card is selected until the user picks another, so "Buy Now"
+    // always names a real plan (p04 opens with one selected).
+    final selected = plans.isEmpty
+        ? null
+        : plans.firstWhere((p) => p.id == selectedProductId,
+            orElse: () => plans.first);
+    controls ??= dayPassControls?.call(selected);
+
     final country = destination.country;
+    final featured = featuredPlans(active);
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              _Hero(country: country),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.gutter, 18, AppSpacing.gutter, 0),
-                child: Row(
+          child: CustomScrollView(
+            slivers: [
+              _HeroAppBar(country: country),
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FlagAvatar(flagUrl: country.flagUrl, size: 32),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text('${country.nameEn} eSIM',
-                          key: const ValueKey('plans-title'),
-                          style: AppTypography.headline()),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.gutter, 18, AppSpacing.gutter, 0),
+                      child: Row(
+                        children: [
+                          FlagAvatar(flagUrl: country.flagUrl, size: 32),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text('${country.nameEn} eSIM',
+                                key: const ValueKey('plans-title'),
+                                style: AppTypography.headline()),
+                          ),
+                          if (selected != null)
+                            Text(price(selected),
+                                key: const ValueKey('plans-selected-price'),
+                                style: AppTypography.headline(
+                                    color: AppColors.primary)),
+                        ],
+                      ),
                     ),
                     if (selected != null)
-                      Text(price(selected),
-                          key: const ValueKey('plans-selected-price'),
-                          style:
-                              AppTypography.headline(color: AppColors.primary)),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.gutter, 6, AppSpacing.gutter, 0),
+                        // The supplier's own title: the one field that tells
+                        // otherwise-identical plans apart.
+                        child: Text(selected.titleEn,
+                            key: const ValueKey('plans-selected-title'),
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted)),
+                      ),
+                    if (featured.isNotEmpty)
+                      _RecommendedSection(
+                        products: featured,
+                        selectedId: selected?.id,
+                        priceOf: price,
+                        onTap: onRecommended,
+                      ),
+                    if (shapes.length > 1) ...[
+                      const SizedBox(height: 16),
+                      FilterChips(
+                        key: const ValueKey('plan-shape-chips'),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.gutter),
+                        options: [for (final s in shapes) _shapeLabels[s]!],
+                        selectedIndex: shapes.indexOf(effectiveShape),
+                        onChanged: (i) => onShapeChanged(shapes[i]),
+                      ),
+                    ],
+                    if (controls != null) ...[
+                      const SizedBox(height: 12),
+                      controls,
+                    ],
+                    const SizedBox(height: 16),
+                    if (plans.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(AppSpacing.gutter),
+                        child: EmptyState(
+                          icon: Icons.sim_card_outlined,
+                          // Only filters can empty a shape that has plans.
+                          message: shapePlans.isEmpty
+                              ? 'No plans available for this destination.'
+                              : 'No plans match. Try another filter.',
+                        ),
+                      )
+                    else
+                      _PlanCarousel(
+                        plans: plans,
+                        selectedId: selected?.id,
+                        priceOf: price,
+                        countryName: country.nameEn,
+                        onSelected: onProductSelected,
+                      ),
+                    if (selected != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.gutter, 20, AppSpacing.gutter, 24),
+                        child: _InfoRows(product: selected, country: country),
+                      ),
                   ],
                 ),
               ),
-              if (selected != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.gutter, 6, AppSpacing.gutter, 0),
-                  // The supplier's own title: the one field that tells
-                  // otherwise-identical plans apart (e.g. "10Mbps" vs
-                  // "No-Throttling" unlimited).
-                  child: Text(selected.titleEn,
-                      key: const ValueKey('plans-selected-title'),
-                      style: AppTypography.caption(color: AppColors.inkMuted)),
-                ),
-              if (shapes.length > 1) ...[
-                const SizedBox(height: 16),
-                FilterChips(
-                  key: const ValueKey('plan-shape-chips'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-                  options: [for (final s in shapes) _shapeLabels[s]!],
-                  selectedIndex: shapes.indexOf(effectiveShape),
-                  onChanged: (i) => onShapeChanged(shapes[i]),
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (plans.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.gutter),
-                  child: EmptyState(
-                    icon: Icons.sim_card_outlined,
-                    message: 'No plans available for this destination.',
-                  ),
-                )
-              else
-                // The row is as tall as its tallest card (notes, the
-                // Recommended chip and large font scales all fit -- NFR
-                // text scale 1.3), and every card stretches to match.
-                // A destination has a few dozen plans at most, so building
-                // them all at once is fine.
-                SingleChildScrollView(
-                  key: const ValueKey('plan-cards'),
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < plans.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 12),
-                          _PlanCard(
-                            product: plans[i],
-                            priceText: price(plans[i]),
-                            note: planCardNote(plans[i], plans,
-                                countryName: country.nameEn),
-                            selected: plans[i].id == selected?.id,
-                            onTap: () => onProductSelected(plans[i].id),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              if (selected != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.gutter, 20, AppSpacing.gutter, 24),
-                  child: _InfoRows(product: selected, country: country),
-                ),
             ],
           ),
         ),
@@ -243,54 +358,60 @@ class _Body extends ConsumerWidget {
   }
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.country});
+/// F04: the gradient hero as a pinned app bar -- Back, Share and the
+/// currency switcher stay at the top (on the purple bar) once the flag
+/// scrolls away.
+class _HeroAppBar extends StatelessWidget {
+  const _HeroAppBar({required this.country});
 
   final Country country;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        borderRadius:
-            BorderRadius.vertical(bottom: Radius.circular(AppRadius.sheet)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.night, AppColors.primary, AppColors.bannerSky],
-        ),
+    return SliverAppBar(
+      key: const ValueKey('plans-app-bar'),
+      pinned: true,
+      expandedHeight: 210,
+      backgroundColor: AppColors.primaryDeep,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: AppColors.surface,
+      leading: IconButton(
+        tooltip: 'Back',
+        onPressed: () => Navigator.of(context).maybePop(),
+        icon: const Icon(Icons.arrow_back, color: AppColors.surface),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, AppSpacing.gutter, 28),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon:
-                        const Icon(Icons.arrow_back, color: AppColors.surface),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    key: const ValueKey('share-destination-button'),
-                    tooltip: 'Share',
-                    onPressed: () => SharePlus.instance.share(
-                      ShareParams(
-                        text: destinationShareUrl(country.slug),
-                        subject: country.nameEn,
-                      ),
-                    ),
-                    icon: const Icon(Icons.share, color: AppColors.surface),
-                  ),
-                  const CurrencyPillSwitcher(),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DecoratedBox(
+      actions: [
+        IconButton(
+          key: const ValueKey('share-destination-button'),
+          tooltip: 'Share',
+          onPressed: () => SharePlus.instance.share(
+            ShareParams(
+              text: destinationShareUrl(country.slug),
+              subject: country.nameEn,
+            ),
+          ),
+          icon: const Icon(Icons.share, color: AppColors.surface),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(right: AppSpacing.gutter),
+          child: Center(child: CurrencyPillSwitcher()),
+        ),
+      ],
+      flexibleSpace: FlexibleSpaceBar(
+        collapseMode: CollapseMode.parallax,
+        background: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.night, AppColors.primary, AppColors.bannerSky],
+            ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Align(
+              alignment: const Alignment(0, 0.55),
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.surface, width: 4),
@@ -298,8 +419,378 @@ class _Hero extends StatelessWidget {
                 ),
                 child: FlagAvatar(flagUrl: country.flagUrl, size: 96),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// F01: "Recommended for you" -- the destination's admin-featured pick(s).
+class _RecommendedSection extends StatelessWidget {
+  const _RecommendedSection({
+    required this.products,
+    required this.selectedId,
+    required this.priceOf,
+    required this.onTap,
+  });
+
+  final List<Product> products;
+  final String? selectedId;
+  final String Function(Product) priceOf;
+  final ValueChanged<Product> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const ValueKey('recommended-section'),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter, 18, AppSpacing.gutter, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome, size: 18, color: AppColors.promo),
+              const SizedBox(width: 6),
+              Flexible(
+                child:
+                    Text('Recommended for you', style: AppTypography.label()),
+              ),
             ],
           ),
+          const SizedBox(height: 8),
+          for (final p in products) ...[
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: ValueKey('recommended-card-${p.id}'),
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                onTap: () => onTap(p),
+                child: Ink(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    gradient: const LinearGradient(
+                      colors: [AppColors.primaryDeep, AppColors.primary],
+                    ),
+                    boxShadow: const [appCardShadow],
+                  ),
+                  child: Row(
+                    children: [
+                      const TintedIcon(
+                          icon: Icons.star_rounded,
+                          accent: AppColors.surface,
+                          size: 40),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${planDataLabel(p)} · ${p.validityDays} days',
+                              style:
+                                  AppTypography.label(color: AppColors.surface),
+                            ),
+                            Text(p.titleEn,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption(
+                                    color: AppColors.surface
+                                        .withValues(alpha: 0.85))),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Capped + scaled down: a 5-figure converted price at
+                      // a large font must not push past the card edge.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(priceOf(p),
+                                  key: ValueKey('recommended-price-${p.id}'),
+                                  style: AppTypography.headline(
+                                      color: AppColors.surface)),
+                            ),
+                            Text(
+                                p.id == selectedId ? 'Selected' : 'Tap to pick',
+                                style: AppTypography.caption(
+                                    color: AppColors.surface
+                                        .withValues(alpha: 0.85))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// F05: Fixed Data filters (data size, days) + sort.
+class _FixedControls extends StatelessWidget {
+  const _FixedControls({
+    required this.sizes,
+    required this.days,
+    required this.selectedGb,
+    required this.selectedDays,
+    required this.sort,
+    required this.showSort,
+    required this.onGb,
+    required this.onDays,
+    required this.onSort,
+  });
+
+  final List<double> sizes;
+  final List<int> days;
+  final double? selectedGb;
+  final int? selectedDays;
+  final PlanSort sort;
+  final bool showSort;
+  final ValueChanged<double?> onGb;
+  final ValueChanged<int?> onDays;
+  final ValueChanged<PlanSort> onSort;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget label(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 8, 0, 6),
+          child: Row(children: [
+            Icon(icon, size: 16, color: AppColors.inkMuted),
+            const SizedBox(width: 6),
+            Text(text, style: AppTypography.caption(color: AppColors.inkMuted)),
+          ]),
+        );
+    const pad = EdgeInsets.symmetric(horizontal: AppSpacing.gutter);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (sizes.length > 1) ...[
+          label(Icons.data_usage_rounded, 'Data'),
+          FilterChips(
+            key: const ValueKey('fixed-data-filter'),
+            padding: pad,
+            options: ['All', for (final s in sizes) fixedSizeLabel(s)],
+            selectedIndex:
+                selectedGb == null ? 0 : sizes.indexOf(selectedGb!) + 1,
+            onChanged: (i) => onGb(i == 0 ? null : sizes[i - 1]),
+          ),
+        ],
+        if (days.length > 1) ...[
+          label(Icons.event_rounded, 'Days'),
+          FilterChips(
+            key: const ValueKey('fixed-days-filter'),
+            padding: pad,
+            options: ['All', for (final d in days) '$d days'],
+            selectedIndex:
+                selectedDays == null ? 0 : days.indexOf(selectedDays!) + 1,
+            onChanged: (i) => onDays(i == 0 ? null : days[i - 1]),
+          ),
+        ],
+        if (showSort) ...[
+          label(Icons.sort_rounded, 'Sort by'),
+          FilterChips(
+            key: const ValueKey('fixed-sort'),
+            padding: pad,
+            options: [for (final s in PlanSort.values) s.label],
+            selectedIndex: PlanSort.values.indexOf(sort),
+            onChanged: (i) => onSort(PlanSort.values[i]),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// F06: Day Pass -- GB/day first, then a (− days +) stepper over the real
+/// day variants of that allowance.
+class _DayPassControls extends StatelessWidget {
+  const _DayPassControls({
+    required this.perDayOptions,
+    required this.perDay,
+    required this.dayOptions,
+    required this.days,
+    required this.selected,
+    required this.priceOf,
+    required this.onPerDay,
+    required this.onDays,
+  });
+
+  final List<double> perDayOptions;
+  final double perDay;
+  final List<int> dayOptions;
+  final int days;
+
+  /// The plan the stepper currently lands on (its total GB and price).
+  final Product? selected;
+  final String Function(Product) priceOf;
+  final ValueChanged<double> onPerDay;
+  final ValueChanged<int> onDays;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = dayOptions.indexOf(days);
+    final canMinus = i > 0;
+    final canPlus = i < dayOptions.length - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (perDayOptions.length > 1)
+          FilterChips(
+            key: const ValueKey('perday-filter'),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+            options: [for (final v in perDayOptions) perDayLabel(v)],
+            selectedIndex: perDayOptions.indexOf(perDay),
+            onChanged: (k) => onPerDay(perDayOptions[k]),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter, 12, AppSpacing.gutter, 0),
+          child: Container(
+            key: const ValueKey('days-stepper'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              boxShadow: const [appCardShadow],
+            ),
+            child: Row(
+              children: [
+                IconButton.filledTonal(
+                  key: const ValueKey('days-minus'),
+                  tooltip: 'Fewer days',
+                  onPressed: canMinus ? () => onDays(dayOptions[i - 1]) : null,
+                  icon: const Icon(Icons.remove),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text('$days days',
+                          key: const ValueKey('days-value'),
+                          style: AppTypography.headline()),
+                      Text(
+                        key: const ValueKey('days-summary'),
+                        [
+                          if (selected != null) ...[
+                            dayPassTotalGbLabel(selected!),
+                            if (priceOf(selected!).isNotEmpty)
+                              priceOf(selected!),
+                          ] else
+                            perDayLabel(perDay),
+                        ].join(' · '),
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption(color: AppColors.inkMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  key: const ValueKey('days-plus'),
+                  tooltip: 'More days',
+                  onPressed: canPlus ? () => onDays(dayOptions[i + 1]) : null,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// F01/F02: when a card becomes selected (e.g. from "Recommended for you"
+/// while it sits off-screen in the carousel), scroll it into view.
+class _RevealWhenSelected extends StatefulWidget {
+  const _RevealWhenSelected({required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  State<_RevealWhenSelected> createState() => _RevealWhenSelectedState();
+}
+
+class _RevealWhenSelectedState extends State<_RevealWhenSelected> {
+  @override
+  void didUpdateWidget(_RevealWhenSelected oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected && !oldWidget.selected) {
+      // After the width animation has started from the new layout.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // Only the carousel scrolls (Scrollable.ensureVisible would also
+        // move the page vertically on every card tap).
+        final box = context.findRenderObject();
+        if (box == null) return;
+        Scrollable.of(context, axis: Axis.horizontal).position.ensureVisible(
+            box,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// F02: the plan cards as a horizontal carousel; the selected card is wider
+/// and deep (primary fill, light text) so it stands apart.
+class _PlanCarousel extends StatelessWidget {
+  const _PlanCarousel({
+    required this.plans,
+    required this.selectedId,
+    required this.priceOf,
+    required this.countryName,
+    required this.onSelected,
+  });
+
+  final List<Product> plans;
+  final String? selectedId;
+  final String Function(Product) priceOf;
+  final String countryName;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    // As tall as the tallest card (notes, Recommended chip, large fonts);
+    // a destination has a few dozen plans at most, so build them all.
+    return SingleChildScrollView(
+      key: const ValueKey('plan-cards'),
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < plans.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              _RevealWhenSelected(
+                selected: plans[i].id == selectedId,
+                child: _PlanCard(
+                  product: plans[i],
+                  priceText: priceOf(plans[i]),
+                  note: planCardNote(plans[i], plans, countryName: countryName),
+                  selected: plans[i].id == selectedId,
+                  onTap: () => onSelected(plans[i].id),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -323,21 +814,27 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = selected ? AppColors.surface : AppColors.ink;
+    final soft = selected
+        ? AppColors.surface.withValues(alpha: 0.85)
+        : AppColors.inkMuted;
     return Semantics(
       selected: selected,
       button: true,
-      child: Container(
-        width: 128,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        width: selected ? 168 : 128,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           boxShadow: const [appCardShadow],
         ),
         child: Material(
-          color: selected ? AppColors.lilac100 : AppColors.surface,
+          color: selected ? AppColors.primary : AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(
-              color: selected ? AppColors.primary : AppColors.line,
+              color: selected ? AppColors.primaryDeep : AppColors.line,
               width: selected ? 2 : 1,
             ),
           ),
@@ -353,28 +850,33 @@ class _PlanCard extends StatelessWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(planDataLabel(product),
-                        maxLines: 1, style: AppTypography.headline()),
+                        maxLines: 1, style: AppTypography.headline(color: fg)),
                   ),
                   const SizedBox(height: 2),
                   Text('${product.validityDays} days',
-                      // inkMuted on the lilac selected fill is under 4.5:1.
-                      style: AppTypography.caption(
-                          color:
-                              selected ? AppColors.ink : AppColors.inkMuted)),
+                      style: AppTypography.caption(color: soft)),
+                  if (planShape(product) == PlanShape.dayPass)
+                    Text(dayPassTotalLabel(product),
+                        key: ValueKey('daypass-total-${product.id}'),
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption(color: soft)),
                   if (note != null) ...[
                     const SizedBox(height: 4),
                     Text(note!,
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption(color: AppColors.ink)),
+                        style: AppTypography.caption(color: fg)),
                   ],
                   const SizedBox(height: 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(priceText,
                         maxLines: 1,
-                        style: AppTypography.label(color: AppColors.primary)),
+                        style: AppTypography.label(
+                            color: selected
+                                ? AppColors.surface
+                                : AppColors.primary)),
                   ),
                   if (product.isFeatured) ...[
                     const SizedBox(height: 6),
