@@ -134,6 +134,8 @@ State machine (port of web `PackageBrowser.tsx`):
   Commission only if > 0; actions Top up · Withdraw · Refer.
 - **FR-602 Transaction history.** `GET /wallets/ledger` with filter by wallet type,
   human labels for `reference_type`, credit/debit colouring.
+  *(2026-12-07, FR-R13: the wallet-type filter is superseded by entry-type chips;
+  see DECISIONS.md.)*
 - **FR-603 Top up via ShurjoPay.** Amount in the user's currency, presets + custom,
   EUR limits from settings; WebView → intercept `.../wallet?topup=` → reload wallets.
 - **FR-604 Manual deposit.** Choose a configured method (shows account name/number,

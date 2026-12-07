@@ -13,12 +13,12 @@ final myWalletsProvider = FutureProvider<List<Wallet>>((ref) {
   return ref.watch(walletsApiProvider).getMyWallets();
 });
 
-/// FR-602: the ledger filter the user picked (null = all wallet types).
-final ledgerFilterProvider = StateProvider<String?>((ref) => null);
+/// FR-R13: how many recent entries Transactions loads (API.md §5's
+/// `limit`, no server maximum). The screen says so when it hits the cap.
+const ledgerPageSize = 200;
 
-/// FR-602: transaction history, re-fetched whenever [ledgerFilterProvider]
-/// changes.
+/// FR-602 / FR-R13: the recent ledger across every wallet type. FR-R13's
+/// type chips filter it client-side, so it's fetched once per visit.
 final ledgerProvider = FutureProvider<List<LedgerEntry>>((ref) {
-  final walletType = ref.watch(ledgerFilterProvider);
-  return ref.watch(walletsApiProvider).getLedger(walletType: walletType);
+  return ref.watch(walletsApiProvider).getLedger(limit: ledgerPageSize);
 });

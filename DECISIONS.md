@@ -1,6 +1,23 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R13 transactions: entry-type chips replace FR-602's wallet filter
+- **Chips by `reference_type`** (Purchase · Top Up · Reward, plus Refund /
+  Withdrawal / Commission / Adjustment when present) replace FR-602's
+  All/Main/Reward/Commission wallet filter, as on p11. COMMISSION only
+  matters to merchants and agents.
+- **What's lost:** "every movement on my Reward credit". Reward credit is
+  spent first (ledger_svc.spend), but those debits are ORDER_PURCHASE /
+  ESIM_TOPUP_PURCHASE rows. The ledger response has no `wallet_type`, so
+  the app can only show the backend's description ("… (reward credit)",
+  "Refund to reward credit: …"), which every row does.
+  Revisit if: users need to reconcile the Reward card balance. Then add a
+  wallet toggle that re-fetches with `wallet_type=REWARD`.
+- **Client-side filtering** over the latest 200 entries (`ledgerPageSize`;
+  the API's `limit` has no server cap). When the list hits the cap, the
+  screen says "Showing your latest 200 transactions", and an empty filter
+  says "…in your latest 200", so older entries are never implied absent.
+
 ## 2026-12-07 — FR-R11 install guide: re-chunked FR-901 copy, iOS Activate before Setup
 - p18's four steps (Install · Activate · Setup · Done) reuse FR-901's
   ported web sentences only; a test checks every sentence appears exactly

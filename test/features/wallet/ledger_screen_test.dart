@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsFlag;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,14 +55,16 @@ LedgerEntry _entry({
   String txType = 'DEBIT',
   String referenceType = 'ORDER_PURCHASE',
   String? description = 'Purchase eSIM: Japan 1GB 7Days',
+  DateTime? at,
+  int cents = 500,
 }) =>
     LedgerEntry(
       txType: txType,
-      amount: const Money(500),
+      amount: Money(cents),
       balanceAfter: const Money(1000),
       referenceType: referenceType,
       description: description,
-      createdAt: DateTime.utc(2026, 11, 1, 12),
+      createdAt: at ?? DateTime.utc(2026, 11, 1, 12),
     );
 
 Widget _app(_FakeWalletsApi api) => ProviderScope(
@@ -69,8 +73,12 @@ Widget _app(_FakeWalletsApi api) => ProviderScope(
         selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
         currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
       ],
-      child: const MaterialApp(home: LedgerScreen()),
+      child: MaterialApp(home: LedgerScreen(clock: () => _now)),
     );
+
+// Local noon on Dec 7 2026, so Today/Yesterday don't depend on the
+// test machine's timezone.
+final _now = DateTime(2026, 12, 7, 12);
 
 void main() {
   testWidgets('a debit entry shows a red minus-signed amount and its label',
@@ -95,7 +103,11 @@ void main() {
     ])));
     await tester.pumpAndSettle();
 
-    expect(find.text('Refund'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('ledger-list')),
+            matching: find.text('Refund')),
+        findsOneWidget);
     final amount = tester.widget<Text>(find.text('+€5.00'));
     expect((amount.style!.color), AppColors.success);
   });
@@ -118,17 +130,62 @@ void main() {
     expect(find.byType(EmptyState), findsOneWidget);
   });
 
-  testWidgets('tapping a filter re-fetches the ledger with that wallet_type',
-      (tester) async {
-    final api = _FakeWalletsApi([_entry()]);
+  testWidgets(
+      'FR-R13: type chips -- All, Purchase, Top Up, Reward always; others only '
+      'when present -- filter client-side', (tester) async {
+    final api = _FakeWalletsApi([
+      _entry(referenceType: 'ORDER_PURCHASE', description: 'p'),
+      _entry(
+          txType: 'CREDIT', referenceType: 'DEPOSIT_GATEWAY', description: 't'),
+      _entry(txType: 'CREDIT', referenceType: 'REFUND', description: 'r'),
+    ]);
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    expect(api.walletTypeCalls, [null]);
 
-    await tester.tap(find.text('Main'));
+    for (final chip in ['All', 'Purchase', 'Top Up', 'Reward', 'Refund']) {
+      expect(find.byKey(ValueKey('filter-chip-$chip')), findsOneWidget);
+    }
+    // No withdrawal/commission entries: no such chips.
+    expect(find.byKey(const ValueKey('filter-chip-Withdrawal')), findsNothing);
+    expect(find.byKey(const ValueKey('filter-chip-Commission')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('filter-chip-Top Up')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet top-up'), findsOneWidget);
+    expect(find.text('eSIM purchase'), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('ledger-list')),
+            matching: find.text('Refund')),
+        findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('filter-chip-Reward')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No reward transactions'), findsOneWidget);
+    // One fetch of everything; filtering never re-fetches.
+    expect(api.walletTypeCalls, [null]);
+  });
+
+  testWidgets(
+      'FR-R13: groups Today / Yesterday / date, newest first, with '
+      'times', (tester) async {
+    await tester.pumpWidget(_app(_FakeWalletsApi([
+      _entry(description: 'old', at: DateTime(2026, 12, 1, 9, 5)),
+      _entry(description: 'today', at: DateTime(2026, 12, 7, 10, 24)),
+      _entry(description: 'yesterday', at: DateTime(2026, 12, 6, 18, 0)),
+    ])));
     await tester.pumpAndSettle();
 
-    expect(api.walletTypeCalls, [null, 'DEFAULT']);
+    final today = tester.getTopLeft(find.text('Today')).dy;
+    final yesterday = tester.getTopLeft(find.text('Yesterday')).dy;
+    final older = tester.getTopLeft(find.text('Dec 1, 2026')).dy;
+    expect(today, lessThan(yesterday));
+    expect(yesterday, lessThan(older));
+    // Time only for today; month-day + time for older days. (intl puts a
+    // narrow no-break space before AM/PM, so match the digits.)
+    expect(find.textContaining('10:24'), findsOneWidget);
+    expect(find.textContaining('Dec 7'), findsNothing);
+    expect(find.textContaining('Dec 1 9:05'), findsOneWidget);
   });
 
   testWidgets('a load error shows ErrorState with a working retry',
@@ -142,10 +199,100 @@ void main() {
 
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: LedgerScreen()),
+      child: MaterialApp(home: LedgerScreen(clock: () => _now)),
     ));
     await tester.pumpAndSettle();
 
     expect(find.byType(ErrorState), findsOneWidget);
+  });
+
+  group('FR-R13 review', () {
+    testWidgets('the tapped chip is the selected one', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_app(_FakeWalletsApi([_entry()])));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-chip-Top Up')));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey('filter-chip-Top Up')))
+              .hasFlag(SemanticsFlag.isSelected),
+          isTrue);
+      expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey('filter-chip-All')))
+              .hasFlag(SemanticsFlag.isSelected),
+          isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('each type has its own icon, and the description shows',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeWalletsApi([
+        _entry(
+            referenceType: 'ORDER_PURCHASE', description: 'Purchase eSIM: X'),
+        _entry(
+            txType: 'CREDIT',
+            referenceType: 'REWARD_EARNED',
+            description: 'Referral reward'),
+      ])));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(
+              ValueKey('ledger-icon-${Icons.sim_card_outlined.codePoint}')),
+          findsOneWidget);
+      expect(
+          find.byKey(ValueKey('ledger-icon-${Icons.card_giftcard.codePoint}')),
+          findsOneWidget);
+      expect(find.text('Purchase eSIM: X'), findsOneWidget);
+      expect(find.text('Referral reward'), findsOneWidget);
+    });
+
+    testWidgets(
+        'at the fetch cap the screen says only the latest entries are shown',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeWalletsApi([
+        for (var i = 0; i < ledgerPageSize; i++)
+          _entry(description: 'p$i', at: DateTime(2026, 12, 7, 11, 0, i)),
+      ])));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-chip-Reward')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('No reward transactions in your latest '
+              '$ledgerPageSize.'),
+          findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('filter-chip-All')));
+      await tester.pumpAndSettle();
+      expect(find.text('Showing your latest $ledgerPageSize transactions.'),
+          findsOneWidget);
+    });
+
+    testWidgets('below the cap there is no cap note', (tester) async {
+      await tester.pumpWidget(_app(_FakeWalletsApi([_entry()])));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ledger-cap-note')), findsNothing);
+    });
+
+    testWidgets('Retry after an error fetches again', (tester) async {
+      var calls = 0;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ledgerProvider.overrideWith((ref) async {
+            calls++;
+            throw Exception('network');
+          }),
+          selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
+          currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
+        ],
+        child: MaterialApp(home: LedgerScreen(clock: () => _now)),
+      ));
+      await tester.pumpAndSettle();
+      final before = calls;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(calls, greaterThan(before));
+    });
   });
 }
