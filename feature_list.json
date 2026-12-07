@@ -1605,56 +1605,125 @@
       "behavior": "Account v2 (p13): avatar/initials, name, email, IconTileRow settings list, KYC chip, sign out",
       "verification": "flutter test test/features/account && bash harness.sh shot FR-R15",
       "state": "passing",
-      "evidence": {"commit": "edce1d3", "screens": ["artifacts/fr-r15-account.png", "artifacts/fr-r15-change-password.png", "artifacts/fr-r15-account-bottom.png"], "notes": "harness verify green (1147 tests). Mutations caught: initials, email, security route, full-name, session watch (13/13 user-scoped providers), chip ink, change-password mode, trailing cap, avatar error handler, KYC Unavailable, token fallback. Reviewer: 2 FAIL rounds fixed (stale cross-user data, change-password copy, chip contrast, test gaps, withdrawals scope, token docs). Screens gitignored (real account)."}
+      "evidence": {
+        "commit": "edce1d3",
+        "screens": [
+          "artifacts/fr-r15-account.png",
+          "artifacts/fr-r15-change-password.png",
+          "artifacts/fr-r15-account-bottom.png"
+        ],
+        "notes": "harness verify green (1147 tests). Mutations caught: initials, email, security route, full-name, session watch (13/13 user-scoped providers), chip ink, change-password mode, trailing cap, avatar error handler, KYC Unavailable, token fallback. Reviewer: 2 FAIL rounds fixed (stale cross-user data, change-password copy, chip contrast, test gaps, withdrawals scope, token docs). Screens gitignored (real account)."
+      }
     },
     {
       "id": "FR-R16",
       "behavior": "Identity verification intro (p14): real KYC steps checklist, Start Verification, status variants",
       "verification": "flutter test test/features/kyc && bash harness.sh shot FR-R16",
       "state": "passing",
-      "evidence": {"commit": "1e54cc0", "screens": ["artifacts/fr-r16-kyc-intro.png", "artifacts/fr-r16-kyc-form-from-intro.png", "artifacts/fr-r16-kyc-back.png", "artifacts/fr-r16-kyc-pending.png", "artifacts/fr-r16-kyc-form.png"], "notes": "harness verify green (1156 tests). Intro shots via the never-committed main.dart rig (account is PENDING). Mutations caught: selfie step, Start no-op/label, footer, illustration, resubmit rules, form not closing, purpose text, back leaving, is_kyc_verified ignored (KYC + Account). Reviewer FAIL fixed (test gaps, intro device evidence, footer decision, approved copy, is_kyc_verified)."}
+      "evidence": {
+        "commit": "1e54cc0",
+        "screens": [
+          "artifacts/fr-r16-kyc-intro.png",
+          "artifacts/fr-r16-kyc-form-from-intro.png",
+          "artifacts/fr-r16-kyc-back.png",
+          "artifacts/fr-r16-kyc-pending.png",
+          "artifacts/fr-r16-kyc-form.png"
+        ],
+        "notes": "harness verify green (1156 tests). Intro shots via the never-committed main.dart rig (account is PENDING). Mutations caught: selfie step, Start no-op/label, footer, illustration, resubmit rules, form not closing, purpose text, back leaving, is_kyc_verified ignored (KYC + Account). Reviewer FAIL fixed (test gaps, intro device evidence, footer decision, approved copy, is_kyc_verified)."
+      }
     },
     {
       "id": "FR-R17",
       "behavior": "Support tab (p25/p15): hero, Chat with Support CTA, help search, topic tiles, AI agent card",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R17",
       "state": "passing",
-      "evidence": {"commit": "c0f9799", "screens": ["artifacts/fr-r17-support.png", "artifacts/fr-r17-support-bottom.png", "artifacts/fr-r17-support-tiles.png"], "notes": "harness verify green (1164 tests). Mutations caught: search ignored, any-word filter, compat wrong route (also FR-953 app test), Check data dead, AI card dead, guest sees conversations, fixed-height rows, stacked:false. Device found 3-col overflow and mid-word splits at the phone's large font -> 2-col stacked tiles. Reviewer: FAIL (hero contrast, docs, screenshots) fixed -> PASS. Advisory logged: GradientBanner subtitle contrast (shared widget)."}
+      "evidence": {
+        "commit": "c0f9799",
+        "screens": [
+          "artifacts/fr-r17-support.png",
+          "artifacts/fr-r17-support-bottom.png",
+          "artifacts/fr-r17-support-tiles.png"
+        ],
+        "notes": "harness verify green (1164 tests). Mutations caught: search ignored, any-word filter, compat wrong route (also FR-953 app test), Check data dead, AI card dead, guest sees conversations, fixed-height rows, stacked:false. Device found 3-col overflow and mid-word splits at the phone's large font -> 2-col stacked tiles. Reviewer: FAIL (hero contrast, docs, screenshots) fixed -> PASS. Advisory logged: GradientBanner subtitle contrast (shared widget)."
+      }
     },
     {
       "id": "FR-R18",
       "behavior": "Troubleshooting (p19): category chips, issue rows, issue detail steps from existing/AI-published copy; adds the Support tab's Troubleshoot tile (deferred from FR-R17)",
       "verification": "flutter test test/features/guides && bash harness.sh shot FR-R18",
       "state": "passing",
-      "evidence": {"commit": "a7d26d7", "screens": ["artifacts/fr-r18-support-tile.png", "artifacts/fr-r18-list.png", "artifacts/fr-r18-detail.png", "artifacts/fr-r18-data-chip.png", "artifacts/fr-r18-detail-install.png"], "notes": "harness verify green (1177 tests). Mutations caught: invented step, wrong-but-real step index, iOS steps on Android, chips ignored, row dead, install action wrong, chat dead, Support tile dead. Reviewer FAIL (platform-specific copy shown to every platform) fixed -> PASS. Dropped p19's slow-speed issue and Other chip (no real copy)."}
+      "evidence": {
+        "commit": "a7d26d7",
+        "screens": [
+          "artifacts/fr-r18-support-tile.png",
+          "artifacts/fr-r18-list.png",
+          "artifacts/fr-r18-detail.png",
+          "artifacts/fr-r18-data-chip.png",
+          "artifacts/fr-r18-detail-install.png"
+        ],
+        "notes": "harness verify green (1177 tests). Mutations caught: invented step, wrong-but-real step index, iOS steps on Android, chips ignored, row dead, install action wrong, chat dead, Support tile dead. Reviewer FAIL (platform-specific copy shown to every platform) fixed -> PASS. Dropped p19's slow-speed issue and Other chip (no real copy)."
+      }
     },
     {
       "id": "FR-R19",
       "behavior": "Device compatibility v2 (p20): intro, Check My Device, Browse Compatible Devices (adapter row rested)",
       "verification": "flutter test test/features/compatibility && bash harness.sh shot FR-R19",
       "state": "passing",
-      "evidence": {"commit": "6779fd0", "screens": ["artifacts/fr-r19-intro.png", "artifacts/fr-r19-result.png", "artifacts/fr-r19-devices.png"], "notes": "harness verify green (1181 tests). Mutations caught: Check -> list, Browse dead (+ reviewer: adapter text back, router pointing /compatibility at the result). Reviewer PASS first round. Device ran the real on-device check (supported)."}
+      "evidence": {
+        "commit": "6779fd0",
+        "screens": [
+          "artifacts/fr-r19-intro.png",
+          "artifacts/fr-r19-result.png",
+          "artifacts/fr-r19-devices.png"
+        ],
+        "notes": "harness verify green (1181 tests). Mutations caught: Check -> list, Browse dead (+ reviewer: adapter text back, router pointing /compatibility at the result). Reviewer PASS first round. Device ran the real on-device check (supported)."
+      }
     },
     {
       "id": "FR-R20",
       "behavior": "Contact support (p22): AI / agent chat cards, email/WhatsApp/phone from /settings/public, hidden when null",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R20",
       "state": "passing",
-      "evidence": {"commit": "a7f3df4", "screens": ["artifacts/fr-r20-support-scrolled.png", "artifacts/fr-r20-contact.png", "artifacts/fr-r20-agent-draft.png"], "notes": "harness verify green (1189 tests). Mutations caught: agent card without draft, signed-in/guest paths drop draft, draft not prefilled, prefill after typing listener, /support/chat route drops draft, contact route after /support/:id, contact tile dead, WhatsApp shown when null. Reviewer PASS (2 test gaps closed before commit). Device: draft prefilled on a real open ticket, NOT sent."}
+      "evidence": {
+        "commit": "a7f3df4",
+        "screens": [
+          "artifacts/fr-r20-support-scrolled.png",
+          "artifacts/fr-r20-contact.png",
+          "artifacts/fr-r20-agent-draft.png"
+        ],
+        "notes": "harness verify green (1189 tests). Mutations caught: agent card without draft, signed-in/guest paths drop draft, draft not prefilled, prefill after typing listener, /support/chat route drops draft, contact route after /support/:id, contact tile dead, WhatsApp shown when null. Reviewer PASS (2 test gaps closed before commit). Device: draft prefilled on a real open ticket, NOT sent."
+      }
     },
     {
       "id": "FR-R21",
       "behavior": "Chat v2 (p23-p31): header with AI/Human mode, restyled bubbles + composer, AI welcome quick replies, talk-to-human handover dialog",
       "verification": "flutter test test/features/support test/features/support_chat && bash harness.sh shot FR-R21",
       "state": "passing",
-      "evidence": {"commit": "00d0464", "screens": ["artifacts/fr-r21-welcome.png", "artifacts/fr-r21-welcome-replies.png", "artifacts/fr-r21-handover.png", "artifacts/fr-r21-typed.png", "artifacts/fr-r21-live-1.png", "artifacts/fr-r21-live-2.png"], "notes": "harness verify green (1205 tests). Mutations caught: header always AI / null in compose, banner removed, quick reply not sent, handover text changed, handover carries photo, typed text lost, customer bubble colour, model ignoring ai_enabled, menu on closed, AI refetch removed, staff rule removed, sticky human mode. Reviewer FAIL (stale mode, handover extras, vacuous tests, evidence) fixed -> PASS. Welcome shot via never-committed main.dart rig. Device finding: beta test account is STAFF (its message flipped the test ticket to human mode, shown truthfully); customer bubble/package card covered by widget tests only."}
+      "evidence": {
+        "commit": "00d0464",
+        "screens": [
+          "artifacts/fr-r21-welcome.png",
+          "artifacts/fr-r21-welcome-replies.png",
+          "artifacts/fr-r21-handover.png",
+          "artifacts/fr-r21-typed.png",
+          "artifacts/fr-r21-live-1.png",
+          "artifacts/fr-r21-live-2.png"
+        ],
+        "notes": "harness verify green (1205 tests). Mutations caught: header always AI / null in compose, banner removed, quick reply not sent, handover text changed, handover carries photo, typed text lost, customer bubble colour, model ignoring ai_enabled, menu on closed, AI refetch removed, staff rule removed, sticky human mode. Reviewer FAIL (stale mode, handover extras, vacuous tests, evidence) fixed -> PASS. Welcome shot via never-committed main.dart rig. Device finding: beta test account is STAFF (its message flipped the test ticket to human mode, shown truthfully); customer bubble/package card covered by widget tests only."
+      }
     },
     {
       "id": "FR-R22",
       "behavior": "Conversation history (p32): restyled ticket list, AI/agent icon, With-label, date, status chip",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R22",
       "state": "passing",
-      "evidence": {"commit": "2d2ff10", "screens": ["artifacts/fr-r22-history.png"], "notes": "harness verify green (1209 tests; + tooltip fold-in verified by support suite 147/147, analyze, format). Mutations caught: always-AI label, label when unknown, wrong human icon (+ reviewer: labels swapped, reference removed). Reviewer PASS first round; A1 tooltip folded in."}
+      "evidence": {
+        "commit": "2d2ff10",
+        "screens": [
+          "artifacts/fr-r22-history.png"
+        ],
+        "notes": "harness verify green (1209 tests; + tooltip fold-in verified by support suite 147/147, analyze, format). Mutations caught: always-AI label, label when unknown, wrong human icon (+ reviewer: labels swapped, reference removed). Reviewer PASS first round; A1 tooltip folded in."
+      }
     },
     {
       "id": "FR-R23",
@@ -1663,6 +1732,132 @@
       "state": "blocked",
       "evidence": null,
       "blocked_reason": "FaqArticle is only exposed at admin-only GET /admin/faq in D:\\eSim\backend; needs a public read endpoint (active articles: id, title, body, tags) before the app can show real FAQs. Not fabricating FAQ copy client-side."
+    },
+    {
+      "id": "FR-F01",
+      "behavior": "Recommended for you section on destination plans (is_featured product), hidden if none",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F01",
+      "state": "active",
+      "evidence": null
+    },
+    {
+      "id": "FR-F02",
+      "behavior": "Plan cards horizontal carousel; focused card wider; selected card deep bg + light text",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F02",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F03",
+      "behavior": "Destination photo header with purple fallback",
+      "verification": "flutter test test/features/catalog",
+      "state": "blocked",
+      "evidence": null,
+      "blocked_reason": "CountryResponse has no image field (D:\\eSim\\backend Country model); needs a destination image_url before the app can show a photo. The purple header remains the (spec'd) fallback."
+    },
+    {
+      "id": "FR-F04",
+      "behavior": "Destination screen: Share + currency switcher pinned at the top while scrolling",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F04",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F05",
+      "behavior": "Fixed Data: GB and day filter chips from real products + sort by price/days/data",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F05",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F06",
+      "behavior": "Day Pass builder: GB/day then (-days+) stepper over real day variants with totals",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F06",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F07",
+      "behavior": "Sign-in / sign-up redesign: bold hero, field icons, same flows",
+      "verification": "flutter test test/features/auth && bash harness.sh shot FR-F07",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F08",
+      "behavior": "Back navigation never closes the app from pushed/auth screens; root back -> Home, then exit confirm",
+      "verification": "flutter test test/app && bash harness.sh shot FR-F08",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F09",
+      "behavior": "Wallet signed-out guest state with icons + create account CTA",
+      "verification": "flutter test test/features/wallet && bash harness.sh shot FR-F09",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F10",
+      "behavior": "My eSIMs signed-out guest state with icons + sign in/create account",
+      "verification": "flutter test test/features/esims && bash harness.sh shot FR-F10",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F11",
+      "behavior": "Support tab: hide the repeating Contact us tile",
+      "verification": "flutter test test/features/support",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F12",
+      "behavior": "Chat: replying never resurfaces an earlier AI message; live, ordered, once",
+      "verification": "flutter test test/features/support_chat test/features/support",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F13",
+      "behavior": "My eSIMs cards: bought, activated, end dates + remaining data",
+      "verification": "flutter test test/features/esims && bash harness.sh shot FR-F13",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F14",
+      "behavior": "QR code: rounded modules/eyes + logo disc, EC H, full payload",
+      "verification": "flutter test test/core && bash harness.sh shot FR-F14",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F15",
+      "behavior": "KYC: front/back photo previews with replace/remove (document type blocked)",
+      "verification": "flutter test test/features/kyc && bash harness.sh shot FR-F15",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F16",
+      "behavior": "Floating rounded bottom navbar with animated selected indicator",
+      "verification": "flutter test test/app && bash harness.sh shot FR-F16",
+      "state": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "FR-F17",
+      "behavior": "Chat opens at the newest message and follows refetched replies",
+      "verification": "flutter test test/features/support_chat",
+      "state": "passing",
+      "evidence": {
+        "commit": "41fed21",
+        "screens": [
+          "artifacts/chat-opens-newest.png"
+        ],
+        "notes": "Shipped 2026-12-07 before this round was recorded; tests: 'opens at, and follows, the newest message' group."
+      }
     }
   ]
 }

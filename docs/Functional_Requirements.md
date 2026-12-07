@@ -694,6 +694,65 @@ bonus banner, per-row usage bars, a "Day Pass" home tile.
 
 ---
 
+## R. Feedback round 1 (added 2026-12-08)
+Source: the user's WhatsApp "self robi" chat, 17 forwarded notes (with
+screenshots) from 2026-12-08 01:18. Same rules as §Q: real data only; where the
+backend has no field, build the honest part and mark the rest `blocked`.
+
+- **FR-F01 Recommended for you (destination).** A "Recommended for you"
+  section on the destination plans screen shows that country's admin-featured
+  product (`is_featured`, API.md §3: the per-country recommended pick). The
+  section is hidden when the destination has none.
+- **FR-F02 Plan cards carousel.** Package cards scroll horizontally. The
+  focused (selected) card is wider than the others, and the selected card
+  turns deep (primary background, light text) so it stands apart.
+- **FR-F03 Destination photo header.** Replace the purple top section with a
+  photo of the destination, falling back to the purple section when there is
+  none. *Blocked:* `CountryResponse` has no image field.
+- **FR-F04 Pinned top actions.** The destination screen's Share and currency
+  switcher stay fixed at the top while the page scrolls.
+- **FR-F05 Fixed Data filter & sort.** For Fixed Data packages: data (GB) and
+  day filter chips built from the real products, plus sort by price, days or
+  data.
+- **FR-F06 Day Pass builder.** Pick GB/day first, then a (− days +) stepper
+  that shows total days, total GB and price, and buys the matching product.
+  The stepper steps through the real day variants of that GB/day (beta syncs
+  7 and 15, `DAY_PASS_VARIANT_DAYS`). *Arbitrary day counts are blocked:*
+  checkout prices only a synced product's own `supplier_period_num`.
+- **FR-F07 Sign-in / sign-up redesign.** A more attractive look: a bold hero
+  in the style of the shared reference (big headline over imagery, short
+  subline), icons in the fields, and the same Google and email flows.
+- **FR-F08 Back navigation & exit confirm.** Back on sign-in/sign-up (and
+  every pushed screen) returns to the previous page instead of closing the
+  app. Back on a root tab goes to Home first, then asks "Exit Triptel?"
+  before closing.
+- **FR-F09 Wallet when signed out.** An attractive guest state (illustration,
+  benefit icons) that encourages creating an account, instead of the "We
+  couldn't load your wallet" error.
+- **FR-F10 My eSIMs when signed out.** The same treatment: a guest state
+  with icons and Sign in / Create account, never the load error.
+- **FR-F11 Support tab: hide Contact us.** Drop the Contact us tile; it
+  repeats Chat with Support. Contact Support stays reachable from the chat
+  and Account flows.
+- **FR-F12 Chat realtime fix.** When the customer replies, an earlier AI
+  message must not reappear. Messages show live, in order, once.
+- **FR-F13 My eSIMs dates & data.** Each list card shows the bought date,
+  activation date, end date and remaining data (real fields; "Not activated
+  yet" when null).
+- **FR-F14 QR code design.** A nicer QR: rounded modules and eyes, the
+  Triptel logo disc kept. Still error correction H with the full payload, so
+  no data is lost (Rules: QR).
+- **FR-F15 KYC upload preview & document type.** Thumbnails of the chosen
+  front and back photos, with replace and remove. *Document-type choice
+  (Passport, NID, Driving License, Birth Certificate, Other) is blocked:*
+  `POST /kyc/submit` only takes `nid_number` + files.
+- **FR-F16 Floating navbar.** A modern floating, rounded bottom navbar with
+  an animated selected-tab indicator.
+- **FR-F17 Chat opens at the newest message.** Shipped 2026-12-07
+  (`41fed21`); recorded for traceability.
+
+---
+
 ## Traceability: web customer routes → FRs (nothing left out)
 | Web route / component | FRs |
 |---|---|
