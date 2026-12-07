@@ -9,6 +9,7 @@ import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
 import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/features/compatibility/application/compatibility_providers.dart';
 import 'package:triptel/features/compatibility/application/esim_verdict.dart';
+import 'package:triptel/features/compatibility/presentation/compatibility_intro_screen.dart';
 import 'package:triptel/features/compatibility/presentation/compatibility_result_screen.dart';
 import 'package:triptel/main.dart';
 
@@ -58,7 +59,7 @@ void main() {
 
   testWidgets(
       "FR-953/FR-R17: the Support tab's Device compatibility tile opens the "
-      'real compatibility check', (tester) async {
+      'compatibility intro, then the real check', (tester) async {
     await _pumpApp(tester);
     await tester.tap(find.text('Support'));
     await tester.pumpAndSettle();
@@ -68,6 +69,10 @@ void main() {
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
+    // FR-R19: the tile opens the intro; "Check My Device" runs the check.
+    expect(find.byType(CompatibilityIntroScreen), findsOneWidget);
+    await tester.tap(find.text('Check My Device'));
+    await tester.pumpAndSettle();
     expect(find.byType(CompatibilityResultScreen), findsOneWidget);
   });
 

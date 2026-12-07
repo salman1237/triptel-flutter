@@ -11,6 +11,7 @@ import '../features/catalog/presentation/browse_screen.dart';
 import '../features/catalog/presentation/destination_plans_screen.dart';
 import '../features/catalog/presentation/home_screen.dart';
 import '../features/checkout/presentation/checkout_review_screen.dart';
+import '../features/compatibility/presentation/compatibility_intro_screen.dart';
 import '../features/compatibility/presentation/compatibility_result_screen.dart';
 import '../features/adapter/application/activation_code.dart';
 import '../features/adapter/presentation/activation_input_screen.dart';
@@ -84,8 +85,12 @@ final appRouter = GoRouter(
     GoRoute(
         path: '/suspended',
         builder: (context, state) => const SuspendedScreen()),
+    // FR-R19: the intro (p20); "Check My Device" opens FR-951's result.
     GoRoute(
         path: '/compatibility',
+        builder: (context, state) => const CompatibilityIntroScreen()),
+    GoRoute(
+        path: '/compatibility/result',
         builder: (context, state) => const CompatibilityResultScreen()),
     GoRoute(
         path: '/compatibility/devices',

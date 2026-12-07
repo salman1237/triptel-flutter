@@ -1,6 +1,14 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R19 device compatibility: intro in front of the check
+- `/compatibility` is now p20's intro. FR-951's result moved to
+  `/compatibility/result`, behind "Check My Device". Only the Support tile
+  linked to `/compatibility` (other screens link the device list), so no
+  caller lost a direct path. FR-953's test follows tile → intro → check.
+- p20's "Use a Triptel eSIM Adapter" row is omitted: adapter features are
+  rested (user, 2026-12-07).
+
 ## 2026-12-07 — FR-R18 troubleshooting: only existing fixes
 - **Steps are per platform** (`troubleshootingIssues(GuidePlatform)`, the
   device's own by default, as in FR-R11's guide). The first cut showed
