@@ -64,7 +64,10 @@ class _DestinationPlansScreenState
               onContinue: () => context.push(
                 '/checkout/review',
                 extra: CheckoutReviewArgs(
-                    product: product, countryName: value.country.nameEn),
+                  product: product,
+                  countryName: value.country.nameEn,
+                  flagUrl: value.country.flagUrl,
+                ),
               ),
             ),
           ),

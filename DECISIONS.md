@@ -1,6 +1,25 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R08 checkout: inline "Pay with", wallet preselected, one payment per tap
+- **The method choice is inline (p05), not FR-305's sheet.** The rule is
+  unchanged: Wallet is selectable only when DEFAULT+REWARD covers the total.
+  Its row shows "Balance · After", or "not enough for this order".
+- **Wallet is preselected when it covers the total.** Previously it took an
+  explicit pick in the sheet. Paying from the wallet is now one tap on
+  "Pay {total}", so the checks below exist to make that one tap safe.
+- **Pay uses exactly what was shown at tap time.** The method is captured
+  before the first await. Pay stays disabled while a signed-in balance is
+  still loading, so the default can't flip from ShurjoPay to Wallet under a
+  tap. The first tap locks out any second tap until the attempt ends. The
+  reviewer reproduced a wrong-method payment and a double wallet charge on
+  the first version; both now have regression tests.
+- **Wallet is re-checked on a fresh `GET /wallets/me` before charging.** A
+  balance that has dropped, or one that can't be read, charges nothing and
+  says which of the two happened. The cached balance is refreshed when
+  checkout opens and after a wallet order.
+- Revisit if: users want a confirmation step for wallet payments.
+
 ## 2026-12-07 — FR-R07 package details: Recommended chip, supplier titles, no hotspot
 - **"Recommended" stays, but only for real data.** The 2026-12-07 screenbook
   entry below rules out a "Recommended" *badge* as decoration. FR-R07 shows

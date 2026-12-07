@@ -11,12 +11,16 @@ class StickyTotalBar extends StatelessWidget {
     required this.ctaLabel,
     this.savingsText,
     this.onPressed,
+    this.ctaKey,
   });
 
   final String totalText;
   final String ctaLabel;
   final String? savingsText;
   final VoidCallback? onPressed;
+
+  /// Key for the CTA button itself (tests/automation tap it directly).
+  final Key? ctaKey;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,8 @@ class StickyTotalBar extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: PillButton(label: ctaLabel, onPressed: onPressed),
+              child: PillButton(
+                  key: ctaKey, label: ctaLabel, onPressed: onPressed),
             ),
           ],
         ),

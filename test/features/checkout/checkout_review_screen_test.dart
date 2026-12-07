@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:triptel/core/money/currency_providers.dart';
 import 'package:triptel/core/money/money.dart';
 import 'package:triptel/core/network/api_exception.dart';
+import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/auth/application/auth_providers.dart';
 import 'package:triptel/features/auth/application/auth_state.dart';
 import 'package:triptel/features/auth/data/models/auth_token.dart';
@@ -109,6 +112,65 @@ class _FakeWalletsApi implements WalletsApi {
     required String transactionId,
   }) =>
       throw UnimplementedError();
+}
+
+/// Returns each list in turn on successive `getMyWallets` calls (the last
+/// one repeats) -- a balance that changes between display and payment.
+/// Every `getMyWallets` waits for the test to complete it.
+class _GatedWalletsApi extends _FakeWalletsApi {
+  _GatedWalletsApi() : super(const []);
+  final calls = <Completer<List<Wallet>>>[];
+
+  @override
+  Future<List<Wallet>> getMyWallets() {
+    final c = Completer<List<Wallet>>();
+    calls.add(c);
+    return c.future;
+  }
+}
+
+class _CountingOrdersApi extends _FakeOrdersApi {
+  var checkoutCalls = 0;
+
+  @override
+  Future<Order> checkout({required String productId, String? discountCode}) {
+    checkoutCalls++;
+    return super.checkout(productId: productId, discountCode: discountCode);
+  }
+}
+
+/// First call returns [first]; every later call throws.
+class _ThenThrowingWalletsApi extends _FakeWalletsApi {
+  _ThenThrowingWalletsApi(this.first) : super(const []);
+  final List<Wallet> first;
+  var _calls = 0;
+
+  @override
+  Future<List<Wallet>> getMyWallets() async {
+    if (_calls++ == 0) return first;
+    throw const ApiException(statusCode: null, message: 'Network error');
+  }
+}
+
+class _GatedPreviewDiscountsApi implements DiscountsApi {
+  final previewGate = Completer<DiscountPreviewResult>();
+  @override
+  Future<DiscountCheckResult> check(String code) async =>
+      const DiscountCheckResult(
+          valid: true, code: 'WELCOME', discountType: 'PERCENT', value: '10');
+  @override
+  Future<DiscountPreviewResult> preview(String code, String productId) =>
+      previewGate.future;
+}
+
+class _SequenceWalletsApi extends _FakeWalletsApi {
+  _SequenceWalletsApi(this._sequence) : super(const []);
+  final List<List<Wallet>> _sequence;
+  var _calls = 0;
+
+  @override
+  Future<List<Wallet>> getMyWallets() async =>
+      _sequence[(_calls++).clamp(0, _sequence.length - 1)];
 }
 
 Order _order(String status, {EsimProfile? esimProfile}) => Order(
@@ -251,6 +313,17 @@ GoRouter _testRouter([String? initialDiscountCode]) => GoRouter(routes: [
         builder: (context, state) => const Scaffold(body: Text('Login screen')),
       ),
     ]);
+
+Finder get _pay => find.byKey(const ValueKey('checkout-pay-button'));
+
+/// "Pay with" rows sit below the 800x600 test viewport -- scroll first.
+Future<void> _pickMethod(WidgetTester tester, String key) async {
+  final row = find.byKey(ValueKey(key));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
 
 Future<void> _openSheetAndApply(WidgetTester tester, String code) async {
   await tester.tap(find.byKey(const ValueKey('voucher-row')));
@@ -408,13 +481,13 @@ void main() {
   });
 
   testWidgets(
-      'FR-106: tapping "Continue to payment" as a guest persists the '
+      'FR-106: tapping "Pay" as a guest persists the '
       'pending purchase and sends them to login instead of attempting the '
       'real (auth-gated) checkout', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Continue to payment'));
+    await tester.tap(_pay);
     await tester.pumpAndSettle();
 
     expect(find.text('Login screen'), findsOneWidget);
@@ -429,7 +502,7 @@ void main() {
 
   group('FR-304: authoritative re-check before charging', () {
     testWidgets(
-        'no discount applied: Continue to payment skips the authoritative '
+        'no discount applied: Pay skips the authoritative '
         'check entirely and still runs the real checkout', (tester) async {
       await tester.pumpWidget(_app(
           authState: const AuthAuthenticated(
@@ -437,7 +510,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -461,7 +534,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openSheetAndApply(tester, 'WELCOME');
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pumpAndSettle();
 
       expect(find.text('Login screen'), findsOneWidget);
@@ -494,7 +567,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openSheetAndApply(tester, 'WELCOME');
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
@@ -523,7 +596,7 @@ void main() {
       await _openSheetAndApply(tester, 'WELCOME');
       expect(find.byKey(const ValueKey('discount-row')), findsOneWidget);
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 750));
 
@@ -552,7 +625,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openSheetAndApply(tester, 'WELCOME');
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump();
       await tester.pump();
 
@@ -568,10 +641,11 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      // A guest gets no wallet row at all (FR-106: login comes first).
+      expect(find.byKey(const ValueKey('pay-method-wallet')), findsNothing);
+      await tester.tap(_pay);
       await tester.pumpAndSettle();
 
-      expect(find.text('Choose payment method'), findsNothing);
       expect(find.text('Login screen'), findsOneWidget);
       expect(find.textContaining('ORD-TEST-1'), findsNothing);
     });
@@ -588,18 +662,18 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Choose payment method'), findsNothing);
+      expect(find.textContaining('not enough for this order'), findsOneWidget);
       expect(find.textContaining('ORD-TEST-1'), findsOneWidget);
     });
 
     testWidgets(
-        'signed in and the wallet (DEFAULT+REWARD) fully covers the total: '
-        'shows the real payment method sheet with the real balance',
+        'FR-R08: signed in and the wallet (DEFAULT+REWARD) fully covers the '
+        'total: "Pay with" shows the real balance, Wallet preselected',
         (tester) async {
       await tester.pumpWidget(_app(
         authState: const AuthAuthenticated(_signedInToken),
@@ -612,15 +686,22 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Choose payment method'), findsOneWidget);
-      expect(find.text('Wallet'), findsOneWidget);
+      final wallet = find.byKey(const ValueKey('pay-method-wallet'));
+      expect(find.descendant(of: wallet, matching: find.text('Triptel Wallet')),
+          findsOneWidget);
       // Spendable = DEFAULT(4.00) + REWARD(2.00) = 6.00; COMMISSION ignored.
-      // After paying the 5.00 total: 1.00 left.
-      expect(find.text('Balance €6.00 · After: €1.00'), findsOneWidget);
-      expect(find.text('ShurjoPay'), findsOneWidget);
+      // FR-305: balance & balance after (6.00 - 5.00 total).
+      expect(
+          find.descendant(
+              of: wallet, matching: find.text('Balance: €6.00 · After: €1.00')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: wallet, matching: find.byIcon(Icons.radio_button_checked)),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('pay-method-shurjopay')), findsOneWidget);
+      expect(find.text('Pay €5.00'), findsOneWidget);
     });
 
     testWidgets(
@@ -635,9 +716,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -669,10 +748,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      expect(find.text('Balance unavailable'), findsOneWidget);
+      await tester.tap(_pay);
       await tester.pumpAndSettle();
 
-      expect(find.text('Choose payment method'), findsNothing);
       expect(ordersApi.initiateShurjoPayCalls, 1);
       expect(find.textContaining('ORD-TEST-1'), findsOneWidget);
     });
@@ -691,9 +770,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -714,9 +791,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -738,9 +813,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       // Every poll keeps returning PROCESSING, so this drains the full
       // schedule (API.md §6's real timing) before the final snack appears.
@@ -771,9 +844,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -783,10 +854,12 @@ void main() {
     });
 
     testWidgets(
-        'selecting ShurjoPay in the sheet now runs the real FR-307 '
+        'picking ShurjoPay in "Pay with" runs the real FR-307 '
         'checkout instead of the old "coming soon" placeholder',
         (tester) async {
+      final ordersApi = _FakeOrdersApi();
       await tester.pumpWidget(_app(
+        ordersApi: ordersApi,
         authState: const AuthAuthenticated(_signedInToken),
         wallets: const [
           Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false),
@@ -796,13 +869,13 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ShurjoPay'));
+      await _pickMethod(tester, 'pay-method-shurjopay');
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
 
+      expect(ordersApi.initiateShurjoPayCalls, 1);
       expect(find.textContaining('coming soon'), findsNothing);
       expect(find.textContaining('ORD-TEST-1'), findsOneWidget);
     });
@@ -825,12 +898,12 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Choose payment method'), findsNothing);
+      expect(find.textContaining('not enough for this order'), findsOneWidget);
       expect(ordersApi.initiateShurjoPayCalls, 1);
       expect(find.textContaining('ORD-TEST-1'), findsOneWidget);
       expect(find.textContaining('eSIM is ready'), findsOneWidget);
@@ -850,7 +923,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pumpAndSettle();
 
       expect(ordersApi.initiateShurjoPayCalls, 1);
@@ -878,7 +951,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -902,7 +975,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -982,9 +1055,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -1011,9 +1082,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -1043,9 +1112,7 @@ void main() {
         ));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Continue to payment'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Wallet'));
+        await tester.tap(_pay);
         await tester.pump(const Duration(milliseconds: 300));
         // Every poll keeps returning the same non-terminal status, so this
         // drains the full schedule (API.md section 6's real timing) before
@@ -1082,9 +1149,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -1110,7 +1175,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -1132,9 +1197,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Continue to payment'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Wallet'));
+      await tester.tap(_pay);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump();
@@ -1167,11 +1230,351 @@ void main() {
       ));
       await tester.pump();
 
-      await tester.tap(find.text('Continue to payment'));
+      await tester.tap(_pay);
       await tester.pumpAndSettle();
 
       expect(ordersApi.initiateShurjoPayCalls, 0);
       expect(find.text('Login screen'), findsOneWidget);
+    });
+  });
+
+  group('FR-R08: checkout v2 layout + inline "Pay with"', () {
+    testWidgets(
+        'order summary, Total in the display currency, voucher row, '
+        'secure-payment footer, and a "Pay {total}" CTA', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('checkout-product-card')), findsOneWidget);
+      expect(find.text('Order summary'), findsOneWidget);
+      expect(find.text('Package price'), findsOneWidget);
+      expect(find.text('Total (EUR)'), findsOneWidget);
+      expect(find.text('Pay with'), findsOneWidget);
+      expect(find.text('Secure payment by Triptel'), findsOneWidget);
+      expect(find.text('Pay €5.00'), findsOneWidget);
+    });
+
+    testWidgets(
+        "a wallet that doesn't cover the total can't be picked -- "
+        'ShurjoPay stays selected', (tester) async {
+      await tester.pumpWidget(_app(
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(100), isFrozen: false),
+        ],
+      ));
+      await tester.pumpAndSettle();
+
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('pay-method-wallet')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pay-method-wallet')),
+          warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('pay-method-shurjopay')),
+              matching: find.byIcon(Icons.radio_button_checked)),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'switching to ShurjoPay when the wallet covers pays with ShurjoPay, '
+        'never the wallet', (tester) async {
+      final ordersApi = _FakeOrdersApi(pollStatuses: const ['COMPLETED']);
+      await tester.pumpWidget(_app(
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false),
+        ],
+        ordersApi: ordersApi,
+      ));
+      await tester.pumpAndSettle();
+
+      await _pickMethod(tester, 'pay-method-shurjopay');
+      await tester.tap(_pay);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+
+      expect(ordersApi.initiateShurjoPayCalls, 1);
+    });
+
+    testWidgets(
+        'a wallet balance that dropped since it was shown stops the '
+        'payment with a message -- no order is placed', (tester) async {
+      final ordersApi = _FakeOrdersApi();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
+          currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
+          authNotifierProvider.overrideWith(
+              () => _FixedAuth(const AuthAuthenticated(_signedInToken))),
+          walletsApiProvider.overrideWithValue(_SequenceWalletsApi(const [
+            [
+              Wallet(
+                  walletType: 'DEFAULT', balance: Money(1000), isFrozen: false)
+            ],
+            [
+              Wallet(
+                  walletType: 'DEFAULT', balance: Money(100), isFrozen: false)
+            ],
+          ])),
+          ordersApiProvider.overrideWithValue(ordersApi),
+        ],
+        child: const MaterialApp(
+          home: CheckoutReviewScreen(
+            args: CheckoutReviewArgs(product: _product, countryName: 'Japan'),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Balance: €10.00 · After: €5.00'), findsOneWidget);
+
+      await tester.tap(_pay);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.textContaining("doesn't cover this order"), findsOneWidget);
+      expect(ordersApi.initiateShurjoPayCalls, 0);
+      expect(find.textContaining('ORD-TEST-1'), findsNothing);
+    });
+  });
+
+  group('FR-R08 review: no wrong-method or double payment', () {
+    Widget gatedApp(_GatedWalletsApi wallets, _CountingOrdersApi orders) =>
+        ProviderScope(
+          overrides: [
+            selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
+            currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
+            authNotifierProvider.overrideWith(
+                () => _FixedAuth(const AuthAuthenticated(_signedInToken))),
+            walletsApiProvider.overrideWithValue(wallets),
+            ordersApiProvider.overrideWithValue(orders),
+            shurjoPayLauncherProvider.overrideWithValue((context, url) async =>
+                const ShurjoPayCallback(orderId: 'order-1', failed: false)),
+            orderStatusLauncherProvider.overrideWithValue(
+                (context, api, orderId) => pollOrderUntilDone(api, orderId)),
+          ],
+          child: const MaterialApp(
+            home: CheckoutReviewScreen(
+              args: CheckoutReviewArgs(product: _product, countryName: 'Japan'),
+            ),
+          ),
+        );
+
+    PillButton payButton(WidgetTester tester) =>
+        tester.widget<PillButton>(_pay);
+
+    testWidgets(
+        'a balance refresh landing during the discount preview cannot '
+        'switch a ShurjoPay tap to a wallet charge', (tester) async {
+      final wallets = _GatedWalletsApi();
+      final orders = _CountingOrdersApi();
+      final discounts = _GatedPreviewDiscountsApi();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
+          currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
+          authNotifierProvider.overrideWith(
+              () => _FixedAuth(const AuthAuthenticated(_signedInToken))),
+          walletsApiProvider.overrideWithValue(wallets),
+          ordersApiProvider.overrideWithValue(orders),
+          discountsApiProvider.overrideWithValue(discounts),
+          shurjoPayLauncherProvider.overrideWithValue((context, url) async =>
+              const ShurjoPayCallback(orderId: 'order-1', failed: false)),
+          orderStatusLauncherProvider.overrideWithValue(
+              (context, api, orderId) => pollOrderUntilDone(api, orderId)),
+        ],
+        child: const MaterialApp(
+          home: CheckoutReviewScreen(
+            args: CheckoutReviewArgs(
+                product: _product,
+                countryName: 'Japan',
+                initialDiscountCode: 'WELCOME'),
+          ),
+        ),
+      ));
+      const poor = [
+        Wallet(walletType: 'DEFAULT', balance: Money(100), isFrozen: false)
+      ];
+      const rich = [
+        Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false)
+      ];
+      await tester.pump();
+      await tester.pump();
+      for (final c in [...wallets.calls]) {
+        c.complete(poor);
+      }
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('discount-row')), findsOneWidget);
+      expect(find.textContaining('not enough for this order'), findsOneWidget);
+
+      // Background refresh with a cached value (as the open-time invalidate does).
+      ProviderScope.containerOf(
+              tester.element(find.byType(CheckoutReviewScreen)))
+          .invalidate(myWalletsProvider);
+      await tester.pump();
+
+      await tester.tap(_pay); // ShurjoPay is the method shown
+      await tester.pump();
+      for (final c in wallets.calls.where((c) => !c.isCompleted)) {
+        c.complete(rich);
+      }
+      await tester.pump();
+      await tester.pump(); // "Pay with" now shows Wallet
+      discounts.previewGate
+          .complete(const DiscountPreviewResult(valid: true, code: 'WELCOME'));
+      await tester.pump();
+      await tester.pump();
+      for (final c in wallets.calls.where((c) => !c.isCompleted)) {
+        c.complete(rich);
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+
+      expect(orders.checkoutCalls, 0);
+      expect(orders.initiateShurjoPayCalls, 1);
+    });
+
+    testWidgets(
+        'Pay is disabled while a signed-in balance is still loading, so the '
+        'shown method can\'t flip under a tap', (tester) async {
+      final wallets = _GatedWalletsApi();
+      final orders = _CountingOrdersApi();
+      await tester.pumpWidget(gatedApp(wallets, orders));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Checking balance…'), findsOneWidget);
+      expect(payButton(tester).onPressed, isNull);
+      await tester.tap(_pay, warnIfMissed: false);
+      await tester.pump();
+      expect(orders.checkoutCalls, 0);
+      expect(orders.initiateShurjoPayCalls, 0);
+
+      for (final c in wallets.calls) {
+        c.complete(const [
+          Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false)
+        ]);
+      }
+      await tester.pump();
+      await tester.pump();
+      expect(payButton(tester).onPressed, isNotNull);
+    });
+
+    testWidgets(
+        'a double tap on Pay starts exactly one wallet payment, even while '
+        'the fresh balance check is slow', (tester) async {
+      final wallets = _GatedWalletsApi();
+      final orders = _CountingOrdersApi();
+      await tester.pumpWidget(gatedApp(wallets, orders));
+      await tester.pump();
+      const rich = [
+        Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false)
+      ];
+      for (final c in [...wallets.calls]) {
+        c.complete(rich);
+      }
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Pay €5.00'), findsOneWidget);
+
+      await tester.tap(_pay);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.tap(_pay, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      for (final c in wallets.calls.where((c) => !c.isCompleted)) {
+        c.complete(rich);
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(orders.checkoutCalls, 1);
+      expect(orders.initiateShurjoPayCalls, 0);
+    });
+
+    testWidgets('a double tap starts exactly one ShurjoPay payment',
+        (tester) async {
+      final orders = _CountingOrdersApi();
+      await tester.pumpWidget(_app(
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(100), isFrozen: false),
+        ],
+        ordersApi: orders,
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(_pay);
+      await tester.tap(_pay, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(orders.initiateShurjoPayCalls, 1);
+    });
+
+    testWidgets(
+        'coverage is judged on the discounted total, not the list price',
+        (tester) async {
+      // €4.60 wallet: short of the €5.00 price, enough for €4.50 after 10%.
+      await tester.pumpWidget(_app(
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(460), isFrozen: false),
+        ],
+        discountResult: const DiscountCheckResult(
+          valid: true,
+          code: 'WELCOME',
+          discountType: 'PERCENT',
+          value: '10',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('not enough for this order'), findsOneWidget);
+
+      await _openSheetAndApply(tester, 'WELCOME');
+      expect(find.text('Balance: €4.60 · After: €0.10'), findsOneWidget);
+    });
+
+    testWidgets(
+        "a failed fresh balance check says so -- it isn't reported as a "
+        'low balance, and nothing is charged', (tester) async {
+      final orders = _CountingOrdersApi();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
+          currencyPreferenceProvider.overrideWith(() => _FixedCurrency()),
+          authNotifierProvider.overrideWith(
+              () => _FixedAuth(const AuthAuthenticated(_signedInToken))),
+          walletsApiProvider.overrideWithValue(_ThenThrowingWalletsApi(const [
+            Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false)
+          ])),
+          ordersApiProvider.overrideWithValue(orders),
+        ],
+        child: const MaterialApp(
+          home: CheckoutReviewScreen(
+            args: CheckoutReviewArgs(product: _product, countryName: 'Japan'),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Balance: €10.00'), findsOneWidget);
+
+      await tester.tap(_pay);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.textContaining("couldn't check your wallet balance"),
+          findsOneWidget);
+      expect(find.textContaining("doesn't cover"), findsNothing);
+      expect(orders.checkoutCalls, 0);
+      expect(orders.initiateShurjoPayCalls, 0);
     });
   });
 }

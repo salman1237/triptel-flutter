@@ -373,6 +373,13 @@ void main() {
 
     expect(find.byType(CheckoutReviewScreen), findsOneWidget);
     expect(find.text('Japan 3.0GB 7Days'), findsOneWidget);
+    // FR-R08's product card flag comes from this destination.
+    expect(
+        tester
+            .widget<CheckoutReviewScreen>(find.byType(CheckoutReviewScreen))
+            .args
+            .flagUrl,
+        'https://flagcdn.com/w80/jp.png');
   });
 
   testWidgets(
