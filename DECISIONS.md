@@ -1,6 +1,58 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R21 chat v2: only real states, only real promises
+- **Header mode comes from `ai_enabled`** (now parsed on `SupportTicket`):
+  true → "AI Assistant • Online", false → "Human Support" plus the banner,
+  absent → no mode claimed. Compose-first shows the AI mode because a new
+  ticket starts with `ai_enabled = true` (backend model default).
+- **The mode follows the server without polling.** A live STAFF message
+  means a person has the chat: the backend turns `ai_enabled` off in the
+  same transaction (support_svc.post_message), so the header, banner and
+  menu flip with no refetch (FR-C902's "no refetch per message" holds). A
+  live-staff override lasts only until a refetch includes that message, so
+  a staff hand-back to the AI (FR-C511) shows as AI again. A
+  live AI message triggers one ticket refetch, because it may be the AI's
+  handoff, which turns `ai_enabled` off and isn't carried on the socket.
+  (Reviewer caught the first cut staying "AI Assistant • Online" after a
+  handoff.)
+- **"Talk to a human" sends one real message on its own**:
+  `humanHandoverMessage` ("I'd like to talk to a human agent."), after the
+  p30 confirmation, through `_send(..., withExtras: false)`. It never
+  carries a pending photo or share and never touches the composer, so
+  nothing the customer was writing is lost or sent. A failure shows the
+  error and the menu offers it again. p30's "Usually available in under 1
+  minute" is dropped (no such guarantee). There is no client-side
+  "connected" state.
+- **Device finding: the beta test account is staff.** A live message sent
+  from it on 2026-12-07 came back `is_staff` (left side, "Support") and the
+  backend flipped that test ticket's `ai_enabled` off: first staff message,
+  support_svc.post_message. The app showed that truthfully ("Human Support",
+  banner, no menu). So customer-side bubbles and AI package cards can't be
+  shown on device from this account. Widget tests cover them (bubble colour
+  and time keys, Buy Now with no badge). Real customers aren't staff.
+- **Composer**: share moved inside the field (suffix icon, same key) and
+  the field became a 24-radius rounded rect. On the device at a large font,
+  attach + share + send squeezed the field to ~45 % width, and a 999 pill
+  turned into an oval once the text wrapped.
+- **Known limits, accepted:** compose-first says "AI Assistant • Online"
+  because new tickets start with `ai_enabled = true` and the AI is live on
+  beta (API.md). That would overstate things if the backend's Azure config
+  were missing. The FR's banner copy ("You're now chatting with a real
+  support agent.") appears as soon as the AI hands off, before a person
+  has written.
+- **Quick replies (p26) are sent verbatim and alone** (same `_send`
+  path; the customer's typed text stays). All six are topics the backend
+  assistant handles or hands off (refunds go to a person).
+- **The customer's own bubbles carry no "You" label** (p23); support
+  bubbles keep the author and the AI badge. The time stays as date + time,
+  because threads span days.
+- **Package cards (p27)**: price as a headline and a filled "Buy Now", with
+  no "Recommended" badge (the API doesn't mark one). The FR-C907
+  behaviour is unchanged.
+- Kept from before: the subject/reference/status header (a ticket is still
+  a ticket), share, attachments, Close.
+
 ## 2026-12-07 — FR-R20 contact support: the agent card prefills, never sends
 - **"Chat with a Support Agent" opens the usual chat with "I'd like to talk
   to a human agent." in the message box**: `openSupportChat(draft:)` →

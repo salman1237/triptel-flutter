@@ -221,7 +221,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('contact-agent-card')));
     await tester.pumpAndSettle();
-    expect(find.text('guest-chat draft=$askForAgentDraft'), findsOneWidget);
+    expect(find.text("guest-chat draft=I'd like to talk to a human agent."),
+        findsOneWidget);
   });
 
   testWidgets('FR-R20: signed in, the agent card carries the draft too',
@@ -235,6 +236,7 @@ void main() {
     await tester.runAsync(() => container.read(authNotifierProvider.future));
     await tester.tap(find.byKey(const ValueKey('contact-agent-card')));
     await tester.pumpAndSettle();
-    expect(find.text('chat draft=$askForAgentDraft'), findsOneWidget);
+    expect(find.text("chat draft=I'd like to talk to a human agent."),
+        findsOneWidget);
   });
 }

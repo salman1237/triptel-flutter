@@ -20,6 +20,7 @@ class SupportTicket {
     this.resolvedAt,
     this.closedAt,
     this.messages,
+    this.aiEnabled,
   });
 
   final String id;
@@ -33,6 +34,11 @@ class SupportTicket {
   final DateTime? resolvedAt;
   final DateTime? closedAt;
   final List<SupportMessage>? messages;
+
+  /// FR-R21: `ai_enabled` (API.md section 12) -- true while the AI
+  /// assistant answers, false once a person has taken over. Null when the
+  /// response doesn't carry it: the UI then claims neither mode.
+  final bool? aiEnabled;
 
   factory SupportTicket.fromJson(Map<String, dynamic> json) => SupportTicket(
         id: json['id'] as String,
@@ -59,5 +65,6 @@ class SupportTicket {
                 for (final m in json['messages'] as List)
                   SupportMessage.fromJson(m as Map<String, dynamic>),
               ],
+        aiEnabled: json['ai_enabled'] as bool?,
       );
 }

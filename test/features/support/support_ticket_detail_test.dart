@@ -37,4 +37,19 @@ void main() {
 
     expect(ticket.messages, isNull);
   });
+
+  test('FR-R21: ai_enabled is read when present, null when absent', () {
+    Map<String, dynamic> base() => {
+          'id': 't1',
+          'reference': 'TKT-1',
+          'subject': 's',
+          'category': 'OTHER',
+          'status': 'OPEN',
+        };
+    expect(SupportTicket.fromJson({...base(), 'ai_enabled': true}).aiEnabled,
+        isTrue);
+    expect(SupportTicket.fromJson({...base(), 'ai_enabled': false}).aiEnabled,
+        isFalse);
+    expect(SupportTicket.fromJson(base()).aiEnabled, isNull);
+  });
 }

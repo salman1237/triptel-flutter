@@ -9,11 +9,12 @@ import '../../bootstrap/application/bootstrap_providers.dart';
 import '../../bootstrap/data/models/public_settings.dart';
 import '../application/contact_shortcuts.dart';
 import '../application/open_support_chat.dart';
+import 'chat_v2_widgets.dart';
 
-/// What the agent card puts in the chat's message box. The backend's AI
-/// guardrail hands off to a person when the customer asks for one
-/// (`ai_svc.py` HAND OFF rules) -- the customer sends it, nothing is faked.
-const askForAgentDraft = "I'd like to talk to a human agent.";
+/// What the agent card puts in the chat's message box -- the same request
+/// FR-R21's handover dialog sends ([humanHandoverMessage]); the customer
+/// sends it here, nothing is faked.
+const askForAgentDraft = humanHandoverMessage;
 
 /// FR-R20 (screenbook p22): Contact Support. Two chat options (the AI
 /// assistant, or the same chat asking for a person) and "Other ways to

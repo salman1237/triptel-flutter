@@ -335,4 +335,120 @@ void main() {
     await tester.pumpAndSettle();
     expect(sentTyping(), isTrue);
   });
+
+  group('FR-R21: the chat mode follows the server', () {
+    SupportTicket aiTicket(bool ai) => SupportTicket(
+          id: _ticketId,
+          reference: 'TKT-LIVE-1',
+          subject: 'Live',
+          category: 'ESIM',
+          status: 'OPEN',
+          messages: const [],
+          aiEnabled: ai,
+        );
+
+    testWidgets(
+        'a live staff message means a person has the chat -- no refetch '
+        'needed', (tester) async {
+      final api = _FakeSupportApi(aiTicket(true));
+      final connection = _FakeConnection();
+      await tester.pumpWidget(_app(api, (_) => connection));
+      await tester.pumpAndSettle();
+      expect(find.text('AI Assistant • Online'), findsOneWidget);
+      final calls = api.getTicketCalls;
+
+      connection.emit({
+        'type': 'message',
+        'message': {
+          'id': 'staff-1',
+          'body': 'Hi, Rahim here.',
+          'is_staff': true,
+          'sender_type': 'STAFF',
+          'author': 'Rahim',
+          'created_at': '2026-12-07T10:00:00Z',
+          'attachments': [],
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Human Support'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-human-banner')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
+      expect(api.getTicketCalls, calls);
+    });
+
+    testWidgets('a live AI message (a handoff) refetches the real mode',
+        (tester) async {
+      final api = _FakeSupportApi(aiTicket(true));
+      final connection = _FakeConnection();
+      await tester.pumpWidget(_app(api, (_) => connection));
+      await tester.pumpAndSettle();
+      final calls = api.getTicketCalls;
+
+      api.ticket = aiTicket(false); // the server turned the AI off
+      connection.emit({
+        'type': 'message',
+        'message': {
+          'id': 'ai-1',
+          'body': 'Thanks for reaching out - a team member will take it '
+              'from here.',
+          'is_staff': false,
+          'sender_type': 'AI',
+          'author': 'AI Assistant',
+          'created_at': '2026-12-07T10:00:00Z',
+          'attachments': [],
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(api.getTicketCalls, calls + 1);
+      expect(find.text('Human Support'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-human-banner')), findsOneWidget);
+    });
+
+    testWidgets(
+        'once a refetch includes the staff message, the server value rules '
+        '(a hand-back to the AI shows as AI again)', (tester) async {
+      final api = _FakeSupportApi(aiTicket(true));
+      final connection = _FakeConnection();
+      await tester.pumpWidget(_app(api, (_) => connection));
+      await tester.pumpAndSettle();
+      final staff = {
+        'id': 'staff-1',
+        'body': 'Handing you back to the assistant.',
+        'is_staff': true,
+        'sender_type': 'STAFF',
+        'author': 'Rahim',
+        'created_at': '2026-12-07T10:00:00Z',
+        'attachments': [],
+      };
+      connection.emit({'type': 'message', 'message': staff});
+      await tester.pumpAndSettle();
+      expect(find.text('Human Support'), findsOneWidget);
+
+      // Staff handed back (FR-C511): the server says AI again, and the
+      // refetched thread now contains that staff message.
+      api.ticket = SupportTicket(
+        id: _ticketId,
+        reference: 'TKT-LIVE-1',
+        subject: 'Live',
+        category: 'ESIM',
+        status: 'OPEN',
+        messages: [SupportMessage.fromJson(staff)],
+        aiEnabled: true,
+      );
+      connection.emit({
+        'type': 'message',
+        'message': {
+          'id': 'ai-2',
+          'body': "I'm back -- how can I help?",
+          'is_staff': false,
+          'sender_type': 'AI',
+          'author': 'AI Assistant',
+          'created_at': '2026-12-07T10:05:00Z',
+          'attachments': [],
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('AI Assistant • Online'), findsOneWidget);
+    });
+  });
 }

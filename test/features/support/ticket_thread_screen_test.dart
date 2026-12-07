@@ -16,6 +16,7 @@ import 'package:triptel/features/support/data/models/support_category.dart';
 import 'package:triptel/features/support/data/models/support_message.dart';
 import 'package:triptel/features/support/data/models/support_ticket.dart';
 import 'package:triptel/features/support/data/support_api.dart';
+import 'package:triptel/features/support/presentation/chat_v2_widgets.dart';
 import 'package:triptel/features/support/presentation/ticket_thread_screen.dart';
 import 'package:triptel/core/money/money.dart';
 import 'package:triptel/features/catalog/application/catalog_providers.dart';
@@ -394,8 +395,21 @@ void main() {
 
     expect(find.text('It stopped working after I landed.'), findsOneWidget);
     expect(find.text('Can you share the error you see?'), findsOneWidget);
-    expect(find.text('You'), findsOneWidget);
+    // FR-R21 (p23): the customer's own bubbles carry no name; support's do.
+    expect(find.text('You'), findsNothing);
     expect(find.text('Support'), findsOneWidget);
+    final mine = tester.widget<Container>(
+        find.byKey(const ValueKey('ticket-message-bubble-m1')));
+    expect((mine.decoration! as BoxDecoration).color, AppColors.primary);
+    final theirs = tester.widget<Container>(
+        find.byKey(const ValueKey('ticket-message-bubble-m2')));
+    expect((theirs.decoration! as BoxDecoration).color, AppColors.surface);
+    // The time sits inside each bubble.
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('ticket-message-bubble-m1')),
+            matching: find.byKey(const ValueKey('ticket-message-time-m1'))),
+        findsOneWidget);
   });
 
   testWidgets('a RESOLVED ticket shows the resolved banner', (tester) async {
@@ -929,10 +943,12 @@ void main() {
       // Support-side alignment: the message column starts at the leading
       // edge, same as a staff reply -- not the trailing edge a CUSTOMER
       // message (is_staff: false too) would use.
-      final column = tester.widget<Column>(find.descendant(
-        of: find.byKey(const ValueKey('ticket-message-m1')),
-        matching: find.byType(Column),
-      ));
+      final column = tester.widget<Column>(find
+          .descendant(
+            of: find.byKey(const ValueKey('ticket-message-m1')),
+            matching: find.byType(Column),
+          )
+          .first); // the message's own column, not its bubble's
       expect(column.crossAxisAlignment, CrossAxisAlignment.start);
     });
 
@@ -1033,10 +1049,12 @@ void main() {
 
       expect(
           find.byKey(const ValueKey('ticket-message-ai-badge')), findsNothing);
-      final column = tester.widget<Column>(find.descendant(
-        of: find.byKey(const ValueKey('ticket-message-m1')),
-        matching: find.byType(Column),
-      ));
+      final column = tester.widget<Column>(find
+          .descendant(
+            of: find.byKey(const ValueKey('ticket-message-m1')),
+            matching: find.byType(Column),
+          )
+          .first); // the message's own column, not its bubble's
       expect(column.crossAxisAlignment, CrossAxisAlignment.end);
     });
   });
@@ -1082,6 +1100,10 @@ void main() {
       expect(find.text('Japan 5GB 30Days'), findsOneWidget);
       expect(find.byKey(const ValueKey('ticket-product-list-toggle')),
           findsNothing);
+      // FR-R21 (p27): each card has a filled Buy Now, and no "Recommended"
+      // badge -- the API doesn't mark one.
+      expect(find.text('Buy Now'), findsNWidgets(2));
+      expect(find.textContaining('Recommended'), findsNothing);
     });
 
     testWidgets(
@@ -1544,6 +1566,200 @@ void main() {
           .widget<TextField>(find.byKey(const ValueKey('ticket-reply-field')));
       expect(field.controller!.text, "I'd like to talk to a human agent.");
       expect(api.lastReplyBody, isNull); // nothing was sent
+    });
+  });
+
+  group('FR-R21: chat v2', () {
+    SupportTicket withAi(bool? ai, {String status = 'ANSWERED'}) =>
+        SupportTicket(
+          id: _ticketId,
+          reference: 'TKT-TEST-1',
+          subject: 'My eSIM is not working',
+          category: 'ESIM',
+          status: status,
+          messages: const [],
+          aiEnabled: ai,
+        );
+
+    Widget composeApp(_FakeSupportApi api) => ProviderScope(
+          overrides: [
+            supportApiProvider.overrideWithValue(api),
+            myEsimsProvider.overrideWith((ref) async => const []),
+            featuredPackagesProvider.overrideWith((ref) async => const []),
+          ],
+          child: const MaterialApp(home: TicketThreadScreen()),
+        );
+
+    testWidgets('AI on: header says "AI Assistant • Online", no banner',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: withAi(true))));
+      await tester.pumpAndSettle();
+      expect(find.text('Triptel Support'), findsOneWidget);
+      expect(find.text('AI Assistant • Online'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-human-banner')), findsNothing);
+      expect(find.byKey(const ValueKey('chat-menu')), findsOneWidget);
+    });
+
+    testWidgets(
+        'a person took over: "Human Support", the banner, no handover menu',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: withAi(false))));
+      await tester.pumpAndSettle();
+      expect(find.text('Human Support'), findsOneWidget);
+      expect(find.text("You're now chatting with a real support agent."),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
+    });
+
+    testWidgets('ai_enabled unknown: no mode is claimed', (tester) async {
+      await tester.pumpWidget(_app(_FakeSupportApi(ticket: withAi(null))));
+      await tester.pumpAndSettle();
+      expect(find.text('Triptel Support'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-header-mode')), findsNothing);
+      expect(find.byKey(const ValueKey('chat-human-banner')), findsNothing);
+    });
+
+    testWidgets('the AI welcome lists the six quick replies', (tester) async {
+      await tester.pumpWidget(composeApp(_FakeSupportApi()));
+      await tester.pumpAndSettle();
+      expect(find.text("Hi! I'm Triptel AI 👋"), findsOneWidget);
+      for (final r in aiQuickReplies) {
+        await tester.scrollUntilVisible(find.text(r.text), 80,
+            scrollable: find
+                .descendant(
+                    of: find.byKey(const ValueKey('new-chat-placeholder')),
+                    matching: find.byType(Scrollable))
+                .first);
+        expect(find.text(r.text), findsOneWidget);
+      }
+    });
+
+    testWidgets('a quick reply is sent verbatim as the first message',
+        (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-quick-reply-1')));
+      await tester.pumpAndSettle();
+      expect(api.createTicketCalls, 1);
+      expect(api.lastCreateBody, aiQuickReplies[1].text);
+    });
+
+    testWidgets(
+        'Talk to a human -> Connect sends the request alone; what was typed '
+        'stays in the box', (tester) async {
+      final api = _FakeSupportApi(ticket: withAi(true));
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'half a thought');
+
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Talk to a human'));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('chat-handover-dialog')), findsOneWidget);
+      expect(find.textContaining('under 1 minute'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('chat-handover-connect')));
+      await tester.pumpAndSettle();
+      expect(api.lastReplyBody, "I'd like to talk to a human agent.");
+      final field = tester
+          .widget<TextField>(find.byKey(const ValueKey('ticket-reply-field')));
+      expect(field.controller!.text, 'half a thought');
+    });
+
+    testWidgets('Continue with AI sends nothing', (tester) async {
+      final api = _FakeSupportApi(ticket: withAi(true));
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Talk to a human'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-handover-continue-ai')));
+      await tester.pumpAndSettle();
+      expect(api.lastReplyBody, isNull);
+    });
+
+    Future<void> openHandover(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('chat-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Talk to a human'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-handover-connect')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'the handover never carries a pending photo, which stays in the '
+        'composer', (tester) async {
+      final api = _FakeSupportApi(ticket: withAi(true));
+      await tester
+          .pumpWidget(_app(api, picker: () async => '/tmp/receipt.jpg'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.byKey(const ValueKey('ticket-reply-add-attachment-button')));
+      await tester.pumpAndSettle();
+
+      await openHandover(tester);
+      expect(api.lastReplyBody, "I'd like to talk to a human agent.");
+      expect(api.lastReplyFiles, isEmpty);
+      expect(find.byKey(const ValueKey('ticket-reply-remove-attachment-0')),
+          findsOneWidget);
+    });
+
+    testWidgets('a failed handover shows the error and touches nothing',
+        (tester) async {
+      final api = _FakeSupportApi(
+        ticket: withAi(true),
+        replyError:
+            const ApiException(statusCode: 500, message: 'Server down.'),
+      );
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'my question');
+      await openHandover(tester);
+      expect(find.text('Server down.'), findsOneWidget);
+      final field = tester
+          .widget<TextField>(find.byKey(const ValueKey('ticket-reply-field')));
+      expect(field.controller!.text, 'my question');
+      expect(find.byKey(const ValueKey('chat-menu')), findsOneWidget);
+    });
+
+    testWidgets('no handover menu on a closed ticket', (tester) async {
+      await tester.pumpWidget(
+          _app(_FakeSupportApi(ticket: withAi(true, status: 'CLOSED'))));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
+    });
+
+    testWidgets('compose-first: AI header, and the handover creates the chat',
+        (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+      expect(find.text('AI Assistant • Online'), findsOneWidget);
+      await openHandover(tester);
+      expect(api.createTicketCalls, 1);
+      expect(api.lastCreateBody, "I'd like to talk to a human agent.");
+    });
+
+    testWidgets('a quick reply goes alone and keeps what was typed',
+        (tester) async {
+      final api = _FakeSupportApi();
+      await tester.pumpWidget(composeApp(api));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('ticket-reply-field')), 'mine');
+      await tester.tap(find.byKey(const ValueKey('chat-quick-reply-0')));
+      await tester.pumpAndSettle();
+      expect(api.lastCreateBody, 'Choose a data package');
+      final field = tester
+          .widget<TextField>(find.byKey(const ValueKey('ticket-reply-field')));
+      expect(field.controller!.text, 'mine');
     });
   });
 }

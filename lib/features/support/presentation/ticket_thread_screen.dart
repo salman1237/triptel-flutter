@@ -26,6 +26,7 @@ import '../data/models/shared_order.dart';
 import '../data/models/shared_product.dart';
 import '../data/models/support_message.dart';
 import '../data/models/support_ticket.dart';
+import 'chat_v2_widgets.dart';
 
 const _maxAttachments = 5;
 
@@ -125,6 +126,18 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
           }
         });
         _scrollToBottom();
+        // FR-R21: an AI reply may be its handoff (the backend then turns
+        // `ai_enabled` off, and the socket doesn't carry it) -- one refetch
+        // keeps the header/banner/menu true. Staff messages need none: see
+        // [_effectiveAiEnabled].
+        final id = _currentTicketId;
+        if (message.senderType == 'AI' && id != null) {
+          if (widget.isGuest) {
+            ref.invalidate(supportGuestTicketProvider(id));
+          } else {
+            ref.invalidate(supportTicketProvider(id));
+          }
+        }
       case SupportSocketTyping(from: 'staff'):
         setState(() => _staffTyping = true);
         _typingClearTimer?.cancel();
@@ -210,6 +223,58 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
 
   void _clearShare() => setState(() => _pendingShare = null);
 
+  /// Sends one message with an explicit [text]. [withExtras]: include the
+  /// composer's pending files/share (the composer's own send). FR-R21's
+  /// canned messages (handover, quick replies) pass false -- they go out
+  /// alone and never touch the composer, so whatever the customer was
+  /// writing (text, photo, share) stays put. True on success.
+  Future<bool> _send(String text, {required bool withExtras}) async {
+    if (_sending) return false;
+    final ticketId = _currentTicketId;
+    final files = withExtras ? List.of(_attachmentPaths) : <String>[];
+    final share = withExtras ? _pendingShare : null;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      if (ticketId == null) {
+        await _createTicketFromFirstMessage(text, files);
+      } else if (widget.isGuest) {
+        final token = await ref.read(secureStoreProvider).readGuestToken();
+        await ref.read(supportApiProvider).replyToGuestTicket(
+              ticketId,
+              guestToken: token!,
+              body: text,
+              filePaths: files,
+              sharedProductId: share is ShareProductSelection
+                  ? share.package.productId
+                  : null,
+            );
+        ref.invalidate(supportGuestTicketProvider(ticketId));
+      } else {
+        await ref.read(supportApiProvider).replyToTicket(
+              ticketId,
+              body: text,
+              filePaths: files,
+              sharedOrderId:
+                  share is ShareOrderSelection ? share.esim.orderId : null,
+              sharedProductId: share is ShareProductSelection
+                  ? share.package.productId
+                  : null,
+            );
+        ref.invalidate(supportTicketsProvider);
+        ref.invalidate(supportTicketProvider(ticketId));
+      }
+      return true;
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+      return false;
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _reply() async {
     final ticketId = _currentTicketId;
     if (ticketId == null) {
@@ -226,53 +291,13 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       setState(() => _error = 'Write a reply first.');
       return;
     }
+    final sent = await _send(_replyController.text.trim(), withExtras: true);
+    if (!sent || !mounted) return;
+    _replyController.clear();
     setState(() {
-      _sending = true;
-      _error = null;
+      _attachmentPaths.clear();
+      _pendingShare = null;
     });
-    try {
-      if (ticketId == null) {
-        await _createTicketFromFirstMessage();
-      } else if (widget.isGuest) {
-        final share = _pendingShare;
-        final token = await ref.read(secureStoreProvider).readGuestToken();
-        await ref.read(supportApiProvider).replyToGuestTicket(
-              ticketId,
-              guestToken: token!,
-              body: _replyController.text.trim(),
-              filePaths: List.of(_attachmentPaths),
-              sharedProductId: share is ShareProductSelection
-                  ? share.package.productId
-                  : null,
-            );
-        ref.invalidate(supportGuestTicketProvider(ticketId));
-      } else {
-        final share = _pendingShare;
-        await ref.read(supportApiProvider).replyToTicket(
-              ticketId,
-              body: _replyController.text.trim(),
-              filePaths: List.of(_attachmentPaths),
-              sharedOrderId:
-                  share is ShareOrderSelection ? share.esim.orderId : null,
-              sharedProductId: share is ShareProductSelection
-                  ? share.package.productId
-                  : null,
-            );
-        ref.invalidate(supportTicketsProvider);
-        ref.invalidate(supportTicketProvider(ticketId));
-      }
-      if (!mounted) return;
-      _replyController.clear();
-      setState(() {
-        _attachmentPaths.clear();
-        _pendingShare = null;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
   }
 
   /// FR-C905: the customer's first message in compose mode creates the
@@ -283,8 +308,8 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   /// none is stored yet -- nothing is created server-side until a ticket
   /// is, API.md section 12) and persists the resulting ticket id as the
   /// one active guest conversation.
-  Future<void> _createTicketFromFirstMessage() async {
-    final text = _replyController.text.trim();
+  Future<void> _createTicketFromFirstMessage(
+      String text, List<String> files) async {
     final firstLine = text.split('\n').first.trim();
     final subject = firstLine.length >= 3
         ? (firstLine.length > 60 ? firstLine.substring(0, 60) : firstLine)
@@ -302,7 +327,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
             body: text,
             category: 'OTHER',
             guestEmail: _guestEmailController.text.trim(),
-            filePaths: List.of(_attachmentPaths),
+            filePaths: files,
           );
       await secureStore.saveGuestTicketId(created.id);
       if (!mounted) return;
@@ -314,7 +339,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
           subject: subject,
           body: text,
           category: 'OTHER',
-          filePaths: List.of(_attachmentPaths),
+          filePaths: files,
         );
     ref.invalidate(supportTicketsProvider);
     if (!mounted) return;
@@ -341,6 +366,50 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     }
   }
 
+  /// FR-R21: the chat's real mode. A live staff message means a person has
+  /// the chat -- the backend turns `ai_enabled` off in the same transaction
+  /// as a staff message (support_svc.post_message) -- so no refetch is
+  /// needed for that; otherwise the ticket's own `ai_enabled`.
+  bool? _effectiveAiEnabled(SupportTicket? ticket) {
+    final ai = ticket?.aiEnabled;
+    // Only until a refetch includes that staff message: from then on the
+    // server's own value rules (staff can hand a chat back to the AI).
+    final restIds = {for (final m in ticket?.messages ?? const []) m.id};
+    final unseenStaff =
+        _liveMessages.any((m) => m.isStaff && !restIds.contains(m.id));
+    if (ai == true && unseenStaff) return false;
+    return ai;
+  }
+
+  /// FR-R21 (p30): confirm, then send [humanHandoverMessage] on its own --
+  /// the backend AI hands off on it. The composer is left exactly as it
+  /// was; on failure the error shows and the menu offers it again.
+  Future<void> _talkToHuman() async {
+    if (_sending) return;
+    final confirmed = await showHumanHandoverDialog(context);
+    if (!confirmed || !mounted) return;
+    await _send(humanHandoverMessage, withExtras: false);
+  }
+
+  /// FR-R21 (p26): a quick reply goes out alone, verbatim.
+  void _sendQuickReply(String text) => _send(text, withExtras: false);
+
+  List<Widget> _chatActions({required bool humanAlready}) => [
+        if (!humanAlready)
+          PopupMenuButton<String>(
+            key: const ValueKey('chat-menu'),
+            tooltip: 'More',
+            onSelected: (_) => _talkToHuman(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                key: ValueKey('chat-talk-to-human'),
+                value: 'human',
+                child: Text('Talk to a human'),
+              ),
+            ],
+          ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final ticketId = _currentTicketId;
@@ -349,7 +418,12 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       // for yet.
       return TriptelScaffold(
         key: const ValueKey('ticket-thread-screen'),
-        appBar: AppBar(title: const Text('Chat with Support')),
+        // A new ticket starts with the AI on (backend default) -- FR-R21.
+        appBar: AppBar(
+          titleSpacing: 0,
+          title: const ChatHeaderTitle(aiEnabled: true),
+          actions: _chatActions(humanAlready: false),
+        ),
         scrollable: false,
         body: _NewChatCompose(
           replyController: _replyController,
@@ -360,6 +434,7 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
           onAddAttachment: _addAttachment,
           onRemoveAttachment: _removeAttachment,
           onSend: _reply,
+          onQuickReply: _sendQuickReply,
         ),
       );
     }
@@ -375,13 +450,23 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       ref.watch(supportSocketProvider(ticketId));
     }
 
+    final aiEnabled = _effectiveAiEnabled(ticketAsync.valueOrNull);
+
     return TriptelScaffold(
       key: const ValueKey('ticket-thread-screen'),
-      appBar: AppBar(title: const Text('Ticket')),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: ChatHeaderTitle(aiEnabled: aiEnabled),
+        actions: _chatActions(
+            humanAlready: aiEnabled == false ||
+                ticketAsync.valueOrNull?.status == 'CLOSED' ||
+                ticketAsync.valueOrNull == null),
+      ),
       scrollable: false,
       body: switch (ticketAsync) {
         AsyncData(:final value) => _Thread(
             ticket: value,
+            aiEnabled: aiEnabled,
             liveMessages: _liveMessages,
             staffTyping: _staffTyping,
             scrollController: _scrollController,
@@ -429,6 +514,7 @@ class _NewChatCompose extends StatelessWidget {
     required this.onAddAttachment,
     required this.onRemoveAttachment,
     required this.onSend,
+    required this.onQuickReply,
   });
 
   final TextEditingController replyController;
@@ -442,6 +528,7 @@ class _NewChatCompose extends StatelessWidget {
   final VoidCallback onAddAttachment;
   final void Function(int) onRemoveAttachment;
   final VoidCallback onSend;
+  final ValueChanged<String> onQuickReply;
 
   @override
   Widget build(BuildContext context) {
@@ -449,16 +536,9 @@ class _NewChatCompose extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Send a message to start a conversation with support.',
-                key: const ValueKey('new-chat-placeholder'),
-                textAlign: TextAlign.center,
-                style: AppTypography.body(color: AppColors.inkMuted),
-              ),
-            ),
+          child: AiWelcome(
+            enabled: !sending,
+            onQuickReply: onQuickReply,
           ),
         ),
         if (guestEmailController != null) ...[
@@ -495,35 +575,13 @@ class _NewChatCompose extends StatelessWidget {
               ],
             ),
           ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const ValueKey('ticket-reply-field'),
-                controller: replyController,
-                decoration: const InputDecoration(hintText: 'Message...'),
-                minLines: 1,
-                maxLines: 4,
-              ),
-            ),
-            if (attachmentPaths.length < _maxAttachments)
-              IconButton(
-                key: const ValueKey('ticket-reply-add-attachment-button'),
-                icon: const Icon(Icons.attach_file),
-                onPressed: onAddAttachment,
-              ),
-            IconButton(
-              key: const ValueKey('ticket-reply-send-button'),
-              icon: sending
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send),
-              onPressed: sending ? null : onSend,
-            ),
-          ],
+        ChatComposer(
+          controller: replyController,
+          hintText: 'Ask me anything',
+          sending: sending,
+          onSend: onSend,
+          onAddAttachment:
+              attachmentPaths.length < _maxAttachments ? onAddAttachment : null,
         ),
         const SizedBox(height: 12),
       ],
@@ -534,6 +592,7 @@ class _NewChatCompose extends StatelessWidget {
 class _Thread extends StatelessWidget {
   const _Thread({
     required this.ticket,
+    required this.aiEnabled,
     required this.liveMessages,
     required this.staffTyping,
     required this.scrollController,
@@ -552,6 +611,9 @@ class _Thread extends StatelessWidget {
   });
 
   final SupportTicket ticket;
+
+  /// FR-R21: the effective mode (see `_effectiveAiEnabled`).
+  final bool? aiEnabled;
   final List<SupportMessage> liveMessages;
   final bool staffTyping;
   final ScrollController scrollController;
@@ -607,6 +669,10 @@ class _Thread extends StatelessWidget {
           child: Text(ticket.reference,
               style: AppTypography.caption(color: AppColors.inkMuted)),
         ),
+        if (aiEnabled == false) ...[
+          const SizedBox(height: 12),
+          const HumanModeBanner(),
+        ],
         if (ticket.status == 'RESOLVED') ...[
           const SizedBox(height: 12),
           Container(
@@ -706,40 +772,16 @@ class _Thread extends StatelessWidget {
                 ],
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('ticket-reply-field'),
-                  controller: replyController,
-                  decoration: const InputDecoration(hintText: 'Reply...'),
-                  minLines: 1,
-                  maxLines: 4,
-                ),
-              ),
-              if (attachmentPaths.length < _maxAttachments)
-                IconButton(
-                  key: const ValueKey('ticket-reply-add-attachment-button'),
-                  icon: const Icon(Icons.attach_file),
-                  onPressed: onAddAttachment,
-                ),
-              IconButton(
-                key: const ValueKey('ticket-reply-share-button'),
-                icon: const Icon(Icons.share_outlined),
-                onPressed: pendingShare == null ? onPickShare : null,
-              ),
-              IconButton(
-                key: const ValueKey('ticket-reply-send-button'),
-                icon: sending
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.send),
-                onPressed: sending ? null : onReply,
-              ),
-            ],
+          ChatComposer(
+            controller: replyController,
+            hintText: 'Message',
+            sending: sending,
+            onSend: onReply,
+            onAddAttachment: attachmentPaths.length < _maxAttachments
+                ? onAddAttachment
+                : null,
+            showShare: true,
+            onShare: pendingShare == null ? onPickShare : null,
           ),
           if (onClose != null) ...[
             const SizedBox(height: 8),
@@ -855,53 +897,79 @@ class _MessageBubble extends ConsumerWidget {
               ),
             ),
     );
+    final time =
+        DateFormat.yMMMd().add_jm().format(message.createdAt.toLocal());
+    // FR-R21 (p23): customer bubbles filled primary on the right, support
+    // and AI light on the left, the time inside the bubble.
+    final bubble = Container(
+      key: ValueKey('ticket-message-bubble-${message.id}'),
+      constraints:
+          BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      decoration: BoxDecoration(
+        color: isSupportSide
+            ? (isAi ? AppColors.aiBubble : AppColors.surface)
+            : AppColors.primary,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(18),
+          topRight: const Radius.circular(18),
+          bottomLeft: Radius.circular(isSupportSide ? 4 : 18),
+          bottomRight: Radius.circular(isSupportSide ? 18 : 4),
+        ),
+        boxShadow: isSupportSide ? const [appCardShadow] : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(message.body,
+                style: AppTypography.body(
+                    color: isSupportSide ? AppColors.ink : AppColors.surface)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            time,
+            key: ValueKey('ticket-message-time-${message.id}'),
+            style: AppTypography.caption(
+                color: isSupportSide
+                    ? AppColors.inkMuted
+                    : AppColors.surface.withValues(alpha: 0.85)),
+          ),
+        ],
+      ),
+    );
     return Padding(
       key: ValueKey('ticket-message-${message.id}'),
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Column(
         crossAxisAlignment: align,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: isSupportSide
-                ? [
-                    avatar,
-                    const SizedBox(width: 6),
-                    Text(message.author,
-                        style:
-                            AppTypography.caption(color: AppColors.inkMuted)),
-                    if (isAi) ...[
-                      const SizedBox(width: 6),
-                      const StatusChip(
-                        key: ValueKey('ticket-message-ai-badge'),
-                        label: 'AI',
-                        tone: StatusTone.info,
-                      ),
-                    ],
-                  ]
-                : [
-                    Text(message.author,
-                        style:
-                            AppTypography.caption(color: AppColors.inkMuted)),
-                    const SizedBox(width: 6),
-                    avatar,
-                  ],
-          ),
-          const SizedBox(height: 2),
-          if (showBody)
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: isAi
-                    ? AppColors.aiBubble
-                    : (message.isStaff
-                        ? AppColors.surface
-                        : AppColors.lilac100),
-                borderRadius: BorderRadius.circular(AppRadius.smallTag),
-              ),
-              child: Text(message.body, style: AppTypography.body()),
+          // The customer's own side needs no name; the support side says
+          // who answered (staff name / "AI Assistant" + its AI badge).
+          if (isSupportSide) ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                avatar,
+                const SizedBox(width: 6),
+                Text(message.author,
+                    style: AppTypography.caption(color: AppColors.inkMuted)),
+                if (isAi) ...[
+                  const SizedBox(width: 6),
+                  const StatusChip(
+                    key: ValueKey('ticket-message-ai-badge'),
+                    label: 'AI',
+                    tone: StatusTone.info,
+                  ),
+                ],
+              ],
             ),
+            const SizedBox(height: 4),
+          ],
+          if (showBody) bubble,
           if (message.messageType == 'ORDER_SHARE')
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -943,11 +1011,13 @@ class _MessageBubble extends ConsumerWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 2),
-          Text(
-            DateFormat.yMMMd().add_jm().format(message.createdAt.toLocal()),
-            style: AppTypography.caption(color: AppColors.inkMuted),
-          ),
+          // Card/attachment-only messages have no bubble to hold the time.
+          if (!showBody) ...[
+            const SizedBox(height: 2),
+            Text(time,
+                key: ValueKey('ticket-message-time-${message.id}'),
+                style: AppTypography.caption(color: AppColors.inkMuted)),
+          ],
         ],
       ),
     );
@@ -1143,47 +1213,62 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
     final dataLabel = product.isUnlimited
         ? 'Unlimited'
         : '${product.dataAmountGb.toStringAsFixed(product.dataAmountGb % 1 == 0 ? 0 : 1)} GB';
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.smallTag),
-      onTap: () => context.push('/explore/${product.countrySlug}'),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.smallTag),
-          border: Border.all(color: AppColors.lilac200),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.sim_card_outlined, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(product.title, style: AppTypography.body()),
-                      Text('$dataLabel · ${product.validityDays} days',
-                          style:
-                              AppTypography.caption(color: AppColors.inkMuted)),
-                    ],
+    // FR-R21 (p27): title, data · days, a big price and a filled Buy Now.
+    // No "Recommended" badge -- the API doesn't mark one.
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () => context.push('/explore/${product.countrySlug}'),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.lilac200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const TintedIcon(icon: Icons.sim_card_outlined, size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(product.title, style: AppTypography.label()),
+                        Text('$dataLabel · ${product.validityDays} days',
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted)),
+                      ],
+                    ),
                   ),
-                ),
-                if (priceText.isNotEmpty)
-                  Text(priceText, style: AppTypography.body()),
-                const Icon(Icons.chevron_right, color: AppColors.inkMuted),
-              ],
-            ),
-            const SizedBox(height: 8),
-            PillButton(
-              key: ValueKey('ticket-product-buy-now-${product.id}'),
-              label: 'Buy now',
-              variant: PillButtonVariant.secondary,
-              onPressed: _buying ? null : _buyNow,
-            ),
-          ],
+                  const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(priceText,
+                        key: ValueKey('ticket-product-price-${product.id}'),
+                        style: AppTypography.headline()),
+                  ),
+                  SizedBox(
+                    width: 128,
+                    child: PillButton(
+                      key: ValueKey('ticket-product-buy-now-${product.id}'),
+                      label: 'Buy Now',
+                      fullWidth: false,
+                      onPressed: _buying ? null : _buyNow,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
