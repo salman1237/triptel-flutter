@@ -5,140 +5,383 @@ import 'package:go_router/go_router.dart';
 import '../../../core/money/currency_format.dart';
 import '../../../core/money/currency_providers.dart';
 import '../../../core/money/money.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../referrals/application/referrals_providers.dart';
 import '../application/wallet_balance.dart';
 import '../application/wallet_providers.dart';
 import '../data/models/wallet.dart';
 
-/// FR-601: wallet overview. Gradient balance card (Design_System.md §1/§2,
-/// reusing the pre-existing, previously-unused-in-a-real-feature
-/// `BalanceCard`) -- Main balance (DEFAULT), Reward credit (REWARD,
-/// "not withdrawable"), Commission only shown when > 0 (a customer never
-/// earns commission unless they're also a partner/agent, Rules.md/API.md
-/// section 5). Actions Top up (FR-603, real) · Withdraw (FR-702's request
-/// screen, real -- FR-701's payout-account management lives one level
-/// deeper, reached from within it) · Refer (FR-801+, still "coming soon").
-class WalletScreen extends ConsumerWidget {
+/// FR-601 / FR-R12 (screenbook p10): wallet overview from
+/// `/wallets/my-wallets`.
+/// Main balance card (DEFAULT) with a show/hide eye and a "Top Up" pill,
+/// the Reward Credit card (REWARD, not withdrawable), Commission only when
+/// > 0 (customers only earn it as partners, API.md §5), quick actions Top Up
+/// · Withdraw · History · Rewards (→ Refer & Earn), and rows for payout
+/// accounts (FR-702) and referral earnings (FR-801's real `total_earned`).
+/// No top-up bonus banner -- there's no campaign data behind one.
+class WalletScreen extends ConsumerStatefulWidget {
   const WalletScreen({super.key});
 
-  String _formatMoney(double? rate, String? code, Money amount) {
-    if (rate == null || code == null) return '';
-    return formatMoney(amount, currencyCode: code, rateToBase: rate);
-  }
+  @override
+  ConsumerState<WalletScreen> createState() => _WalletScreenState();
+}
 
-  void _comingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$feature is coming soon.')));
-  }
+class _WalletScreenState extends ConsumerState<WalletScreen> {
+  /// Session-only: hiding the balance is a glance-privacy toggle, not a
+  /// setting.
+  bool _hidden = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final walletsAsync = ref.watch(myWalletsProvider);
-    // Watched (not just read) so this screen rebuilds once these resolve --
-    // nothing else on this tab watches them to trigger that first fetch.
     final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
     final code = ref.watch(currencyPreferenceProvider).valueOrNull;
+    String money(Money amount) => rate == null || code == null
+        ? ''
+        : formatMoney(amount, currencyCode: code, rateToBase: rate);
 
-    return TriptelScaffold(
+    return Scaffold(
       key: const ValueKey('wallet-tab'),
-      body: switch (walletsAsync) {
-        AsyncData(:final value) => _Body(
-            wallets: value,
-            formatMoney: (amount) => _formatMoney(rate, code, amount),
-            onTopUp: () => context.push('/wallet/topup'),
-            onWithdraw: () => context.push('/wallet/withdraw'),
-            onRefer: () => _comingSoon(context, 'Refer a friend'),
-            onViewHistory: () => context.push('/wallet/history'),
-          ),
-        AsyncError() => Center(
-            child: ErrorState(
-              message: "We couldn't load your wallet.",
-              onRetry: () => ref.invalidate(myWalletsProvider),
+      backgroundColor: AppColors.lilac50,
+      body: SafeArea(
+        bottom: false,
+        child: switch (walletsAsync) {
+          AsyncData(:final value) => RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(myWalletsProvider);
+                ref.invalidate(referralSummaryProvider);
+                try {
+                  await ref.read(myWalletsProvider.future);
+                } catch (_) {
+                  // The screen shows the ErrorState; nothing to rethrow.
+                }
+              },
+              child: _Body(
+                wallets: value,
+                money: money,
+                hidden: _hidden,
+                onToggleHidden: () => setState(() => _hidden = !_hidden),
+              ),
             ),
-          ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+          AsyncError() => Center(
+              child: ErrorState(
+                message: "We couldn't load your wallet.",
+                onRetry: () => ref.invalidate(myWalletsProvider),
+              ),
+            ),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
     );
   }
 }
 
-class _Body extends StatelessWidget {
+class _Body extends ConsumerWidget {
   const _Body({
     required this.wallets,
-    required this.formatMoney,
-    required this.onTopUp,
-    required this.onWithdraw,
-    required this.onRefer,
-    required this.onViewHistory,
+    required this.money,
+    required this.hidden,
+    required this.onToggleHidden,
   });
 
   final List<Wallet> wallets;
-  final String Function(Money) formatMoney;
-  final VoidCallback onTopUp;
-  final VoidCallback onWithdraw;
-  final VoidCallback onRefer;
-  final VoidCallback onViewHistory;
+  final String Function(Money) money;
+  final bool hidden;
+  final VoidCallback onToggleHidden;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final commission = walletBalance(wallets, 'COMMISSION');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final earned = ref.watch(referralSummaryProvider).valueOrNull?.totalEarned;
+    String shown(Money amount) => hidden ? '••••••' : money(amount);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter, 16, AppSpacing.gutter, AppSpacing.gutter),
       children: [
+        Text('Wallet', style: AppTypography.title()),
         const SizedBox(height: 16),
-        BalanceCard(
-          key: const ValueKey('wallet-balance-card'),
-          title: 'Main balance',
-          amountText: formatMoney(walletBalance(wallets, 'DEFAULT')),
-          stats: [
-            (
-              'Reward credit (not withdrawable)',
-              formatMoney(walletBalance(wallets, 'REWARD'))
+        _MainBalanceCard(
+          amountText: shown(walletBalance(wallets, 'DEFAULT')),
+          hidden: hidden,
+          onToggleHidden: onToggleHidden,
+          onTopUp: () => context.push('/wallet/topup'),
+        ),
+        const SizedBox(height: 12),
+        _RewardCard(
+          amountText: shown(walletBalance(wallets, 'REWARD')),
+          onTap: () => context.push('/refer'),
+        ),
+        if (commission.eurCents > 0) ...[
+          const SizedBox(height: 12),
+          IconTileGroup(
+            children: [
+              IconTileRow(
+                key: const ValueKey('wallet-commission-row'),
+                icon: Icons.handshake_outlined,
+                accent: AppColors.success,
+                title: 'Commission',
+                subtitle: shown(commission),
+                showChevron: false,
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _QuickAction(
+              key: const ValueKey('wallet-topup-button'),
+              icon: Icons.add_circle_outline,
+              label: 'Top Up',
+              onTap: () => context.push('/wallet/topup'),
             ),
-            if (commission.eurCents > 0)
-              ('Commission', formatMoney(commission)),
+            _QuickAction(
+              key: const ValueKey('wallet-withdraw-button'),
+              icon: Icons.file_upload_outlined,
+              label: 'Withdraw',
+              onTap: () => context.push('/wallet/withdraw'),
+            ),
+            _QuickAction(
+              key: const ValueKey('wallet-view-history-button'),
+              icon: Icons.history,
+              label: 'History',
+              onTap: () => context.push('/wallet/history'),
+            ),
+            _QuickAction(
+              key: const ValueKey('wallet-refer-button'),
+              icon: Icons.card_giftcard,
+              label: 'Rewards',
+              onTap: () => context.push('/refer'),
+            ),
           ],
         ),
         const SizedBox(height: 20),
-        Row(
+        IconTileGroup(
           children: [
-            Expanded(
-              child: PillButton(
-                key: const ValueKey('wallet-topup-button'),
-                label: 'Top up',
-                variant: PillButtonVariant.secondary,
-                onPressed: onTopUp,
-              ),
+            IconTileRow(
+              key: const ValueKey('wallet-payout-accounts-row'),
+              icon: Icons.account_balance_outlined,
+              title: 'Payout accounts',
+              subtitle: 'Bank and mobile wallets for withdrawals',
+              onTap: () => context.push('/wallet/withdraw/accounts'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: PillButton(
-                key: const ValueKey('wallet-withdraw-button'),
-                label: 'Withdraw',
-                variant: PillButtonVariant.secondary,
-                onPressed: onWithdraw,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: PillButton(
-                key: const ValueKey('wallet-refer-button'),
-                label: 'Refer',
-                variant: PillButtonVariant.secondary,
-                onPressed: onRefer,
-              ),
+            IconTileRow(
+              key: const ValueKey('wallet-referral-earnings-row'),
+              icon: Icons.groups_outlined,
+              accent: AppColors.warning,
+              title: 'Referral earnings',
+              // FR-801's real lifetime total; nothing shown until it loads.
+              subtitle: earned == null ? null : '${shown(earned)} earned',
+              onTap: () => context.push('/refer'),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        PillButton(
-          key: const ValueKey('wallet-view-history-button'),
-          label: 'View transaction history',
-          variant: PillButtonVariant.text,
-          fullWidth: false,
-          onPressed: onViewHistory,
-        ),
       ],
+    );
+  }
+}
+
+class _MainBalanceCard extends StatelessWidget {
+  const _MainBalanceCard({
+    required this.amountText,
+    required this.hidden,
+    required this.onToggleHidden,
+    required this.onTopUp,
+  });
+
+  final String amountText;
+  final bool hidden;
+  final VoidCallback onToggleHidden;
+  final VoidCallback onTopUp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('wallet-balance-card'),
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, AppColors.primaryBright],
+        ),
+        boxShadow: const [appCardShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Main Balance',
+                    style: AppTypography.body(color: AppColors.surface)),
+              ),
+              IconButton(
+                key: const ValueKey('wallet-balance-eye'),
+                tooltip: hidden ? 'Show balance' : 'Hide balance',
+                onPressed: onToggleHidden,
+                icon: Icon(
+                    hidden
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: AppColors.surface),
+              ),
+            ],
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: Text(amountText,
+                      semanticsLabel: hidden ? 'Balance hidden' : null,
+                      key: const ValueKey('wallet-main-balance'),
+                      style: AppTypography.bigNumber(color: AppColors.surface)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Its own button node, at least 48 dp tall (NFR).
+              Semantics(
+                button: true,
+                container: true,
+                child: Material(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: InkWell(
+                    key: const ValueKey('wallet-card-topup'),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    onTap: onTopUp,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.add,
+                              size: 18, color: AppColors.primary),
+                          const SizedBox(width: 4),
+                          Text('Top Up',
+                              style: AppTypography.label(
+                                  color: AppColors.primary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RewardCard extends StatelessWidget {
+  const _RewardCard({required this.amountText, required this.onTap});
+
+  final String amountText;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('wallet-reward-card'),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: onTap,
+        child: Ink(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            gradient: const LinearGradient(
+              colors: [AppColors.rewardStart, AppColors.rewardEnd],
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.card_giftcard,
+                  size: 32, color: AppColors.warning),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Reward Credit', style: AppTypography.label()),
+                    Text(amountText,
+                        key: const ValueKey('wallet-reward-balance'),
+                        style: AppTypography.headline()),
+                    Text('Not withdrawable -- spend it on eSIMs',
+                        style: AppTypography.caption(color: AppColors.ink)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.ink),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // onTap keeps the action on the merged node, so TalkBack / Switch
+    // Access can activate it (excludeSemantics alone dropped it).
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: 72,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lilac100,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: AppColors.primary),
+                ),
+                const SizedBox(height: 6),
+                Text(label,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.caption(color: AppColors.ink)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
