@@ -94,6 +94,7 @@ SupportTicket _ticket({
   String id = 'ticket-1',
   String status = 'OPEN',
   DateTime? lastMessageAt,
+  bool? aiEnabled,
 }) =>
     SupportTicket(
       id: id,
@@ -103,6 +104,7 @@ SupportTicket _ticket({
       status: status,
       createdAt: DateTime.utc(2026, 11, 1),
       lastMessageAt: lastMessageAt,
+      aiEnabled: aiEnabled,
     );
 
 Widget _app(Object result) => ProviderScope(
@@ -241,5 +243,41 @@ void main() {
 
     expect(find.text('ticket-thread-screen-placeholder-ticket-42'),
         findsOneWidget);
+  });
+
+  group('FR-R22: conversation history', () {
+    IconData iconOf(WidgetTester tester, String id) => tester
+        .widget<TintedIcon>(find.byKey(ValueKey('support-ticket-icon-$id')))
+        .icon;
+
+    testWidgets('titled "Conversation history"', (tester) async {
+      await tester.pumpWidget(_app([_ticket()]));
+      await tester.pumpAndSettle();
+      expect(find.text('Conversation history'), findsOneWidget);
+      expect(find.byTooltip('New ticket'), findsOneWidget); // labelled +
+    });
+
+    testWidgets('AI on: the AI icon and "With Triptel AI"', (tester) async {
+      await tester.pumpWidget(_app([_ticket(aiEnabled: true)]));
+      await tester.pumpAndSettle();
+      expect(find.text('With Triptel AI'), findsOneWidget);
+      expect(iconOf(tester, 'ticket-1'), Icons.smart_toy_outlined);
+    });
+
+    testWidgets('a person has it: the agent icon and "With Support"',
+        (tester) async {
+      await tester.pumpWidget(_app([_ticket(aiEnabled: false)]));
+      await tester.pumpAndSettle();
+      expect(find.text('With Support'), findsOneWidget);
+      expect(iconOf(tester, 'ticket-1'), Icons.support_agent_rounded);
+    });
+
+    testWidgets('ai_enabled unknown: neither label is claimed', (tester) async {
+      await tester.pumpWidget(_app([_ticket()]));
+      await tester.pumpAndSettle();
+      expect(find.text('With Triptel AI'), findsNothing);
+      expect(find.text('With Support'), findsNothing);
+      expect(iconOf(tester, 'ticket-1'), Icons.forum_outlined);
+    });
   });
 }

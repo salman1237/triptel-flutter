@@ -10,10 +10,12 @@ import '../application/support_providers.dart';
 import '../application/ticket_status_chip.dart';
 import '../data/models/support_ticket.dart';
 
-/// FR-1101: support ticket list. `GET /support/tickets`, newest activity
-/// first (already sorted server-side) -- reference, subject, status chip,
-/// last activity. Rows open FR-1103's thread screen. The "+" action and
-/// empty-state CTA open FR-1102's new-ticket form.
+/// FR-1101 / FR-R22 (screenbook p32): conversation history. `GET
+/// /support/tickets`, newest activity first (sorted server-side). Each
+/// card: an AI or agent icon and "With Triptel AI" / "With Support" from
+/// the ticket's real `ai_enabled` (neither when absent), subject,
+/// reference, last activity, status chip. Rows open FR-1103's thread. The
+/// "+" action and empty-state CTA open FR-1102's new-ticket form.
 class SupportTicketListScreen extends ConsumerWidget {
   const SupportTicketListScreen({super.key});
 
@@ -24,10 +26,12 @@ class SupportTicketListScreen extends ConsumerWidget {
     return TriptelScaffold(
       key: const ValueKey('support-ticket-list-screen'),
       appBar: AppBar(
-        title: const Text('Support'),
+        centerTitle: true,
+        title: Text('Conversation history', style: AppTypography.headline()),
         actions: [
           IconButton(
             key: const ValueKey('support-new-ticket-button'),
+            tooltip: 'New ticket',
             icon: const Icon(Icons.add),
             onPressed: () => context.push('/support/new'),
           ),
@@ -45,9 +49,9 @@ class SupportTicketListScreen extends ConsumerWidget {
                 ),
               )
             : ListView.separated(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 itemCount: value.length,
-                separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: AppColors.line),
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
                 itemBuilder: (context, i) => _TicketRow(ticket: value[i]),
               ),
         AsyncError() => Center(
@@ -71,32 +75,75 @@ class _TicketRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final chip = ticketStatusChip(ticket.status);
     final lastActivity = ticket.lastMessageAt ?? ticket.createdAt;
-    return InkWell(
-      key: ValueKey('support-ticket-row-${ticket.id}'),
-      onTap: () => context.push('/support/${ticket.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(ticket.reference,
-                style: AppTypography.caption(color: AppColors.inkMuted)),
-            const SizedBox(height: 2),
-            Text(ticket.subject, style: AppTypography.body()),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                StatusChip(label: chip.label, tone: chip.tone),
-                if (lastActivity != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    DateFormat.yMMMd().add_jm().format(lastActivity.toLocal()),
-                    style: AppTypography.caption(color: AppColors.inkMuted),
-                  ),
-                ],
-              ],
-            ),
-          ],
+    final ai = ticket.aiEnabled;
+    final (icon, accent) = switch (ai) {
+      true => (Icons.smart_toy_outlined, AppColors.primary),
+      false => (Icons.support_agent_rounded, AppColors.success),
+      null => (Icons.forum_outlined, AppColors.sky),
+    };
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        key: ValueKey('support-ticket-row-${ticket.id}'),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () => context.push('/support/${ticket.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              TintedIcon(
+                  key: ValueKey('support-ticket-icon-${ticket.id}'),
+                  icon: icon,
+                  accent: accent,
+                  size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(ticket.subject, style: AppTypography.label()),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        if (ai != null)
+                          Text(
+                            ai ? 'With Triptel AI' : 'With Support',
+                            key: ValueKey('support-ticket-with-${ticket.id}'),
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted),
+                          ),
+                        Text(ticket.reference,
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        if (lastActivity != null)
+                          Expanded(
+                            child: Text(
+                              DateFormat.yMMMd()
+                                  .add_jm()
+                                  .format(lastActivity.toLocal()),
+                              style: AppTypography.caption(
+                                  color: AppColors.inkMuted),
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        StatusChip(label: chip.label, tone: chip.tone),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+            ],
+          ),
         ),
       ),
     );

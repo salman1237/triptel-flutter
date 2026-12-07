@@ -1,6 +1,15 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R22 conversation history: labels from `ai_enabled` only
+- Each conversation shows the AI icon + "With Triptel AI" when the ticket's
+  `ai_enabled` is true, the agent icon + "With Support" when false, and a
+  neutral icon with neither label when the field is absent. p32's named
+  agent ("With Rahim (Human Agent)") is not shown: the list response
+  carries no assignee, so no name is invented.
+- The reference stays visible (tickets are still referenced by it in
+  support), and the date stays as date + time rather than "Today, …".
+
 ## 2026-12-07 — FR-R21 chat v2: only real states, only real promises
 - **Header mode comes from `ai_enabled`** (now parsed on `SupportTicket`):
   true → "AI Assistant • Online", false → "Human Support" plus the banner,
