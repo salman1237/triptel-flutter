@@ -32,9 +32,11 @@ class PillButton extends StatelessWidget {
       child: Text(label, maxLines: 1, style: AppTypography.label(color: color)),
     );
     if (leading == null) return text;
+    // FR-F18: Flexible gives the FittedBox a bounded width, so a long
+    // label next to an icon scales down instead of overflowing.
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [leading!, const SizedBox(width: 10), text],
+      children: [leading!, const SizedBox(width: 10), Flexible(child: text)],
     );
   }
 
