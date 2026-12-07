@@ -1490,14 +1490,22 @@
       "id": "FR-R07",
       "behavior": "Package details v2 (p04): gradient hero, shape chips, horizontal plan cards, Coverage/Validity/Plan type rows, sticky Buy Now via compat gate",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-R07",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "1b7dfb1",
+        "screens": [
+          "artifacts/fr-r07-japan.png",
+          "artifacts/fr-r07-japan-daypass.png",
+          "artifacts/fr-r07-japan-unlimited.png"
+        ],
+        "notes": "harness verify green (1033 tests). The reviewer failed it on 5 points (overflow at text scale 1.3, Recommended contrast, hotspot claim in the plan-details sheet, docs contradicting the Recommended chip, untested coverage/validity/currency text); all fixed and re-verified. Mutations caught: inactive filter, coverage link, dead Buy Now, fixed-height row (overflow), plus the reviewer's 9. Device: Japan Data / Day Pass / Unlimited on beta; supplier titles separate the 10Mbps and No-Throttling unlimited plans."
+      }
     },
     {
       "id": "FR-R08",
       "behavior": "Checkout v2 (p05): product card, order summary, voucher row, real pay-with list, Pay {total}; FR-302-311 logic unchanged",
       "verification": "flutter test test/features/checkout && bash harness.sh shot FR-R08",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

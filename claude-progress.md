@@ -43,15 +43,22 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   The reviewer was interrupted once by the usage limit. Resuming the same
   agent with SendMessage worked and it returned PASS.
 
-**Next step:** FR-R07 Package details v2 (p04), rebuilding
-`destination_plans_screen.dart`. Gradient hero (back, share, currency pill,
-large flag), "{Country} eSIM" + selected price, FilterChips for plan shapes
-(only shapes that exist), horizontal selectable plan cards (data label,
-days, price, "Recommended" only for real `is_featured`), info rows Coverage
-(country, or "{n} countries" → coverage sheet), Validity, Plan type, Plan
-details (FR-205 sheet), and a sticky "Buy Now" → FR-301 gate → checkout.
-The wheel picker goes. Rewrite test/features/catalog/destination_plans_screen_test.dart
-and keep its FR-206 share, FR-205 sheet and FR-953b gate tests.
+- **FR-R07** Package details v2 (p04): hero + flag, "{Country} eSIM" with
+  the selected plan's supplier title, shape chips, horizontal plan cards,
+  Coverage/Validity/Plan type/Plan details rows, sticky Buy Now → FR-301
+  gate → checkout. `1b7dfb1`. On device, beta Japan had plans that read
+  identically ("Unlimited · 3 days" twice), so cards show the supplier title
+  when it tells them apart. Some beta plans are identical even by title
+  (DECISIONS). The reviewer failed it 5×; all fixed (text scale 1.3,
+  contrast, no hotspot claim, docs, tests).
+
+**Next step:** FR-R08 Checkout v2 (p05): restyle
+`lib/features/checkout/presentation/checkout_review_screen.dart`. Product
+card (flag, title, plan), "Order summary" card (price, discount, total in the
+display currency), voucher row, a "Pay with" list of the real methods only
+(Triptel Wallet with its live balance; ShurjoPay: cards & mobile banking),
+a "Pay {total}" CTA and a "Secure payment by Triptel" footer. FR-302–FR-311
+behaviour is unchanged, so keep every existing checkout test green.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
