@@ -123,6 +123,9 @@ Widget _testApp(
           path: '/home',
           builder: (context, state) => const Text('home-placeholder')),
       GoRoute(
+          path: '/login',
+          builder: (context, state) => const Text('login-placeholder')),
+      GoRoute(
           path: '/checkout/review',
           builder: (context, state) {
             final args = state.extra as CheckoutReviewArgs;
@@ -161,6 +164,7 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('register-password')), 'min8chars');
 
+    await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
@@ -182,6 +186,7 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('register-password')), 'short');
 
+    await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pump();
 
@@ -210,6 +215,7 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('register-password')), 'min8chars');
 
+    await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
@@ -258,6 +264,7 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('register-password')), 'min8chars');
 
+    await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
@@ -331,5 +338,33 @@ void main() {
     await tester.pump();
 
     expect(find.text('This referral code is not valid.'), findsNothing);
+  });
+  group('FR-F07 redesign', () {
+    testWidgets('hero, an icon in every field, "Sign in" switch',
+        (tester) async {
+      await tester.pumpWidget(_testApp(authApi: _FakeAuthApi()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
+      for (final (key, icon) in const [
+        ('register-email', Icons.mail_outline_rounded),
+        ('register-username', Icons.person_outline_rounded),
+        ('register-password', Icons.lock_outline_rounded),
+        ('register-phone', Icons.phone_outlined),
+        ('register-full-name', Icons.badge_outlined),
+        ('register-referral', Icons.card_giftcard_rounded),
+      ]) {
+        expect(
+            find.descendant(
+                of: find.byKey(ValueKey(key)), matching: find.byIcon(icon)),
+            findsOneWidget,
+            reason: key);
+      }
+
+      await tester.ensureVisible(find.text('Sign in'));
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('login-placeholder'), findsOneWidget);
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/deeplink/deep_link_providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/tokens.dart';
@@ -12,11 +13,13 @@ import '../../referrals/data/models/referral_summary.dart';
 import '../application/auth_providers.dart';
 import '../application/post_auth_navigation.dart';
 import '../application/register_validation.dart';
+import 'auth_widgets.dart';
 
 /// FR-101/FR-803: email/username/password (+ optional phone/full name/
 /// referral code, pre-filled from a `?ref=` link via FR-007, live-
 /// validated against `GET /referrals/validate` to show "Invited by
 /// @user, you get X" or a real invalid-code message) → signed in.
+/// FR-F07: hero + card layout, field icons, show/hide password.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -35,6 +38,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String? _error;
   bool _submitting = false;
   bool _prefilledReferral = false;
+  bool _obscurePassword = true;
 
   Timer? _validateDebounce;
   ReferralValidation? _referralValidation;
@@ -133,87 +137,113 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       }
     });
 
-    return TriptelScaffold(
+    return AuthLayout(
       key: const ValueKey('register-screen'),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text('Create your account', style: AppTypography.title()),
-          const SizedBox(height: 24),
-          TextField(
-            key: const ValueKey('register-email'),
-            controller: _emailController,
-            decoration: const InputDecoration(labelText: 'Email'),
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('register-username'),
-            controller: _usernameController,
-            decoration: const InputDecoration(labelText: 'Username'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('register-password'),
-            controller: _passwordController,
-            decoration:
-                const InputDecoration(labelText: 'Password (min 8 characters)'),
-            obscureText: true,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('register-phone'),
-            controller: _phoneController,
-            decoration: const InputDecoration(labelText: 'Phone (optional)'),
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('register-full-name'),
-            controller: _fullNameController,
-            decoration:
-                const InputDecoration(labelText: 'Full name (optional)'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('register-referral'),
-            controller: _referralController,
-            decoration:
-                const InputDecoration(labelText: 'Referral code (optional)'),
-          ),
-          if (_validatingReferral) ...[
-            const SizedBox(height: 4),
-            Text('Checking code…',
-                key: const ValueKey('register-referral-checking'),
-                style: AppTypography.caption(color: AppColors.inkMuted)),
-          ] else if (_referralValidation != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              _referralValidation!.valid
-                  ? 'Invited by @${_referralValidation!.referrerUsername}, '
-                      'you get €${_referralValidation!.joiningReward!.eurValue.toStringAsFixed(2)}'
-                  : 'This referral code is not valid.',
-              key: const ValueKey('register-referral-result'),
-              style: AppTypography.caption(
-                color: _referralValidation!.valid
-                    ? AppColors.success
-                    : AppColors.danger,
-              ),
+      hero: const AuthHero(
+        headline: 'Travel connected,\nwherever you land',
+        subline: 'Create your Triptel account to buy, install and manage '
+            'your eSIMs.',
+      ),
+      footer: AuthSwitchPrompt(
+        key: const ValueKey('register-sign-in'),
+        prompt: 'Already have an account?',
+        action: 'Sign in',
+        onTap: () => context.go('/login'),
+      ),
+      children: [
+        Text('Create your account', style: AppTypography.title()),
+        const SizedBox(height: 20),
+        TextField(
+          key: const ValueKey('register-email'),
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(
+              label: 'Email', icon: Icons.mail_outline_rounded),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('register-username'),
+          controller: _usernameController,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(
+              label: 'Username', icon: Icons.person_outline_rounded),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('register-password'),
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(
+            label: 'Password',
+            helper: 'At least 8 characters',
+            icon: Icons.lock_outline_rounded,
+            suffix: PasswordVisibilityToggle(
+              key: const ValueKey('register-password-visibility'),
+              obscured: _obscurePassword,
+              onToggle: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
             ),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(_error!,
-                style: AppTypography.caption(color: AppColors.danger)),
-          ],
-          const SizedBox(height: 24),
-          PillButton(
-            label: _submitting ? 'Creating account…' : 'Create account',
-            onPressed: _submitting ? null : _submit,
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('register-phone'),
+          controller: _phoneController,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(
+              label: 'Phone (optional)', icon: Icons.phone_outlined),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('register-full-name'),
+          controller: _fullNameController,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(
+              label: 'Full name (optional)', icon: Icons.badge_outlined),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('register-referral'),
+          controller: _referralController,
+          textInputAction: TextInputAction.done,
+          decoration: authFieldDecoration(
+              label: 'Referral code (optional)',
+              icon: Icons.card_giftcard_rounded),
+        ),
+        if (_validatingReferral) ...[
+          const SizedBox(height: 4),
+          Text('Checking code…',
+              key: const ValueKey('register-referral-checking'),
+              style: AppTypography.caption(color: AppColors.inkMuted)),
+        ] else if (_referralValidation != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            _referralValidation!.valid
+                ? 'Invited by @${_referralValidation!.referrerUsername}, '
+                    'you get €${_referralValidation!.joiningReward!.eurValue.toStringAsFixed(2)}'
+                : 'This referral code is not valid.',
+            key: const ValueKey('register-referral-result'),
+            style: AppTypography.caption(
+              color: _referralValidation!.valid
+                  ? AppColors.success
+                  : AppColors.danger,
+            ),
           ),
         ],
-      ),
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          Text(_error!, style: AppTypography.caption(color: AppColors.danger)),
+        ],
+        const SizedBox(height: 24),
+        PillButton(
+          key: const ValueKey('register-submit'),
+          label: _submitting ? 'Creating account…' : 'Create account',
+          onPressed: _submitting ? null : _submit,
+        ),
+      ],
     );
   }
 }

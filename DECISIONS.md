@@ -1,6 +1,22 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-08 — FR-F07 sign-in/up: composed travel motif, not the stock photo
+- **No photo.** The shared reference is a person holding a phone, with a white
+  headline over it. The app has no licensed photography, and Design_System §6
+  forbids third-party art. So the hero is a night → primary gradient with a
+  motif built from icons (globe, plane, eSIM, Wi-Fi). It keeps the reference's
+  bold white headline and short subline. The logo sits in a white pill so the
+  purple wordmark stays legible.
+- **RTL.** The motif uses `PositionedDirectional`. It mirrors away from the
+  logo pill (reviewer caught an overlap in RTL).
+- **Fields.** Filled, rounded rect (`AppRadius.field` = 16), not the 999 input
+  pill: a pill turns into an oval once the label floats.
+- **Register password.** The label is "Password" with the helper "At least 8
+  characters", because the long label was cut off at 360 dp.
+- Revisit if licensed destination or people imagery is added to the brand
+  assets.
+
 ## 2026-12-08 — FR-F01/F02/F04/F05/F06 plans screen: shipped as one change
 - **One commit for five FRs.** They all rebuild the same screen
   (`destination_plans_screen.dart`) and share state (shape, filters,

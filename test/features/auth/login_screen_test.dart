@@ -11,6 +11,7 @@ import 'package:triptel/features/auth/application/auth_providers.dart';
 import 'package:triptel/features/auth/data/auth_api.dart';
 import 'package:triptel/features/auth/data/models/auth_token.dart';
 import 'package:triptel/features/auth/data/models/current_user.dart';
+import 'package:triptel/features/auth/presentation/auth_widgets.dart';
 import 'package:triptel/features/auth/presentation/login_screen.dart';
 import 'package:triptel/features/bootstrap/application/bootstrap_providers.dart';
 import 'package:triptel/features/bootstrap/data/models/bootstrap_data.dart';
@@ -413,7 +414,8 @@ void main() {
     await tester.pumpWidget(_testApp(authApi: _FakeAuthApi()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Create an account instead'));
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
 
     expect(find.text('register-placeholder'), findsOneWidget);
@@ -428,5 +430,88 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('forgot-password-placeholder'), findsOneWidget);
+  });
+  group('FR-F07 redesign', () {
+    testWidgets('hero headline, field icons and the card form', (tester) async {
+      await tester.pumpWidget(_testApp(authApi: _FakeAuthApi()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
+      expect(find.text('Welcome back,\ntraveller'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('auth-form-card')),
+              matching: find.byKey(const ValueKey('login-submit'))),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('login-email-or-username')),
+              matching: find.byIcon(Icons.alternate_email_rounded)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('login-password')),
+              matching: find.byIcon(Icons.lock_outline_rounded)),
+          findsOneWidget);
+    });
+
+    testWidgets('the eye toggle shows and hides the password', (tester) async {
+      await tester.pumpWidget(_testApp(authApi: _FakeAuthApi()));
+      await tester.pumpAndSettle();
+
+      bool obscured() => tester
+          .widget<TextField>(find.byKey(const ValueKey('login-password')))
+          .obscureText;
+      expect(obscured(), isTrue);
+      await tester.tap(find.byKey(const ValueKey('login-password-visibility')));
+      await tester.pump();
+      expect(obscured(), isFalse);
+      await tester.tap(find.byKey(const ValueKey('login-password-visibility')));
+      await tester.pump();
+      expect(obscured(), isTrue);
+    });
+
+    testWidgets('fits a 360 dp phone at text scale 1.3 without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(
+            size: Size(360, 780), textScaler: TextScaler.linear(1.3)),
+        child: _testApp(authApi: _FakeAuthApi()),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('RTL: the hero badges mirror away from the logo pill',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: AuthHero(headline: 'Welcome back', subline: 'Sign in'),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final logo =
+          tester.getRect(find.byKey(const ValueKey('auth-hero-logo-pill')));
+      // RTL: the logo pill sits at the right (start) edge.
+      expect(logo.center.dx, greaterThan(180));
+      for (final icon in [
+        Icons.flight_takeoff_rounded,
+        Icons.sim_card_outlined,
+        Icons.wifi_rounded,
+      ]) {
+        final badge = tester.getRect(find.byIcon(icon));
+        expect(badge.overlaps(logo), isFalse, reason: '$icon');
+      }
+    });
   });
 }

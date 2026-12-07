@@ -128,6 +128,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('login-google')), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('login-google')));
     await tester.tap(find.byKey(const ValueKey('login-google')));
     await tester.pumpAndSettle();
 
@@ -144,6 +145,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('login-google')));
     await tester.tap(find.byKey(const ValueKey('login-google')));
     await tester.pumpAndSettle();
 

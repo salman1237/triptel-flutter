@@ -9,10 +9,12 @@ import '../../../core/widgets/widgets.dart';
 import '../../bootstrap/application/bootstrap_providers.dart';
 import '../application/auth_providers.dart';
 import '../application/post_auth_navigation.dart';
+import 'auth_widgets.dart';
 
 /// FR-102: email-or-username + password. `must_change_password` is
 /// persisted by `AuthNotifier.login()` (API.md §2 — only `Token` responses
-/// carry it; `GET /auth/me` never does).
+/// carry it; `GET /auth/me` never does). FR-F07: hero + card layout,
+/// field icons, show/hide password.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -27,6 +29,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _error;
   bool _submitting = false;
   bool _googleSubmitting = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -105,66 +108,80 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final hasGoogleClientId =
         ref.watch(bootstrapProvider).value?.settings.googleClientId != null;
 
-    return TriptelScaffold(
+    return AuthLayout(
       key: const ValueKey('login-screen'),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text('Sign in', style: AppTypography.title()),
-          const SizedBox(height: 24),
-          TextField(
-            key: const ValueKey('login-email-or-username'),
-            controller: _emailOrUsernameController,
-            decoration: const InputDecoration(labelText: 'Email or username'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('login-password'),
-            controller: _passwordController,
-            decoration: const InputDecoration(labelText: 'Password'),
-            obscureText: true,
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(_error!,
-                style: AppTypography.caption(color: AppColors.danger)),
-          ],
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: PillButton(
-              key: const ValueKey('login-forgot-password'),
-              label: 'Forgot password?',
-              variant: PillButtonVariant.text,
-              fullWidth: false,
-              onPressed: () => context.go('/forgot-password'),
+      hero: const AuthHero(
+        headline: 'Welcome back,\ntraveller',
+        subline: 'Sign in to buy eSIMs, top up and track your data.',
+      ),
+      footer: AuthSwitchPrompt(
+        key: const ValueKey('login-create-account'),
+        prompt: 'New to Triptel?',
+        action: 'Create an account',
+        onTap: () => context.go('/register'),
+      ),
+      children: [
+        Text('Sign in', style: AppTypography.title()),
+        const SizedBox(height: 20),
+        TextField(
+          key: const ValueKey('login-email-or-username'),
+          controller: _emailOrUsernameController,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(
+              label: 'Email or username', icon: Icons.alternate_email_rounded),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('login-password'),
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submitting ? null : _submit(),
+          decoration: authFieldDecoration(
+            label: 'Password',
+            icon: Icons.lock_outline_rounded,
+            suffix: PasswordVisibilityToggle(
+              key: const ValueKey('login-password-visibility'),
+              obscured: _obscurePassword,
+              onToggle: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
             ),
           ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: AppTypography.caption(color: AppColors.danger)),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: PillButton(
+            key: const ValueKey('login-forgot-password'),
+            label: 'Forgot password?',
+            variant: PillButtonVariant.text,
+            fullWidth: false,
+            onPressed: () => context.go('/forgot-password'),
+          ),
+        ),
+        const SizedBox(height: 4),
+        PillButton(
+          key: const ValueKey('login-submit'),
+          label: _submitting ? 'Signing in…' : 'Sign in',
+          onPressed: _submitting ? null : _submit,
+        ),
+        if (hasGoogleClientId) ...[
+          const SizedBox(height: 16),
+          const AuthOrDivider(),
           const SizedBox(height: 16),
           PillButton(
-            key: const ValueKey('login-submit'),
-            label: _submitting ? 'Signing in…' : 'Sign in',
-            onPressed: _submitting ? null : _submit,
-          ),
-          if (hasGoogleClientId) ...[
-            const SizedBox(height: 12),
-            PillButton(
-              key: const ValueKey('login-google'),
-              label: _googleSubmitting ? 'Signing in…' : 'Continue with Google',
-              variant: PillButtonVariant.secondary,
-              leading: const GoogleLogo(),
-              onPressed: _googleSubmitting ? null : _signInWithGoogle,
-            ),
-          ],
-          const SizedBox(height: 12),
-          PillButton(
-            label: 'Create an account instead',
-            variant: PillButtonVariant.text,
-            onPressed: () => context.go('/register'),
+            key: const ValueKey('login-google'),
+            label: _googleSubmitting ? 'Signing in…' : 'Continue with Google',
+            variant: PillButtonVariant.secondary,
+            leading: const GoogleLogo(),
+            onPressed: _googleSubmitting ? null : _signInWithGoogle,
           ),
         ],
-      ),
+      ],
     );
   }
 }

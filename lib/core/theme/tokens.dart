@@ -62,6 +62,10 @@ class AppRadius {
   static const pill = 999.0;
   static const input = 999.0;
   static const smallTag = 8.0;
+
+  /// FR-F07: the filled auth fields -- a rounded rect, because a 999 pill
+  /// turns into an oval once a label floats or text wraps.
+  static const field = 16.0;
 }
 
 /// Spacing grid of 4; screen gutter 20.
