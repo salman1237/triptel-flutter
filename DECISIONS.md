@@ -1,6 +1,62 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-08 — FR-F14 rounded QR, proved by a real decoder (zxing2, dev-only)
+- **Look.** Circle modules in `night` and circle eyes in `primaryDeep`, on
+  white. Error correction stays H and the 22 % disc is unchanged
+  (Rules.md QR). The disc now actually ships: no screen used to pass a logo
+  (reviewer). Every QR (detail, receipt, purchase success, tracking) carries
+  `EsimAppMark`, the app icon mark, and the device screenshot decodes
+  with it.
+- **Damage test.** Rules.md asks for "decode after crop/noise", and the
+  project had no decoder. I added the pure-Dart `zxing2` and `image` as
+  **dev_dependencies** only, so nothing ships in the app.
+  `esim_qr_damage_test` renders the real widget with a solid logo disc (the
+  worst case) and decodes it four ways: clean, with 1 % specks, with a ~3 %
+  smudge in the data area, and cropped tight. The payload must come back
+  byte-for-byte each time.
+- **Calibration.** The damage levels were set against the *old* square QR
+  first, so the new design is held to the same bar. Single-pixel noise and
+  a smudge over the alignment pattern broke both designs. Those tested the
+  decoder, not the design.
+- **On the phone.** The device screenshot of a real eSIM's QR decodes to the
+  full LPA string (scratch check, not committed).
+- Revisit if a scanner in the field rejects circle eyes. Square eyes with
+  round modules is the fallback.
+
+## 2026-12-08 — FR-F08 back navigation: one guard on every top-level route
+- `HomeFallbackBackGuard` wraps every top-level `GoRoute`. It acts only when
+  its page is first in the stack (deep link, `go`), and then goes Home.
+  Every other back pops as before. Every `PopScope` on a route hears a
+  blocked pop, including KYC closing its own form, which is why the guard
+  checks `isFirst` itself.
+- The shell owns the exit: back on a tab root goes Home, and back on Home
+  asks "Exit Triptel?". The dialog copy promises only what is true: eSIMs
+  keep working without the app.
+
+## 2026-12-08 — FR-F09/F10 guest tabs; FR-F11 contact entry; FR-F12 chat pinning
+- **Guest tabs.** The Wallet and My eSIMs guest prompts claim only features
+  that exist (wallet pay, referral reward credit, ledger; QR/install, live
+  usage, top-up). The signed-in call waits for auth to resolve, so a guest
+  never fires a request that would 401.
+- **Contact entry.** Contact Support left the Support tab (it repeated "Chat
+  with Support"). It is now reachable from two places, as FR-F11 asks: the
+  chat menu (which always shows, even once a person has the chat) and an
+  Account "Contact us" row. That reverses FR-R03's "no support rows in
+  Account" for this one row.
+- **Chat pinning.** The user's "previous AI message appears while replying"
+  was reproduced on the phone. It was two bugs: no re-pin when the keyboard
+  shrank the list, and the list being rebuilt at offset 0 when the header
+  left the Column. One stable header slot, a keyed list slot, and re-pin on
+  `ScrollMetricsNotification` fix both. A reader who scrolled up stays put.
+  The re-pin acts only when the extent or viewport really changed, never
+  mid-drag: the notification also fires on every scroll frame, and the
+  first cut snapped a reader's drag back. The reviewer caught it with a
+  probe. New messages from others, whether AI or staff, delivered by
+  socket or by refetch, no longer pull a reader out of history. The
+  customer's own send always lands at the real end of the list: it
+  animates to the estimate, then settles there.
+
 ## 2026-12-08 — FR-F07 sign-in/up: composed travel motif, not the stock photo
 - **No photo.** The shared reference is a person holding a phone, with a white
   headline over it. The app has no licensed photography, and Design_System §6

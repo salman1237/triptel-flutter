@@ -1800,70 +1800,128 @@
       "id": "FR-F07",
       "behavior": "Sign-in / sign-up redesign: bold hero, field icons, same flows",
       "verification": "flutter test test/features/auth && bash harness.sh shot FR-F07",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "5a3f0d6",
+        "screens": [
+          "artifacts/FR-F07.png",
+          "artifacts/FR-F07-register.png"
+        ],
+        "notes": "Gradient hero with composed travel motif (no licensed photo; DECISIONS), lifted form card, icons in every field, show/hide password. Reviewer FAIL round 1 (RTL badge overlap, stale register shot) fixed; RTL test mutation-checked."
+      }
     },
     {
       "id": "FR-F08",
       "behavior": "Back navigation never closes the app from pushed/auth screens; root back -> Home, then exit confirm",
       "verification": "flutter test test/app && bash harness.sh shot FR-F08",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "1570695",
+        "screens": [
+          "artifacts/FR-F08.png",
+          "artifacts/FR-F08-deeplink-back.png"
+        ],
+        "notes": "Tab root back -> Home; Home back -> 'Exit Triptel?' (Stay/Exit); top-level pages with nothing below go Home; auth flows pushed. KYC-form inner PopScope not overridden (tested)."
+      }
     },
     {
       "id": "FR-F09",
       "behavior": "Wallet signed-out guest state with icons + create account CTA",
       "verification": "flutter test test/features/wallet && bash harness.sh shot FR-F09",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "c92b1d0",
+        "screens": [
+          "artifacts/FR-F09.png"
+        ],
+        "notes": "Signed-out Wallet guest prompt with three real benefits; wallet call never made for a guest."
+      }
     },
     {
       "id": "FR-F10",
       "behavior": "My eSIMs signed-out guest state with icons + sign in/create account",
       "verification": "flutter test test/features/esims && bash harness.sh shot FR-F10",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "c92b1d0",
+        "screens": [
+          "artifacts/FR-F10.png"
+        ],
+        "notes": "Signed-out My eSIMs guest prompt; list call never made for a guest."
+      }
     },
     {
       "id": "FR-F11",
       "behavior": "Support tab: hide the repeating Contact us tile",
       "verification": "flutter test test/features/support",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "de2fb24 + 2002df0",
+        "screens": [
+          "artifacts/FR-F11.png"
+        ],
+        "notes": "Contact us tile removed; Contact Support reachable from the chat menu."
+      }
     },
     {
       "id": "FR-F12",
       "behavior": "Chat: replying never resurfaces an earlier AI message; live, ordered, once",
       "verification": "flutter test test/features/support_chat test/features/support",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "de2fb24 + 2002df0",
+        "screens": [
+          "artifacts/FR-F12.png",
+          "artifacts/FR-F12-closed.png"
+        ],
+        "notes": "Reproduced live: keyboard open showed an earlier AI message; closing jumped to the oldest (list rebuilt at offset 0). Fixed: re-pin on size change, stable header slot, keyed list slot."
+      }
     },
     {
       "id": "FR-F13",
       "behavior": "My eSIMs cards: bought, activated, end dates + remaining data",
       "verification": "flutter test test/features/esims && bash harness.sh shot FR-F13",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "8152cef",
+        "screens": [
+          "artifacts/FR-F13.png",
+          "artifacts/FR-F13-active.png"
+        ],
+        "notes": "Bought / Activated ('Not activated yet') / Ends ('Starts on install') / Data left 'X left of Y' from live /esims/{id}/status for active+upcoming cards; live dates win; pull-to-refresh refreshes status. Reviewer FAIL round (stale plan line, refresh, test gap) fixed."
+      }
     },
     {
       "id": "FR-F14",
       "behavior": "QR code: rounded modules/eyes + logo disc, EC H, full payload",
-      "verification": "flutter test test/core && bash harness.sh shot FR-F14",
-      "state": "not_started",
-      "evidence": null
+      "verification": "flutter test test/features/esims/esim_qr_test.dart test/features/esims/esim_qr_damage_test.dart && bash harness.sh shot FR-F14",
+      "state": "passing",
+      "evidence": {
+        "commit": "98e9122",
+        "screens": [
+          "artifacts/FR-F14.png"
+        ],
+        "notes": "Circle modules/eyes, EC H, 22% disc with the app mark on all four QR screens. zxing2 damage test (clean/specks/smudge/crop); device screenshot decodes to the full LPA string. Reviewer FAIL round (no logo shipped, vacuous verification) fixed."
+      }
     },
     {
       "id": "FR-F15",
       "behavior": "KYC: front/back photo previews with replace/remove (document type blocked)",
       "verification": "flutter test test/features/kyc && bash harness.sh shot FR-F15",
-      "state": "not_started",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "dd79268",
+        "screens": [
+          "artifacts/FR-F15.png"
+        ],
+        "notes": "Front/back thumbnails with Replace/Remove; missing file says so and submit explains. Document-type choice still blocked on D:\\eSim FR-M03 (shot shows empty slots; gallery not opened for privacy)."
+      }
     },
     {
       "id": "FR-F16",
       "behavior": "Floating rounded bottom navbar with animated selected indicator",
       "verification": "flutter test test/app && bash harness.sh shot FR-F16",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
@@ -1878,6 +1936,14 @@
         ],
         "notes": "Shipped 2026-12-07 before this round was recorded; tests: 'opens at, and follows, the newest message' group."
       }
+    },
+    {
+      "id": "FR-F18",
+      "behavior": "PillButton label scales down instead of overflowing (narrow card + 1.3 text scale, e.g. Continue with Google)",
+      "verification": "flutter test test/core/widgets",
+      "state": "not_started",
+      "evidence": null,
+      "note": "Reviewer advisory on FR-F07: pill_button.dart puts FittedBox in a Row without Flexible, so scale-down never applies."
     }
   ]
 }

@@ -750,6 +750,10 @@ backend has no field, build the honest part and mark the rest `blocked`.
   an animated selected-tab indicator.
 - **FR-F17 Chat opens at the newest message.** Shipped 2026-12-07
   (`41fed21`); recorded for traceability.
+- **FR-F18 PillButton labels scale down.** Found in the FR-F07 review. A
+  pill's label (e.g. "Continue with Google" inside the narrow auth card at
+  text scale 1.3) shrinks to fit instead of overflowing. Today the
+  `FittedBox` sits in a `Row` without `Flexible`, so it never scales.
 
 ---
 

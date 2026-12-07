@@ -1,6 +1,48 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 (later) — Feedback round 1: F07–F15 shipped, F16 next
+- **F07** `5a3f0d6`: sign-in/up hero with a composed travel motif (mirrors
+  in RTL), lifted card, field icons, show/hide password.
+- **F08** `1570695`: back never closes the app by surprise. Tab → Home →
+  "Exit Triptel?"; a deep-linked page goes Home; auth screens are pushed.
+- **F09/F10** `c92b1d0`: signed-out Wallet and My eSIMs show guest prompts,
+  and no 401 calls are made.
+- **F11/F12** `de2fb24` + `2002df0`:
+  - Contact us left the Support tab. It is reachable from the chat menu
+    and an Account row.
+  - Chat pinning, reproduced live:
+    - With the keyboard open, an earlier AI message filled the view.
+    - Closing the keyboard jumped to the oldest message.
+  - Reviewer round 2 caught a drag-up snap-back and AI replies yanking
+    readers down. Both are fixed and tested.
+- **F13** `8152cef`: My eSIMs cards show Bought / Activated / Ends / Data
+  left from live status.
+- **F14** `98e9122`: rounded QR with the app-mark disc.
+  - A zxing2 damage test, dev-only, guards the design.
+  - The device QR decodes to the full LPA string.
+- **F15** `dd79268`: KYC photo thumbnails with Replace/Remove, and a
+  missing file is handled.
+- **Evidence:** artifacts/FR-F07..F15 (gitignored). Verify green (1270+
+  tests).
+- **Gotchas:**
+  - `ScrollMetricsNotification` fires on every scroll frame.
+  - Removing unkeyed Column children rebuilds a sibling ListView at
+    offset 0.
+  - In widget tests, a FileImage error needs `runAsync` plus pump to
+    surface.
+  - The destructive-command hook blocks recursive deletes: move scratch
+    dirs to the session scratchpad instead.
+- **Next step:**
+  - F16, the floating navbar (`lib/app/app_shell.dart`).
+  - Then F18, PillButton label scale-down: `Flexible` around the
+    `FittedBox` in `pill_button.dart`.
+- **Still blocked on D:\eSim backend:**
+  - F03 (FR-M01).
+  - F06's arbitrary days (FR-M02).
+  - F15's document type (FR-M03).
+  - R23 (FR-M04).
+
 ## 2026-12-08 — Feedback round 1 (§R): F01/F02/F04/F05/F06 shipped (`193ce93`), F07 in review
 - **Plans screen**, in one commit. DECISIONS 2026-12-08 explains why one
   commit, and why the Day Pass total is shown.
