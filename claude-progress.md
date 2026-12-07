@@ -79,11 +79,18 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   file (it passed alone and on re-run). If a verify log stops growing,
   kill `flutter_tester` and re-run. Watch the log size instead of waiting.
 
-**Next step:** FR-R12 Wallet v2 (p10): balance card (eye toggle, Top Up),
-reward card, 4 quick actions, recent transactions. Real data only
-(`/wallets/me`, `/wallets/ledger`); no bonus banners (DECISIONS
-2026-12-07). Read the FR-R12 bullet in §Q and
-lib/features/wallet/presentation/wallet_screen.dart first.
+- **FR-R12** Wallet v2 (p10): balance card with eye + Top Up, reward card,
+  Commission if > 0, quick actions (Rewards → /refer), payout accounts +
+  referral earnings rows. `52e8194`. **A11y gotcha:**
+  `Semantics(excludeSemantics: true)` drops the child InkWell's tap action,
+  so pass `onTap:` to the Semantics too.
+
+**Next step:** FR-R13 Transactions v2 (p11): restyle
+`lib/features/wallet/presentation/ledger_screen.dart` (`/wallet/history`).
+FilterChips by real entry type (All · Purchase · Top Up · Reward, plus any
+other type present in the data), groups Today / Yesterday / date, type
+icon, signed amount (+success / −danger), time. Read the FR-R13 bullet in
+§Q, API.md §5 ledger, and the existing ledger tests first.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

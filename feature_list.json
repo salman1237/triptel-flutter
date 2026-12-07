@@ -1562,14 +1562,21 @@
       "id": "FR-R12",
       "behavior": "Wallet v2 (p10): balance card with eye + Top Up, reward card, 4 quick actions, payout/referral rows, no promo",
       "verification": "flutter test test/features/wallet && bash harness.sh shot FR-R12",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "52e8194",
+        "screens": [
+          "artifacts/fr-r12-wallet.png",
+          "artifacts/fr-r12-wallet-hidden.png"
+        ],
+        "notes": "harness verify green (1094 tests). The reviewer failed it once: quick actions had no semantics tap action, the card pill was 44 dp, and 5 behaviours were untested. All fixed; those mutations plus both a11y fixes now fail tests. The reviewer confirmed against the backend that referral earnings = total_earned (promo_balance would duplicate the REWARD card) and that REWARD is spent on orders/top-ups."
+      }
     },
     {
       "id": "FR-R13",
       "behavior": "Transactions v2 (p11): type FilterChips, Today/Yesterday/date groups, signed coloured amounts",
       "verification": "flutter test test/features/wallet && bash harness.sh shot FR-R13",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
