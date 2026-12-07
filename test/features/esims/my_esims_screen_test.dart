@@ -9,6 +9,12 @@ import 'package:triptel/features/esims/application/my_esims_providers.dart';
 import 'package:triptel/features/esims/data/models/my_esim.dart';
 import 'package:triptel/features/esims/data/my_esims_api.dart';
 import 'package:triptel/features/esims/presentation/my_esims_screen.dart';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:triptel/features/esims/application/esim_status_providers.dart';
+import 'package:triptel/features/esims/application/esim_usage_shape.dart';
+import 'package:triptel/features/esims/data/models/esim_status.dart';
 import '../auth/signed_in_override.dart';
 
 MyEsim _esim(String id,
@@ -30,7 +36,8 @@ MyEsim _esim(String id,
       smdpAddress: '',
       status: status,
       isMockFallback: false,
-      createdAt: DateTime.utc(2026, 1, 1),
+      // Noon UTC: the same calendar day in every timezone the tests run in.
+      createdAt: DateTime.utc(2026, 1, 1, 12),
       activatedAt: activatedAt,
       expiresAt: expiresAt,
       isBeneficiary: isBeneficiary,
@@ -61,7 +68,8 @@ const _japan = Country(
   flagUrl: 'https://flagcdn.com/w80/jp.png',
 );
 
-Widget _app(Object apiResult) {
+Widget _app(Object apiResult,
+    {EsimStatus? status, void Function(String id)? onStatusFetch}) {
   final router = GoRouter(routes: [
     GoRoute(
       path: '/',
@@ -70,6 +78,11 @@ Widget _app(Object apiResult) {
           signedInOverride(),
           myEsimsApiProvider.overrideWithValue(_FakeMyEsimsApi(apiResult)),
           allCountriesProvider.overrideWith((ref) async => const [_japan]),
+          if (status != null)
+            esimStatusProvider.overrideWith((ref, id) async {
+              onStatusFetch?.call(id);
+              return status;
+            }),
         ],
         child: MyEsimsScreen(clock: () => _now),
       ),
@@ -271,5 +284,101 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.calls, 2);
+  });
+  group('FR-F13 dates and data left', () {
+    EsimStatus fixture() => EsimStatus.fromJson(
+        jsonDecode(File('test/fixtures/esim_status.json').readAsStringSync())
+            as Map<String, dynamic>);
+
+    testWidgets('an upcoming eSIM: bought date, not activated, live data left',
+        (tester) async {
+      final status = fixture();
+      await tester.pumpWidget(_app([_esim('1')], status: status));
+      await tester.pumpAndSettle();
+
+      Finder cell(String k) => find.byKey(ValueKey('esim-card-$k-1'));
+      expect(
+          find.descendant(
+              of: cell('bought'), matching: find.text('Jan 1, 2026')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: cell('activated'), matching: find.text('Not activated yet')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: cell('ends'), matching: find.text('Starts on install')),
+          findsOneWidget);
+      final left = usageSideLabels(status.usage);
+      expect(
+          find.descendant(
+              of: cell('data-left'),
+              matching: find.text('${left.headline} ${left.detail}')),
+          findsOneWidget);
+    });
+
+    testWidgets('an expired eSIM shows its dates but never fetches data left',
+        (tester) async {
+      await tester.pumpWidget(_app([
+        _esim('9',
+            status: 'EXPIRED',
+            activatedAt: DateTime.utc(2026, 11, 1),
+            expiresAt: DateTime.utc(2026, 11, 8)),
+      ], status: fixture()));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('esim-card-activated-9')), findsOneWidget);
+      expect(find.text('Nov 8, 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('esim-card-data-left-9')), findsNothing);
+    });
+
+    testWidgets('no live status yet: dates from the list, no data row',
+        (tester) async {
+      await tester.pumpWidget(_app([_esim('1')]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('esim-card-bought-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('esim-card-data-left-1')), findsNothing);
+    });
+    testWidgets('live status dates win on the card (fresh after a top-up)',
+        (tester) async {
+      final base = fixture();
+      final json =
+          jsonDecode(File('test/fixtures/esim_status.json').readAsStringSync())
+              as Map<String, dynamic>;
+      json['validity'] = {
+        'days': 21,
+        'activated_at': '2026-12-01T12:00:00Z',
+        'expires_at': '2026-12-22T12:00:00Z',
+        'note': '',
+      };
+      final live = EsimStatus.fromJson(json);
+      expect(base.validity.expiresAt, isNull);
+      await tester.pumpWidget(_app([
+        _esim('1',
+            status: 'ACTIVE',
+            activatedAt: DateTime.utc(2026, 12, 1, 12),
+            expiresAt: DateTime.utc(2026, 12, 8, 12, 30)),
+      ], status: live));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('esim-card-ends-1')),
+              matching: find.text('Dec 22, 2026')),
+          findsOneWidget);
+    });
+
+    testWidgets('pull to refresh also refreshes the live status',
+        (tester) async {
+      var fetches = 0;
+      await tester.pumpWidget(_app([_esim('1')],
+          status: fixture(), onStatusFetch: (_) => fetches++));
+      await tester.pumpAndSettle();
+      expect(fetches, 1);
+
+      await tester.fling(find.byKey(const ValueKey('esim-card-1')),
+          const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(fetches, 2);
+    });
   });
 }

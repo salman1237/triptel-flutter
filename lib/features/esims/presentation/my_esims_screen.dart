@@ -11,7 +11,10 @@ import '../../auth/presentation/guest_prompt.dart';
 import '../../catalog/application/catalog_providers.dart';
 import '../../catalog/data/models/country.dart';
 import '../../guides/presentation/new_to_esim_sheet.dart';
+import '../application/esim_card_details.dart';
 import '../application/esim_card_shape.dart';
+import '../application/esim_status_providers.dart';
+import '../application/esim_usage_shape.dart';
 import '../application/my_esims_providers.dart';
 import '../data/models/my_esim.dart';
 
@@ -40,6 +43,13 @@ class _MyEsimsScreenState extends ConsumerState<MyEsimsScreen> {
     // A failed country lookup only cost the flags -- retry it too.
     if (ref.read(allCountriesProvider).hasError) {
       ref.invalidate(allCountriesProvider);
+    }
+    // FR-F13: the cards' live dates and data left refresh too.
+    final now = widget._clock();
+    for (final e in ref.read(myEsimsProvider).valueOrNull ?? const <MyEsim>[]) {
+      if (esimCardShowsDataLeft(e, now)) {
+        ref.invalidate(esimStatusProvider(e.id));
+      }
     }
     ref.invalidate(myEsimsProvider);
     await ref.read(myEsimsProvider.future);
@@ -207,7 +217,7 @@ class _List extends StatelessWidget {
   }
 }
 
-class _EsimCard extends StatelessWidget {
+class _EsimCard extends ConsumerWidget {
   const _EsimCard({required this.esim, required this.now, this.country});
 
   final MyEsim esim;
@@ -215,8 +225,15 @@ class _EsimCard extends StatelessWidget {
   final Country? country;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final chip = esimBucketChip(esim, now);
+    // FR-F13: live status (fresh dates after a top-up, real data left) --
+    // only for running/upcoming eSIMs; a failure just leaves the list's
+    // own dates and no data row (never a guessed amount).
+    final live = esimCardShowsDataLeft(esim, now)
+        ? ref.watch(esimStatusProvider(esim.id)).valueOrNull
+        : null;
+    final dates = esimCardDates(esim, live: live?.validity);
     final c = country;
     return Container(
       decoration: BoxDecoration(
@@ -276,7 +293,13 @@ class _EsimCard extends StatelessWidget {
                     const Icon(Icons.chevron_right, color: AppColors.inkMuted),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                _EsimCardDetails(
+                  esimId: esim.id,
+                  dates: dates,
+                  dataLeft: live == null ? null : usageSideLabels(live.usage),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -293,6 +316,78 @@ class _EsimCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// FR-F13: bought / activated / ends, and data left when live usage has
+/// loaded -- a compact two-column grid inside the card.
+class _EsimCardDetails extends StatelessWidget {
+  const _EsimCardDetails({
+    required this.esimId,
+    required this.dates,
+    required this.dataLeft,
+  });
+
+  final String esimId;
+  final ({String bought, String activated, String ends}) dates;
+  final ({String headline, String? detail})? dataLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(String key, IconData icon, String label, String value) => Row(
+          key: ValueKey('esim-card-$key-$esimId'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: AppTypography.caption(color: AppColors.inkMuted)),
+                  Text(value, style: AppTypography.label()),
+                ],
+              ),
+            ),
+          ],
+        );
+    final left = dataLeft;
+    final cells = [
+      cell('bought', Icons.shopping_bag_outlined, 'Bought', dates.bought),
+      cell('activated', Icons.bolt_rounded, 'Activated', dates.activated),
+      cell('ends', Icons.event_outlined, 'Ends', dates.ends),
+      if (left != null)
+        // "1.77 GB left of 3 GB": the live allowance, since the card's top
+        // line is the plan as first bought (stale after a top-up, Rules.md).
+        cell('data-left', Icons.data_usage_rounded, 'Data left',
+            [left.headline, if (left.detail != null) left.detail!].join(' ')),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.lilac50,
+        borderRadius: BorderRadius.circular(AppRadius.smallTag * 2),
+      ),
+      child: Column(
+        children: [
+          for (var r = 0; r < cells.length; r += 2) ...[
+            if (r > 0) const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: cells[r]),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: r + 1 < cells.length
+                        ? cells[r + 1]
+                        : const SizedBox.shrink()),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
