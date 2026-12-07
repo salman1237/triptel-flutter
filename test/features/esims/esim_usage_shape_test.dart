@@ -152,4 +152,73 @@ void main() {
       expect(refreshCooldownRemaining(last, now), Duration.zero);
     });
   });
+
+  group('FR-R10 helpers', () {
+    EsimUsageInfo u(
+            {double? pct,
+            bool unlimited = false,
+            double? allowance,
+            double? remaining,
+            String remainingText = ''}) =>
+        EsimUsageInfo(
+          usedFormatted: '0.90 GB',
+          allowanceMb: allowance,
+          remainingMb: remaining,
+          remainingFormatted: remainingText,
+          usedPct: pct,
+          isUnlimited: unlimited,
+        );
+
+    test('formatMegabytes uses the API\'s 1024 MB per GB', () {
+      expect(formatMegabytes(100), '100 MB');
+      expect(formatMegabytes(1024), '1 GB');
+      expect(formatMegabytes(3072), '3 GB');
+      expect(formatMegabytes(2150.4), '2.1 GB');
+      expect(formatMegabytes(1536), '1.5 GB');
+    });
+
+    test('usageRingLabels: percent, edge clamps, unlimited, unavailable', () {
+      expect(usageRingLabels(u(pct: 30)).centre, '30%');
+      expect(usageRingLabels(u(pct: 0.4)).centre, '<1%');
+      expect(usageRingLabels(u(pct: 99.6)).centre, '99%');
+      expect(usageRingLabels(u(pct: 100)).centre, '100%');
+      expect(usageRingLabels(u(unlimited: true)).centre, 'Unlimited');
+      // A fixed plan with no used_pct is never called unlimited.
+      expect(usageRingLabels(u()).caption, 'usage unavailable');
+    });
+
+    test('usageSideLabels: both lines formatted alike; nothing empty', () {
+      final s = usageSideLabels(u(pct: 30, allowance: 3072, remaining: 2150.4));
+      expect(s.headline, '2.1 GB left');
+      expect(s.detail, 'of 3 GB');
+      final none = usageSideLabels(u());
+      expect(none.headline, 'Usage unavailable');
+      expect(none.detail, isNull);
+      expect(usageSideLabels(u(unlimited: true)).headline, 'Unlimited data');
+    });
+
+    test('planSummaryLine: the plan as sold', () {
+      EsimStatusProduct prod(double gb, {bool unl = false}) =>
+          EsimStatusProduct(
+              title: 'x', validityDays: 15, isUnlimited: unl, dataAmountGb: gb);
+      expect(planSummaryLine(prod(0.1)), '100 MB · 15 days');
+      expect(planSummaryLine(prod(3)), '3 GB · 15 days');
+      expect(planSummaryLine(prod(3.42)), '3.42 GB · 15 days');
+      expect(planSummaryLine(prod(0, unl: true)), 'Unlimited · 15 days');
+    });
+
+    test('validityRangeLabel only with both real dates', () {
+      expect(
+          validityRangeLabel(EsimValidityInfo(
+              days: 7,
+              activatedAt: DateTime.utc(2026, 12, 1, 12),
+              expiresAt: DateTime.utc(2026, 12, 8, 12),
+              note: '')),
+          contains(' – '));
+      expect(
+          validityRangeLabel(const EsimValidityInfo(
+              days: 7, activatedAt: null, expiresAt: null, note: '')),
+          isNull);
+    });
+  });
 }

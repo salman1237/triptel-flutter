@@ -18,6 +18,8 @@ import 'package:triptel/features/esims/data/models/esim_status.dart';
 import 'package:triptel/features/esims/data/models/esim_topup.dart';
 import 'package:triptel/features/esims/data/models/topup_option.dart';
 import 'package:triptel/features/esims/data/models/topup_shurjopay_checkout.dart';
+import 'package:triptel/features/catalog/application/catalog_providers.dart';
+import 'package:triptel/features/catalog/data/models/country.dart';
 import 'package:triptel/features/esims/presentation/esim_detail_screen.dart';
 import 'package:triptel/features/support/presentation/report_problem_screen.dart';
 import 'package:triptel/core/money/money.dart';
@@ -42,6 +44,12 @@ EsimStatus _status({
   String? matchingId = 'ACTIVATION-CODE',
   String esimStatus = 'RELEASED',
   String? shareUrl,
+  String iccid = '',
+  bool isActivated = false,
+  double? usedPctOverride,
+  bool nullUsedPct = false,
+  double allowanceMb = 100,
+  double remainingMb = 100,
   List<Map<String, dynamic>> history = const [],
   List<Map<String, dynamic>> dailyBreakdown = const [],
 }) =>
@@ -54,7 +62,7 @@ EsimStatus _status({
         isUnlimited: isUnlimited,
         dataAmountGb: 0.1,
       ),
-      iccid: '',
+      iccid: iccid,
       lpaString: lpaString,
       qrCodeData: lpaString,
       smdpAddress: smdpAddress,
@@ -64,15 +72,20 @@ EsimStatus _status({
         label: label,
         code: 0,
         isInstalled: false,
-        isActivated: false,
+        isActivated: isActivated,
         deviceModel: null,
       ),
       usage: EsimUsageInfo(
         usedFormatted: '0.00 MB',
-        allowanceMb: isUnlimited ? null : 100,
-        remainingMb: isUnlimited ? null : 100,
-        remainingFormatted: isUnlimited ? 'Unlimited' : '100.00 MB',
-        usedPct: isUnlimited ? null : usedPct,
+        allowanceMb: isUnlimited || nullUsedPct ? null : allowanceMb,
+        remainingMb: isUnlimited || nullUsedPct ? null : remainingMb,
+        remainingFormatted: isUnlimited
+            ? 'Unlimited'
+            : nullUsedPct
+                ? ''
+                : '${remainingMb.toStringAsFixed(2)} MB',
+        usedPct:
+            isUnlimited || nullUsedPct ? null : (usedPctOverride ?? usedPct),
         isUnlimited: isUnlimited,
       ),
       validity: EsimValidityInfo(
@@ -222,9 +235,11 @@ Widget _app(
   bool launchResult = true,
   List<Wallet> wallets = const [],
   bool? topupLauncherResult = false,
+  List<Country> countries = const [],
 }) =>
     ProviderScope(
       overrides: [
+        allCountriesProvider.overrideWith((ref) async => countries),
         esimStatusApiProvider.overrideWithValue(api),
         esimVerdictProvider.overrideWith((ref) async => verdict),
         selectedCurrencyRateProvider.overrideWith((ref) async => 1.0),
@@ -278,9 +293,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Japan 100MB 7Days'), findsOneWidget);
-    expect(find.text('Not installed yet'), findsOneWidget);
-    expect(find.text('100.00 MB'), findsOneWidget);
-    expect(find.text('Validity starts on install'), findsOneWidget);
+    // The chip agrees with FR-R09's list card for a RELEASED eSIM.
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('esim-header-chip')),
+            matching: find.text('Ready to install')),
+        findsOneWidget);
+    expect(find.text('Not installed yet'), findsNothing); // raw telemetry text
+    // FR-R10's usage card, all from the status fixture's real fields.
+    expect(find.text('100 MB left'), findsOneWidget);
+    expect(find.text('of 100 MB'), findsOneWidget);
+    expect(find.text('0%\nused'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('esim-validity-row')),
+            matching: find.text('Validity starts on install')),
+        findsOneWidget);
   });
 
   testWidgets('unlimited plan shows "Unlimited" with no progress fraction',
@@ -289,7 +317,9 @@ void main() {
         .pumpWidget(_app(_FakeEsimStatusApi(_status(isUnlimited: true))));
     await tester.pumpAndSettle();
 
-    expect(find.text('Unlimited'), findsOneWidget);
+    expect(find.text('Unlimited data'), findsOneWidget);
+    expect(find.text('Unlimited\ndata'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
   });
 
   testWidgets('a telemetry error shows the stale-usage banner', (tester) async {
@@ -312,19 +342,21 @@ void main() {
       'manual refresh calls POST /refresh, updates the display, then '
       'disables the button for the cooldown', (tester) async {
     final api = _FakeEsimStatusApi(
-      _status(label: 'Not installed yet'),
-      refreshResult: _status(label: 'Installed'),
+      _status(),
+      refreshResult: _status(usedPctOverride: 40, remainingMb: 60),
     );
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
 
-    expect(find.text('Not installed yet'), findsOneWidget);
+    expect(find.text('0%\nused'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('esim-refresh-button')));
     await tester.pumpAndSettle();
 
     expect(api.refreshCalls, 1);
-    expect(find.text('Installed'), findsOneWidget);
+    // The refreshed usage replaces the old numbers.
+    expect(find.text('40%\nused'), findsOneWidget);
+    expect(find.text('60 MB left'), findsOneWidget);
 
     // Immediately after a refresh, the button must be disabled (cooldown).
     final button = tester
@@ -964,10 +996,14 @@ void main() {
   });
 
   group('FR-409: share tracking link and receipt', () {
-    testWidgets('no share icon when shareUrl is null', (tester) async {
+    testWidgets('no share item when shareUrl is null', (tester) async {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
+      await tester.pumpAndSettle();
 
+      // The menu is open (receipt is there), but share isn't.
+      expect(find.byKey(const ValueKey('esim-view-receipt')), findsOneWidget);
       expect(
           find.byKey(const ValueKey('esim-share-tracking-link')), findsNothing);
     });
@@ -983,6 +1019,8 @@ void main() {
       ))));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('esim-share-tracking-link')));
       await tester.pumpAndSettle();
 
@@ -995,6 +1033,8 @@ void main() {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('esim-view-receipt')));
       await tester.pumpAndSettle();
 
@@ -1009,15 +1049,205 @@ void main() {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
 
-      final button = find.byKey(const ValueKey('esim-report-problem-button'));
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const ValueKey('esim-report-problem-button')));
       await tester.pumpAndSettle();
 
       expect(
           find.text('report-problem-placeholder-esim-1-ORD-TEST-1-'
               'Japan 100MB 7Days'),
           findsOneWidget);
+    });
+  });
+
+  group('FR-R10: eSIM details v2 layout', () {
+    testWidgets(
+        'header, usage and validity cards; "Install / View eSIM" scrolls to '
+        'the install section; no Refill without real top-up options',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('esim-header-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('esim-usage-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('esim-refill-button')), findsNothing);
+
+      final setupGuide = find.byKey(const ValueKey('esim-setup-guide-link'));
+      final before = tester.getTopLeft(setupGuide).dy;
+      await tester.tap(find.byKey(const ValueKey('esim-view-install-button')));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(setupGuide).dy, lessThan(before));
+    });
+
+    testWidgets('"Refill Data" appears with real options and scrolls to them',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(
+        _status(),
+        topupOptions: const [
+          TopupOption(
+            packageCode: 'TOPUP_JC063',
+            title: 'Japan 1GB 7Days',
+            dataAmountGb: 1.0,
+            validityDays: 7,
+            retailPrice: Money(210),
+          ),
+        ],
+      )));
+      await tester.pumpAndSettle();
+
+      final option = find.byKey(const ValueKey('topup-option-TOPUP_JC063'));
+      final before = tester.getTopLeft(option).dy;
+      await tester.tap(find.byKey(const ValueKey('esim-refill-button')));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(option).dy, lessThan(before));
+    });
+
+    testWidgets('a lifecycle-disabled eSIM has no "Install / View eSIM"',
+        (tester) async {
+      await tester.pumpWidget(
+          _app(_FakeEsimStatusApi(_status(esimStatus: 'SUSPENDED'))));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('esim-view-install-button')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('esim-lifecycle-banner')), findsOneWidget);
+    });
+  });
+
+  group('FR-R10 review: honest header, usage and chip', () {
+    const japan = Country(
+      id: 107,
+      iso2: 'JP',
+      nameEn: 'Japan',
+      isActive: true,
+      slug: 'japan',
+      flagUrl: 'https://flagcdn.com/w80/jp.png',
+    );
+
+    testWidgets(
+        'a catalog match gives "{Country} eSIM", its flag and a '
+        '"{data} · {days} days" line', (tester) async {
+      await tester.pumpWidget(
+          _app(_FakeEsimStatusApi(_status()), countries: const [japan]));
+      await tester.pumpAndSettle();
+      expect(find.text('Japan eSIM'), findsOneWidget);
+      expect(
+          tester
+              .widget<FlagAvatar>(
+                  find.byKey(const ValueKey('esim-header-flag')))
+              .flagUrl,
+          'https://flagcdn.com/w80/jp.png');
+      // As sold: 0.1 GB is "100 MB" (matches FR-R09's list card).
+      expect(find.text('100 MB · 7 days'), findsOneWidget);
+    });
+
+    testWidgets('no match: the real title and a neutral SIM icon',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('esim-header-title')))
+              .data,
+          'Japan 100MB 7Days');
+      expect(find.byKey(const ValueKey('esim-header-no-flag')), findsOneWidget);
+    });
+
+    testWidgets('real usage numbers: 30% used, 2.1 GB left of 3 GB',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status(
+          usedPctOverride: 30, allowanceMb: 3072, remainingMb: 2150.4))));
+      await tester.pumpAndSettle();
+      expect(find.text('30%\nused'), findsOneWidget);
+      expect(find.text('2.1 GB left'), findsOneWidget);
+      expect(find.text('of 3 GB'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a fixed plan with no used_pct says usage is unavailable -- never '
+        '"unlimited"', (tester) async {
+      await tester
+          .pumpWidget(_app(_FakeEsimStatusApi(_status(nullUsedPct: true))));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Unlimited'), findsNothing);
+      expect(find.text('—\nusage unavailable'), findsOneWidget);
+      expect(find.text('Usage unavailable'), findsOneWidget);
+    });
+
+    testWidgets('validity shows the real start – end range and the countdown',
+        (tester) async {
+      final now = DateTime.now();
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status(
+        isActivated: true,
+        activatedAt: now.subtract(const Duration(days: 2)),
+        expiresAt: now.add(const Duration(days: 5, hours: 1)),
+      ))));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('esim-validity-row'));
+      expect(find.descendant(of: row, matching: find.textContaining(' – ')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining('5 days left')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('esim-header-chip')),
+              matching: find.text('Active')),
+          findsOneWidget);
+    });
+
+    testWidgets('the ICCID row shows the real ICCID and copies it',
+        (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+
+      await tester.pumpWidget(
+          _app(_FakeEsimStatusApi(_status(iccid: '8985224081073369738'))));
+      await tester.pumpAndSettle();
+      expect(find.text('8985224081073369738'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('esim-copy-ICCID')));
+      await tester.pumpAndSettle();
+      expect(copied, '8985224081073369738');
+      expect(find.text('ICCID copied.'), findsOneWidget);
+    });
+
+    testWidgets('SUSPENDED: chip label and tone agree ("Suspended", danger)',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status(
+          esimStatus: 'SUSPENDED', isActivated: true, label: 'IN_USE'))));
+      await tester.pumpAndSettle();
+      final chip = tester
+          .widget<StatusChip>(find.byKey(const ValueKey('esim-header-chip')));
+      expect(chip.label, 'Suspended');
+      expect(chip.tone, StatusTone.danger);
+      expect(find.text('IN_USE'), findsNothing);
+    });
+
+    testWidgets('a passed expires_at reads Expired even if status says ACTIVE',
+        (tester) async {
+      final now = DateTime.now();
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status(
+        esimStatus: 'ACTIVE',
+        isActivated: true,
+        activatedAt: now.subtract(const Duration(days: 9)),
+        expiresAt: now.subtract(const Duration(days: 2)),
+      ))));
+      await tester.pumpAndSettle();
+      final chip = tester
+          .widget<StatusChip>(find.byKey(const ValueKey('esim-header-chip')));
+      expect(chip.label, 'Expired');
+      expect(chip.tone, StatusTone.danger);
     });
   });
 }

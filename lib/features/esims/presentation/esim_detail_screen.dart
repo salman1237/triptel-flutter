@@ -23,6 +23,9 @@ import '../../compatibility/application/esim_verdict.dart';
 import '../../wallet/application/wallet_balance.dart';
 import '../../wallet/application/wallet_providers.dart';
 import '../../wallet/data/models/wallet.dart';
+import '../../catalog/application/catalog_providers.dart';
+import '../../catalog/data/models/country.dart';
+import '../application/esim_card_shape.dart';
 import '../application/esim_history_shape.dart';
 import '../application/esim_lifecycle_shape.dart';
 import '../application/esim_status_providers.dart';
@@ -33,6 +36,12 @@ import '../data/models/topup_option.dart';
 import '../data/models/topup_shurjopay_checkout.dart';
 import '../../support/presentation/report_problem_screen.dart';
 
+/// FR-R10 (screenbook p07) layout: header card (flag matched from the
+/// title like FR-R09, plan, status), usage card, validity + ICCID card,
+/// "Install / View eSIM" (scrolls to the install section) and "Refill
+/// Data" (scrolls to top-up, only when there are real options), with
+/// receipt / share / report problem in the overflow menu.
+///
 /// FR-403: eSIM detail -- usage. `GET /esims/{id}/status`: usage ring/bar
 /// (allowance incl. top-ups; none for unlimited), remaining, validity
 /// countdown or "starts on install", status label, telemetry-stale banner,
@@ -59,6 +68,17 @@ class EsimDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
+  final _installKey = GlobalKey();
+  final _topupKey = GlobalKey();
+
+  void _scrollTo(GlobalKey key) {
+    final ctx = key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 300), alignment: 0.05);
+    }
+  }
+
   EsimStatus? _override;
   DateTime? _lastRefreshedAt;
   bool _refreshing = false;
@@ -264,22 +284,60 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
         ref.watch(topupOptionsProvider(widget.esimId)).valueOrNull ??
             const <TopupOption>[];
     final shareUrl = statusAsync.valueOrNull?.shareUrl;
+    final loaded = statusAsync.valueOrNull;
+    final countries =
+        ref.watch(allCountriesProvider).valueOrNull ?? const <Country>[];
 
     return TriptelScaffold(
       key: const ValueKey('esim-detail-screen'),
       appBar: AppBar(
-        title: const Text('eSIM details'),
+        backgroundColor: AppColors.lilac50,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        title: Text('eSIM Details', style: AppTypography.headline()),
         actions: [
-          if (shareUrl != null)
-            IconButton(
-              key: const ValueKey('esim-share-tracking-link'),
-              icon: const Icon(Icons.share),
-              onPressed: () => _shareTrackingLink(shareUrl),
-            ),
-          IconButton(
-            key: const ValueKey('esim-view-receipt'),
-            icon: const Icon(Icons.receipt_long),
-            onPressed: () => context.push('/my-esims/${widget.esimId}/print'),
+          PopupMenuButton<String>(
+            key: const ValueKey('esim-overflow-menu'),
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (id) {
+              switch (id) {
+                case 'receipt':
+                  context.push('/my-esims/${widget.esimId}/print');
+                case 'share':
+                  if (shareUrl != null) _shareTrackingLink(shareUrl);
+                case 'report':
+                  if (loaded != null) _onReportProblem(_override ?? loaded);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                key: ValueKey('esim-view-receipt'),
+                value: 'receipt',
+                child: ListTile(
+                  leading: Icon(Icons.receipt_long),
+                  title: Text('View receipt'),
+                ),
+              ),
+              if (shareUrl != null)
+                const PopupMenuItem(
+                  key: ValueKey('esim-share-tracking-link'),
+                  value: 'share',
+                  child: ListTile(
+                    leading: Icon(Icons.share),
+                    title: Text('Share tracking link'),
+                  ),
+                ),
+              if (loaded != null)
+                const PopupMenuItem(
+                  key: ValueKey('esim-report-problem-button'),
+                  value: 'report',
+                  child: ListTile(
+                    leading: Icon(Icons.report_problem_outlined),
+                    title: Text('Report a problem'),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -299,7 +357,12 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
             onOpenSetupGuide: _openSetupGuide,
             topupOptions: topupOptions,
             onTopupOptionTap: _onTopupOptionTap,
-            onReportProblem: () => _onReportProblem(_override ?? value),
+            country: esimDestination(
+                (_override ?? value).product.title, countries, (c) => c.nameEn),
+            installKey: _installKey,
+            topupKey: _topupKey,
+            onViewInstall: () => _scrollTo(_installKey),
+            onRefill: () => _scrollTo(_topupKey),
           ),
         AsyncError() => Center(
             child: ErrorState(
@@ -326,7 +389,11 @@ class _Body extends StatelessWidget {
     required this.onOpenSetupGuide,
     required this.topupOptions,
     required this.onTopupOptionTap,
-    required this.onReportProblem,
+    required this.installKey,
+    required this.topupKey,
+    required this.onViewInstall,
+    required this.onRefill,
+    this.country,
   });
 
   final EsimStatus status;
@@ -340,22 +407,75 @@ class _Body extends StatelessWidget {
   final VoidCallback onOpenSetupGuide;
   final List<TopupOption> topupOptions;
   final ValueChanged<TopupOption> onTopupOptionTap;
-  final VoidCallback onReportProblem;
+  final Key installKey;
+  final Key topupKey;
+  final VoidCallback onViewInstall;
+  final VoidCallback onRefill;
+  final Country? country;
 
   @override
   Widget build(BuildContext context) {
     final canRefresh = !refreshing && cooldownRemaining == Duration.zero;
+    final c = country;
+    final lifecycleMessage = lifecycleBannerMessage(status.esimStatus);
+    final canTopup =
+        topupOptions.isNotEmpty && !installAndTopupDisabled(status.esimStatus);
+    final ring = usageRingLabels(status.usage);
+    final side = usageSideLabels(status.usage);
+    final range = validityRangeLabel(status.validity);
+    final countdown = validityCountdownLabel(status.validity, DateTime.now());
+    final chip = esimDetailChip(
+      esimStatus: status.esimStatus,
+      isActivated: status.status.isActivated,
+      expiresAt: status.validity.expiresAt,
+      now: DateTime.now(),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.gutter),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(status.product.title, style: AppTypography.title()),
-          const SizedBox(height: 4),
-          Text(status.status.label,
-              style: AppTypography.label(color: AppColors.inkMuted)),
+          _DetailCard(
+            key: const ValueKey('esim-header-card'),
+            child: Row(
+              children: [
+                c == null
+                    ? const TintedIcon(
+                        key: ValueKey('esim-header-no-flag'),
+                        icon: Icons.sim_card_outlined,
+                        size: 44)
+                    : FlagAvatar(
+                        key: const ValueKey('esim-header-flag'),
+                        flagUrl: c.flagUrl,
+                        size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          c == null ? status.product.title : '${c.nameEn} eSIM',
+                          key: const ValueKey('esim-header-title'),
+                          style: AppTypography.headline()),
+                      const SizedBox(height: 2),
+                      Text(planSummaryLine(status.product),
+                          key: const ValueKey('esim-header-plan'),
+                          style:
+                              AppTypography.caption(color: AppColors.inkMuted)),
+                      const SizedBox(height: 8),
+                      StatusChip(
+                          key: const ValueKey('esim-header-chip'),
+                          label: chip.label,
+                          tone: chip.tone),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (showsTelemetryStaleBanner(status.telemetry)) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             InfoBox(
               icon: Icons.wifi_off,
               text: status.telemetry.fetchedAt != null
@@ -364,28 +484,102 @@ class _Body extends StatelessWidget {
                   : 'Live usage temporarily unavailable.',
             ),
           ],
-          const SizedBox(height: 24),
-          UsageRing(
-            fraction: usageFraction(status.usage),
-            centerText: usageCenterText(status.usage),
+          const SizedBox(height: 12),
+          _DetailCard(
+            key: const ValueKey('esim-usage-card'),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    UsageRing(
+                      fraction: usageFraction(status.usage),
+                      centerText: '${ring.centre}\n${ring.caption}',
+                      size: 104,
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(side.headline,
+                              key: const ValueKey('esim-usage-left'),
+                              style: AppTypography.headline()),
+                          if (side.detail != null)
+                            Text(side.detail!,
+                                key: const ValueKey('esim-usage-of'),
+                                style: AppTypography.body(
+                                    color: AppColors.inkMuted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: PillButton(
+                    key: const ValueKey('esim-refresh-button'),
+                    label: refreshing
+                        ? 'Refreshing...'
+                        : cooldownRemaining > Duration.zero
+                            ? 'Refresh (wait ${cooldownRemaining.inSeconds + 1}s)'
+                            : 'Refresh',
+                    variant: PillButtonVariant.text,
+                    fullWidth: false,
+                    onPressed: canRefresh ? onRefresh : null,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(validityCountdownLabel(status.validity, DateTime.now()),
-              style: AppTypography.body(color: AppColors.inkMuted)),
-          const SizedBox(height: 24),
-          PillButton(
-            key: const ValueKey('esim-refresh-button'),
-            label: refreshing
-                ? 'Refreshing...'
-                : cooldownRemaining > Duration.zero
-                    ? 'Refresh (wait ${cooldownRemaining.inSeconds + 1}s)'
-                    : 'Refresh',
-            variant: PillButtonVariant.secondary,
-            onPressed: canRefresh ? onRefresh : null,
+          const SizedBox(height: 12),
+          IconTileGroup(
+            children: [
+              IconTileRow(
+                key: const ValueKey('esim-validity-row'),
+                icon: Icons.event_outlined,
+                title: 'Validity',
+                subtitle: range == null ? countdown : '$range\n($countdown)',
+                showChevron: false,
+              ),
+              if (status.iccid.isNotEmpty)
+                IconTileRow(
+                  key: const ValueKey('esim-iccid-row'),
+                  icon: Icons.sim_card_outlined,
+                  accent: AppColors.sky,
+                  title: 'ICCID',
+                  subtitle: status.iccid,
+                  showChevron: false,
+                  trailing: IconButton(
+                    key: const ValueKey('esim-copy-ICCID'),
+                    tooltip: 'Copy ICCID',
+                    icon: const Icon(Icons.copy,
+                        size: 20, color: AppColors.primary),
+                    onPressed: () => onCopy('ICCID', status.iccid),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 20),
+          if (lifecycleMessage == null)
+            PillButton(
+              key: const ValueKey('esim-view-install-button'),
+              label: 'Install / View eSIM',
+              onPressed: onViewInstall,
+            ),
+          if (canTopup) ...[
+            const SizedBox(height: 12),
+            PillButton(
+              key: const ValueKey('esim-refill-button'),
+              label: 'Refill Data',
+              variant: PillButtonVariant.secondary,
+              onPressed: onRefill,
+            ),
+          ],
+          const SizedBox(height: 28),
           const Divider(color: AppColors.line),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          KeyedSubtree(key: installKey, child: const SizedBox.shrink()),
           if (lifecycleBannerMessage(status.esimStatus) case final message?)
             _LifecycleBanner(
                 key: const ValueKey('esim-lifecycle-banner'), message: message)
@@ -442,11 +636,11 @@ class _Body extends StatelessWidget {
               onPressed: onOpenSetupGuide,
             ),
           ],
-          if (topupOptions.isNotEmpty &&
-              !installAndTopupDisabled(status.esimStatus)) ...[
+          if (canTopup) ...[
             const SizedBox(height: 32),
             const Divider(color: AppColors.line),
             const SizedBox(height: 16),
+            KeyedSubtree(key: topupKey, child: const SizedBox.shrink()),
             Align(
               alignment: Alignment.centerLeft,
               child: Text('Top up', style: AppTypography.headline()),
@@ -499,19 +693,27 @@ class _Body extends StatelessWidget {
                 ),
             ],
           ],
-          const SizedBox(height: 32),
-          const Divider(color: AppColors.line),
-          const SizedBox(height: 16),
-          PillButton(
-            key: const ValueKey('esim-report-problem-button'),
-            label: 'Report a problem',
-            variant: PillButtonVariant.text,
-            onPressed: onReportProblem,
-          ),
         ],
       ),
     );
   }
+}
+
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          boxShadow: const [appCardShadow],
+        ),
+        child: child,
+      );
 }
 
 class _LifecycleBanner extends StatelessWidget {

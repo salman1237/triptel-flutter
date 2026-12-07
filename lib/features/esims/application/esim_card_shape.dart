@@ -160,3 +160,27 @@ T? esimDestination<T>(
   }
   return best;
 }
+
+/// FR-R10's detail-screen chip: label and tone always agree, and agree with
+/// FR-R09's list card for the same eSIM. Lifecycle-ended statuses
+/// (SUSPENDED/REVOKED/CANCELLED/EXPIRED) and a passed `expires_at` win;
+/// telemetry `is_activated` (or the status itself) makes it "Active";
+/// otherwise FR-402's status chip (Ready to install / Preparing /
+/// Installed / the raw status). Never telemetry's raw `status_text`.
+({String label, StatusTone tone}) esimDetailChip(
+    {required String esimStatus,
+    required bool isActivated,
+    required DateTime? expiresAt,
+    required DateTime now}) {
+  if (const {'SUSPENDED', 'REVOKED', 'CANCELLED', 'EXPIRED'}
+      .contains(esimStatus)) {
+    return esimStatusChip(esimStatus);
+  }
+  if (expiresAt != null && !expiresAt.isAfter(now)) {
+    return (label: 'Expired', tone: StatusTone.danger);
+  }
+  if (isActivated || esimStatus == 'ACTIVE') {
+    return (label: 'Active', tone: StatusTone.success);
+  }
+  return esimStatusChip(esimStatus);
+}
