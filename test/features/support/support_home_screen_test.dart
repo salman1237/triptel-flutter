@@ -172,6 +172,10 @@ Widget _app(AuthState auth, {SupportApi? supportApi}) {
           path: '/guides/install',
           builder: (context, state) => const Text('install-guide-placeholder')),
       GoRoute(
+          path: '/troubleshooting',
+          builder: (context, state) =>
+              const Text('troubleshooting-placeholder')),
+      GoRoute(
           path: '/my-esims',
           builder: (context, state) => const Text('my-esims-placeholder')),
       GoRoute(
@@ -246,6 +250,7 @@ void main() {
         .toList();
     expect(labels, [
       'Install eSIM',
+      'Troubleshoot',
       'Device compatibility',
       'Check data',
       'My conversations',
@@ -292,7 +297,7 @@ void main() {
 
     await tester.enterText(field, '');
     await tester.pump();
-    expect(find.byType(CategoryTile), findsNWidgets(5)); // guest: 5 tiles
+    expect(find.byType(CategoryTile), findsNWidgets(6)); // guest: 6 tiles
   });
 
   testWidgets('FR-R17: Install eSIM opens the install guide', (tester) async {
@@ -300,6 +305,14 @@ void main() {
     await tester.pumpAndSettle();
     await _tapRow(tester, 'support-topic-install');
     expect(find.text('install-guide-placeholder'), findsOneWidget);
+  });
+
+  testWidgets('FR-R18: Troubleshoot opens the troubleshooting screen',
+      (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-topic-troubleshoot');
+    expect(find.text('troubleshooting-placeholder'), findsOneWidget);
   });
 
   testWidgets('FR-R17: Device compatibility opens the real check',

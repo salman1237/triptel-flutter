@@ -23,6 +23,7 @@ import '../features/referrals/presentation/refer_earn_screen.dart';
 import '../features/esims/presentation/esim_receipt_screen.dart';
 import '../features/esims/presentation/my_esims_screen.dart';
 import '../features/guides/presentation/esim_setup_guide_screen.dart';
+import '../features/guides/presentation/troubleshooting_screen.dart';
 import '../features/kyc/presentation/kyc_screen.dart';
 import '../features/onboarding/application/onboarding_providers.dart';
 import '../features/onboarding/presentation/welcome_screen.dart';
@@ -229,6 +230,16 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/guides/install/steps',
       builder: (context, state) => const InstallGuideStepsScreen(),
+    ),
+    // FR-R18: troubleshooting (p19) and one issue's fix steps.
+    GoRoute(
+      path: '/troubleshooting',
+      builder: (context, state) => const TroubleshootingScreen(),
+    ),
+    GoRoute(
+      path: '/troubleshooting/:id',
+      builder: (context, state) =>
+          TroubleshootingIssueScreen(issueId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: '/legal',

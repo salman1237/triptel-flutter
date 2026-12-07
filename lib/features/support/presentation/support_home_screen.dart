@@ -19,7 +19,7 @@ import 'contact_shortcuts_sheet.dart';
 /// FR-C908 routing, guest included), a help search that filters the topic
 /// tiles, the tiles themselves, and the "Ask our AI Support Agent" card,
 /// which opens the same chat (the backend's AI assistant answers there).
-/// Troubleshoot joins the tiles with FR-R18, FAQs with FR-R23.
+/// Troubleshoot (FR-R18) opens /troubleshooting; FAQs join with FR-R23.
 class SupportHomeScreen extends ConsumerStatefulWidget {
   const SupportHomeScreen({super.key});
 
@@ -43,6 +43,11 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
             icon: Icons.qr_code_2_rounded,
             accent: AppColors.primary,
             onTap: () => context.push('/guides/install'),
+          ),
+        SupportTopic.troubleshoot => (
+            icon: Icons.build_circle_outlined,
+            accent: AppColors.danger,
+            onTap: () => context.push('/troubleshooting'),
           ),
         SupportTopic.compatibility => (
             icon: Icons.phone_iphone_outlined,

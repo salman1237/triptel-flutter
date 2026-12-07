@@ -1,6 +1,30 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-07 — FR-R18 troubleshooting: only existing fixes
+- **Steps are per platform** (`troubleshootingIssues(GuidePlatform)`, the
+  device's own by default, as in FR-R11's guide). The first cut showed
+  "Connect your iPhone…" to Android users (reviewer). Each issue's exact
+  step list is pinned in tests per platform.
+- **`validityStartsStep`** is FR-901's validity line without its
+  "That's it --" opener. Same claim, true on both platforms (the backend AI
+  prompt agrees).
+- **Every step references existing copy**, by constant: FR-901's ported
+  web guide (`setupGuideTroubleshooting`, `iosSetupSteps`,
+  `androidSetupSteps`). The one addition is the backend AI assistant's
+  published fix ("eSIM-compatible and carrier-unlocked", `ai_svc.py`
+  ESIM PROBLEMS). A test fails if a step is anything else.
+- **Five issues, not p19's mockup set.** "Wrong network or slow speed?" and
+  the "Other" chip have no real copy behind them, so they're left out. The
+  mockup's "eSIM showing 'Inactive'" became "Plan not started yet?",
+  answered by the guide's real line (validity starts on first connection
+  abroad).
+- **Each detail ends with "Still stuck?"** (FR-901's own line) and a
+  working Chat with Support button. The install and usage issues also link
+  to the install guide and My eSIMs.
+- The Support tab's Troubleshoot tile (deferred from FR-R17) sits second,
+  after Install eSIM.
+
 ## 2026-12-07 — FR-R17 Support tab: tiles, 24/7, what was folded in
 - **"We're here 24/7"** is Triptel's own published claim: the web storefront
   says "24/7 Support" (`frontend/src/locales/en.json`). Revisit if that
