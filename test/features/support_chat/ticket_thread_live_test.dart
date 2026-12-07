@@ -451,4 +451,63 @@ void main() {
       expect(find.text('AI Assistant • Online'), findsOneWidget);
     });
   });
+
+  group('opens at, and follows, the newest message', () {
+    List<SupportMessage> history(int n) => [
+          for (var i = 0; i < n; i++)
+            SupportMessage(
+              id: 'h$i',
+              body: 'History message $i',
+              isStaff: i.isOdd,
+              author: i.isOdd ? 'Support' : 'You',
+              createdAt: DateTime.utc(2026, 12, 1).add(Duration(minutes: i)),
+              attachments: const [],
+            ),
+        ];
+
+    testWidgets('a long thread opens on its newest message', (tester) async {
+      final api = _FakeSupportApi(_ticket(messages: history(30)));
+      await tester.pumpWidget(_app(api, (_) => _FakeConnection()));
+      await tester.pumpAndSettle();
+      expect(find.text('History message 29'), findsOneWidget);
+      expect(find.text('History message 0'), findsNothing);
+    });
+
+    testWidgets('a refetch with a newer message scrolls down to it',
+        (tester) async {
+      final api = _FakeSupportApi(_ticket(messages: history(30)));
+      final connection = _FakeConnection();
+      await tester.pumpWidget(_app(api, (_) => connection));
+      await tester.pumpAndSettle();
+
+      // The staff reply lands while this screen's socket missed it (e.g.
+      // the app was in the background); the AI message's refetch -- like a
+      // reconnect's -- brings it in from REST.
+      api.ticket = _ticket(messages: [
+        ...history(30),
+        SupportMessage(
+          id: 'staff-new',
+          body: 'A staff reply from the web admin.',
+          isStaff: true,
+          author: 'Support',
+          createdAt: DateTime.utc(2026, 12, 2),
+          attachments: const [],
+        ),
+      ]);
+      connection.emit({
+        'type': 'message',
+        'message': {
+          'id': 'ai-x',
+          'body': 'One moment.',
+          'is_staff': false,
+          'sender_type': 'AI',
+          'author': 'AI Assistant',
+          'created_at': '2026-12-01T12:00:00Z',
+          'attachments': [],
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('A staff reply from the web admin.'), findsOneWidget);
+    });
+  });
 }

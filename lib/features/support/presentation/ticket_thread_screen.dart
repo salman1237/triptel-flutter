@@ -177,15 +177,48 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     socket.sendTyping();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool jump = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
+      if (!jump) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+      _jumpToEnd(3);
     });
+  }
+
+  /// A lazily built list only learns its true height as it builds toward
+  /// the end, so re-check for a few frames until the bottom really is the
+  /// bottom.
+  void _jumpToEnd(int framesLeft) {
+    if (!mounted || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    position.jumpTo(position.maxScrollExtent);
+    if (framesLeft > 0) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _jumpToEnd(framesLeft - 1));
+    }
+  }
+
+  /// Newest message id seen from a REST load, so a (re)fetch that brings
+  /// something newer scrolls to it -- on open, on resume (reconnect
+  /// refetch), and after a handoff refetch.
+  String? _newestLoadedId;
+
+  void _onTicketLoaded(AsyncValue<SupportTicket> next) {
+    final messages = next.valueOrNull?.messages;
+    if (messages == null || messages.isEmpty) return;
+    final newest =
+        messages.reduce((a, b) => b.createdAt.isAfter(a.createdAt) ? b : a);
+    if (newest.id == _newestLoadedId) return;
+    final firstLoad = _newestLoadedId == null;
+    _newestLoadedId = newest.id;
+    _scrollToBottom(jump: firstLoad);
   }
 
   @override
@@ -439,9 +472,13 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
       );
     }
 
-    final ticketAsync = widget.isGuest
-        ? ref.watch(supportGuestTicketProvider(ticketId))
-        : ref.watch(supportTicketProvider(ticketId));
+    final ticketProvider = widget.isGuest
+        ? supportGuestTicketProvider(ticketId)
+        : supportTicketProvider(ticketId);
+    final ticketAsync = ref.watch(ticketProvider);
+    // Open at the newest message, and follow any newer one a refetch
+    // brings (only a new newest id scrolls).
+    _onTicketLoaded(ticketAsync); // idempotent; scrolls post-frame
     // Keeps the autoDispose socket alive (and connected) for as long as
     // this screen is on-screen; torn down automatically once it isn't.
     if (widget.isGuest) {
