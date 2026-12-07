@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +16,7 @@ import 'package:triptel/features/kyc/presentation/kyc_screen.dart';
 class _FakeKycApi implements KycApi {
   _FakeKycApi(this._status, {this.submitError});
   KycStatus _status;
-  final ApiException? submitError;
+  final Object? submitError;
   String? lastNid;
   String? lastFront;
   String? lastBack;
@@ -210,6 +212,7 @@ void main() {
     await tester.pumpAndSettle();
     await _openForm(tester);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.pumpAndSettle();
 
@@ -225,6 +228,7 @@ void main() {
 
     await tester.enterText(
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
+    await tester.ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.pumpAndSettle();
 
@@ -248,6 +252,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Front photo added'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.pumpAndSettle();
 
@@ -274,10 +279,13 @@ void main() {
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
     await tester.tap(find.byKey(const ValueKey('kyc-front-photo-button')));
     await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('kyc-back-photo-button')));
     await tester.tap(find.byKey(const ValueKey('kyc-back-photo-button')));
     await tester.pumpAndSettle();
     expect(find.text('Back photo added'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.pumpAndSettle();
 
@@ -299,6 +307,7 @@ void main() {
         find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
     await tester.tap(find.byKey(const ValueKey('kyc-front-photo-button')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
     await tester.pumpAndSettle();
 
@@ -317,5 +326,80 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ErrorState), findsOneWidget);
+  });
+  group('FR-F15 photo previews', () {
+    testWidgets('a chosen photo shows as a thumbnail with Replace and Remove',
+        (tester) async {
+      final paths = ['/tmp/front-1.jpg', '/tmp/front-2.jpg'];
+      var i = 0;
+      final api = _FakeKycApi(const KycStatus(submitted: false));
+      await tester.pumpWidget(_app(api, picker: () async => paths[i++]));
+      await tester.pumpAndSettle();
+      await _openForm(tester);
+
+      expect(
+          find.byKey(const ValueKey('kyc-front-photo-preview')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('kyc-front-photo-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('kyc-front-photo-preview')),
+          findsOneWidget);
+      final thumb = tester
+          .widget<Image>(find.byKey(const ValueKey('kyc-front-photo-thumb')));
+      expect((thumb.image as FileImage).file.path, '/tmp/front-1.jpg');
+
+      // Replace picks again and shows the new photo.
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('kyc-front-photo-replace')));
+      await tester.tap(find.byKey(const ValueKey('kyc-front-photo-replace')));
+      await tester.pumpAndSettle();
+      final replaced = tester
+          .widget<Image>(find.byKey(const ValueKey('kyc-front-photo-thumb')));
+      expect((replaced.image as FileImage).file.path, '/tmp/front-2.jpg');
+
+      // Remove goes back to the empty slot, and submit asks for a photo.
+      await tester.tap(find.byKey(const ValueKey('kyc-front-photo-remove')));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('kyc-front-photo-preview')), findsNothing);
+      await tester.enterText(
+          find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.pump();
+      expect(find.text('Add a front photo of your NID.'), findsOneWidget);
+      expect(api.lastFront, isNull);
+    });
+    testWidgets(
+        'a photo that no longer exists: the slot says so, and submit shows '
+        'a message instead of failing silently', (tester) async {
+      final api = _FakeKycApi(
+        const KycStatus(submitted: false),
+        submitError: const PathNotFoundException(
+            '/gone/front.jpg', OSError('No such file', 2)),
+      );
+      await tester.pumpWidget(_app(api, picker: () async => '/gone/front.jpg'));
+      await tester.pumpAndSettle();
+      await _openForm(tester);
+      await tester.enterText(
+          find.byKey(const ValueKey('kyc-nid-field')), '1234567890');
+      await tester.tap(find.byKey(const ValueKey('kyc-front-photo-button')));
+      await tester.pump(); // the thumbnail starts reading the file
+      // Let the real file read fail so the errorBuilder shows.
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump();
+      }
+      expect(find.byKey(const ValueKey('kyc-front-photo-unavailable')),
+          findsOneWidget);
+
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.pumpAndSettle();
+      expect(find.text("We couldn't read that photo. Please choose it again."),
+          findsOneWidget);
+    });
   });
 }

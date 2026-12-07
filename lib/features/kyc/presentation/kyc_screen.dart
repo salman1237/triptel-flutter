@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -314,6 +316,12 @@ class _KycFormState extends ConsumerState<_KycForm> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.message)));
+    } on FileSystemException {
+      // FR-F15: a chosen photo that no longer exists on the phone.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:
+              Text("We couldn't read that photo. Please choose it again.")));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -337,20 +345,22 @@ class _KycFormState extends ConsumerState<_KycForm> {
           decoration: const InputDecoration(labelText: 'NID number'),
         ),
         const SizedBox(height: 12),
-        PillButton(
-          key: const ValueKey('kyc-front-photo-button'),
-          label: _frontPath == null ? 'Add front photo' : 'Front photo added',
-          variant: PillButtonVariant.secondary,
-          onPressed: _pickFront,
+        _DocPhotoSlot(
+          side: 'front',
+          emptyLabel: 'Add front photo',
+          addedLabel: 'Front photo added',
+          path: _frontPath,
+          onPick: _pickFront,
+          onRemove: () => setState(() => _frontPath = null),
         ),
-        const SizedBox(height: 8),
-        PillButton(
-          key: const ValueKey('kyc-back-photo-button'),
-          label: _backPath == null
-              ? 'Add back photo (optional)'
-              : 'Back photo added',
-          variant: PillButtonVariant.secondary,
-          onPressed: _pickBack,
+        const SizedBox(height: 12),
+        _DocPhotoSlot(
+          side: 'back',
+          emptyLabel: 'Add back photo (optional)',
+          addedLabel: 'Back photo added',
+          path: _backPath,
+          onPick: _pickBack,
+          onRemove: () => setState(() => _backPath = null),
         ),
         const SizedBox(height: 16),
         PillButton(
@@ -359,6 +369,135 @@ class _KycFormState extends ConsumerState<_KycForm> {
           onPressed: _submitting ? null : _submit,
         ),
       ],
+    );
+  }
+}
+
+/// FR-F15: one ID photo -- an inviting empty tile, or a thumbnail of the
+/// chosen photo with Replace and Remove, so the customer can check it's
+/// sharp and the right side before submitting. Keys keep FR-R16's
+/// `kyc-<side>-photo-button` for the tap that picks.
+class _DocPhotoSlot extends StatelessWidget {
+  const _DocPhotoSlot({
+    required this.side,
+    required this.emptyLabel,
+    required this.addedLabel,
+    required this.path,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final String side;
+  final String emptyLabel;
+  final String addedLabel;
+  final String? path;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = path;
+    final radius = BorderRadius.circular(AppRadius.card);
+    if (chosen == null) {
+      return Material(
+        color: AppColors.surface,
+        borderRadius: radius,
+        child: InkWell(
+          key: ValueKey('kyc-$side-photo-button'),
+          borderRadius: radius,
+          onTap: onPick,
+          child: Container(
+            height: 120,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: AppColors.lilac200, width: 1.5),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const TintedIcon(
+                    icon: Icons.add_a_photo_outlined,
+                    accent: AppColors.primary,
+                    size: 44),
+                const SizedBox(height: 8),
+                Text(emptyLabel,
+                    style: AppTypography.label(color: AppColors.primary)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      key: ValueKey('kyc-$side-photo-preview'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: radius,
+        boxShadow: const [appCardShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.card - 8),
+            child: InkWell(
+              key: ValueKey('kyc-$side-photo-button'),
+              onTap: onPick,
+              child: Image.file(
+                File(chosen),
+                key: ValueKey('kyc-$side-photo-thumb'),
+                height: 150,
+                fit: BoxFit.cover,
+                semanticLabel: addedLabel,
+                // The file went away (cleared cache, moved): say so, so the
+                // customer picks again instead of submitting a dead path.
+                errorBuilder: (_, __, ___) => Container(
+                  key: ValueKey('kyc-$side-photo-unavailable'),
+                  height: 150,
+                  color: AppColors.lilac50,
+                  alignment: Alignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.broken_image_outlined,
+                          color: AppColors.dangerInk, size: 36),
+                      const SizedBox(height: 6),
+                      Text('Photo unavailable, choose again',
+                          style: AppTypography.caption(
+                              color: AppColors.dangerInk)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.check_circle_rounded,
+                  size: 18, color: AppColors.success),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(addedLabel, style: AppTypography.label()),
+              ),
+              TextButton.icon(
+                key: ValueKey('kyc-$side-photo-replace'),
+                onPressed: onPick,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Replace'),
+              ),
+              IconButton(
+                key: ValueKey('kyc-$side-photo-remove'),
+                tooltip: 'Remove photo',
+                onPressed: onRemove,
+                icon: const Icon(Icons.delete_outline_rounded,
+                    color: AppColors.danger),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
