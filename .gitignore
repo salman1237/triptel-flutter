@@ -48,3 +48,6 @@ app.*.map.json
 artifacts/
 .harness/
 
+
+# Eclipse/Buildship IDE settings from a Gradle import
+android/.settings/
