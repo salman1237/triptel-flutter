@@ -131,16 +131,20 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   step is existing copy picked **per platform**. The reviewer caught
   "Connect your iPhone" on Android; exact step lists are pinned in tests.
 
-**Next step:** FR-R19 Device compatibility v2 (p20).
-- `/compatibility` becomes an intro: illustration, "Does your device
-  support eSIM?", "Check My Device", "Browse Compatible Devices". The
-  adapter row stays omitted (rested).
-- `CompatibilityResultScreen` moves to `/compatibility/result`, and
-  "Check My Device" pushes it. "Browse Compatible Devices" →
-  `/compatibility/devices`.
-- Only the Support tile links to `/compatibility`. Update
-  test/app/compatibility_promo_test.dart (FR-953): tile → intro → Check My
-  Device → result.
+- **FR-R19** Device compatibility intro (p20): /compatibility is the intro,
+  with the result at /compatibility/result. `6779fd0`. Reviewer PASS first round.
+
+**Next step:** FR-R20 Contact support (p22). New /support/contact screen:
+- an AI Assistant card ("Instant · 24/7") → openSupportChat;
+- a Support Agent card → the same chat with "I'd like to talk to a human
+  agent." **prefilled** for the customer to send (openSupportChat gains a
+  `draft`, carried as `?draft=` to TicketThreadScreen(initialDraft));
+- "Other ways to reach us": the FR-1104 rows (email / WhatsApp / phone,
+  each hidden when null).
+
+The contact sheet's rows move into the screen, the sheet is deleted and
+FR-1104's tests move with the rows. The Support "Contact us" tile pushes
+/support/contact.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

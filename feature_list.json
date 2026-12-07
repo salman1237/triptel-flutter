@@ -1632,14 +1632,14 @@
       "id": "FR-R19",
       "behavior": "Device compatibility v2 (p20): intro, Check My Device, Browse Compatible Devices (adapter row rested)",
       "verification": "flutter test test/features/compatibility && bash harness.sh shot FR-R19",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "6779fd0", "screens": ["artifacts/fr-r19-intro.png", "artifacts/fr-r19-result.png", "artifacts/fr-r19-devices.png"], "notes": "harness verify green (1181 tests). Mutations caught: Check -> list, Browse dead (+ reviewer: adapter text back, router pointing /compatibility at the result). Reviewer PASS first round. Device ran the real on-device check (supported)."}
     },
     {
       "id": "FR-R20",
       "behavior": "Contact support (p22): AI / agent chat cards, email/WhatsApp/phone from /settings/public, hidden when null",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R20",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
