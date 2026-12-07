@@ -72,13 +72,18 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   `planSummaryLine`). The chip uses `esimDetailChip` (shared with the list's
   rules).
 
-**Next step:** FR-R11 Install guide v2 (p17/p18): `/guides/install`
-overview of 4 steps (Buy · Install · Activate & set up · Connect) →
-step-by-step with `StepIndicator` (Install · Activate · Setup · Done), an
-iPhone/Android toggle, numbered sub-steps, and Back / "n of 4" / Next.
-Content is FR-901's existing ported web copy
-(`esim_setup_guide_content.dart`) re-chunked into steps; no new claims.
-Keep `/guides/esim-setup-guide` working (links point at it).
+- **FR-R11** Install guide v2 (p17/p18): overview + 4-step guide with an
+  iPhone/Android toggle, all FR-901 copy re-chunked. `3054556`. The shared
+  `SegmentedPill` now has 48 dp segments with selected semantics (all
+  users). **Gotcha:** one full verify stalled about 90 min in the guide test
+  file (it passed alone and on re-run). If a verify log stops growing,
+  kill `flutter_tester` and re-run. Watch the log size instead of waiting.
+
+**Next step:** FR-R12 Wallet v2 (p10): balance card (eye toggle, Top Up),
+reward card, 4 quick actions, recent transactions. Real data only
+(`/wallets/me`, `/wallets/ledger`); no bonus banners (DECISIONS
+2026-12-07). Read the FR-R12 bullet in §Q and
+lib/features/wallet/presentation/wallet_screen.dart first.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

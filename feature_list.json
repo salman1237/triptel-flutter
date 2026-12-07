@@ -1547,14 +1547,22 @@
       "id": "FR-R11",
       "behavior": "Install guide v2 (p17/p18): overview + 4-step StepIndicator guide with iPhone/Android toggle from FR-901 content",
       "verification": "flutter test test/features/guides && bash harness.sh shot FR-R11",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "3054556",
+        "screens": [
+          "artifacts/fr-r11-overview.png",
+          "artifacts/fr-r11-step1.png",
+          "artifacts/fr-r11-done.png"
+        ],
+        "notes": "harness verify green (1082 tests). The reviewer failed it once on contrast (stage digits), the toggle (40 dp, no selected semantics), 6 surviving mutations, and missing evidence; all fixed and the mutations now fail tests. One earlier full-suite run stalled in the guide file; the re-run passed, and the real-appRouter test's post-dispose teardown navigation (the suspected trigger) was removed."
+      }
     },
     {
       "id": "FR-R12",
       "behavior": "Wallet v2 (p10): balance card with eye + Top Up, reward card, 4 quick actions, payout/referral rows, no promo",
       "verification": "flutter test test/features/wallet && bash harness.sh shot FR-R12",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {
