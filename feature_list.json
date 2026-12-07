@@ -1505,14 +1505,21 @@
       "id": "FR-R08",
       "behavior": "Checkout v2 (p05): product card, order summary, voucher row, real pay-with list, Pay {total}; FR-302-311 logic unchanged",
       "verification": "flutter test test/features/checkout && bash harness.sh shot FR-R08",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "7e135f2",
+        "screens": [
+          "artifacts/fr-r08-checkout-wallet.png",
+          "artifacts/fr-r08-checkout-shurjopay.png"
+        ],
+        "notes": "harness verify green (1043 tests). The reviewer failed the first cut: it reproduced a wrong-method payment (balance loading under a tap) and a double wallet charge. Both fixed with tap-time capture + freeze, a tap lock + busy flag, Pay disabled while the balance loads, and a fresh-balance re-check; the re-review passed after adding its tap-time-capture regression test. Guest and wallet-not-covering are covered by tests only (capturing them would sign out the device account). No real payment was made."
+      }
     },
     {
       "id": "FR-R09",
       "behavior": "My eSIMs v2 (p06): All/Active/Upcoming/Expired chips, restyled cards with derived footer line, no usage bar",
       "verification": "flutter test test/features/esims && bash harness.sh shot FR-R09",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

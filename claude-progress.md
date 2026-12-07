@@ -52,13 +52,21 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   (DECISIONS). The reviewer failed it 5×; all fixed (text scale 1.3,
   contrast, no hotspot claim, docs, tests).
 
-**Next step:** FR-R08 Checkout v2 (p05): restyle
-`lib/features/checkout/presentation/checkout_review_screen.dart`. Product
-card (flag, title, plan), "Order summary" card (price, discount, total in the
-display currency), voucher row, a "Pay with" list of the real methods only
-(Triptel Wallet with its live balance; ShurjoPay: cards & mobile banking),
-a "Pay {total}" CTA and a "Secure payment by Triptel" footer. FR-302–FR-311
-behaviour is unchanged, so keep every existing checkout test green.
+- **FR-R08** Checkout v2 (p05): order summary, inline "Pay with" (Triptel
+  Wallet with live balance + after, only when it covers the total;
+  ShurjoPay), "Pay {total}". `7e135f2`. **Money-safety gotchas** (the reviewer
+  reproduced both on the first cut): capture the method before any await
+  and freeze "Pay with" while paying; lock Pay on the first tap; Pay waits
+  for a signed-in balance; re-check the wallet on a fresh fetch before
+  charging. Details in DECISIONS.md.
+
+**Next step:** FR-R09 My eSIMs v2 (p06): FilterChips **All · Active ·
+Upcoming · Expired**, derived from `activated_at`/`expires_at`/status (same
+rules as FR-201b's `activeEsimForHomeCard`; never infer failure from
+PROCESSING). Rows show the flag/globe, title, data label, a status pill and
+days left where real; no per-row usage bars (DECISIONS 2026-12-07). Read the
+FR-R09 bullet in docs/Functional_Requirements.md §Q and
+lib/features/esims/presentation/my_esims_screen.dart first.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
