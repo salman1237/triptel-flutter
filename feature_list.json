@@ -1618,14 +1618,14 @@
       "id": "FR-R17",
       "behavior": "Support tab (p25/p15): hero, Chat with Support CTA, help search, topic tiles, AI agent card",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R17",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "c0f9799", "screens": ["artifacts/fr-r17-support.png", "artifacts/fr-r17-support-bottom.png", "artifacts/fr-r17-support-tiles.png"], "notes": "harness verify green (1164 tests). Mutations caught: search ignored, any-word filter, compat wrong route (also FR-953 app test), Check data dead, AI card dead, guest sees conversations, fixed-height rows, stacked:false. Device found 3-col overflow and mid-word splits at the phone's large font -> 2-col stacked tiles. Reviewer: FAIL (hero contrast, docs, screenshots) fixed -> PASS. Advisory logged: GradientBanner subtitle contrast (shared widget)."}
     },
     {
       "id": "FR-R18",
       "behavior": "Troubleshooting (p19): category chips, issue rows, issue detail steps from existing/AI-published copy; adds the Support tab's Troubleshoot tile (deferred from FR-R17)",
       "verification": "flutter test test/features/guides && bash harness.sh shot FR-R18",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

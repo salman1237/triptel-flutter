@@ -118,14 +118,21 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   `1e54cc0`. The test account is PENDING, so the intro shots came from the
   never-committed main.dart rig.
 
-**Next step:** FR-R17 Support tab (p25/p15/p16). Hero "Need help? We're
-here 24/7" with illustration, "Chat with Support" CTA (FR-C904/C908
-routing, guest included), help search filtering the topic tiles, the topic
-tiles (Install eSIM, Troubleshoot, Device compatibility, Check data → My
-eSIMs, …), and the AI agent card. Read the FR-R17 bullet in §Q first. Then
-read lib/features/support/presentation/support_home_screen.dart (the
-compat promo moved there in R05) and its tests. "24/7" is a claim, so check
-it before using it.
+- **FR-R17** Support tab (p25/p15): hero ("24/7" is the web's own claim),
+  Chat with Support, help search, 2-column stacked topic tiles with
+  subtitles, AI agent card → chat. `c0f9799`. Gotcha: the test phone runs a
+  large system font. 3-column tiles overflowed and split words; Ahem test
+  fonts can't show that, so check tile labels on the device. The
+  compatibility promo card is gone (folded into a tile). Follow-up (advisory):
+  the GradientBanner subtitle is ~3.5:1 at its right end (shared widget).
+
+**Next step:** FR-R18 Troubleshooting (p19). FilterChips (All · Installation
+· Connection · Data), issue rows with tinted icons → issue detail with fix
+steps. Content: FR-901's troubleshooting copy (`setupGuideTroubleshooting`
+in lib/features/guides/application/esim_setup_guide_content.dart) plus the
+backend AI assistant's published fix list (check backend ai_svc prompts).
+Nothing invented. Also add the Support tab's Troubleshoot tile:
+SupportTopic + `_visual` → the new route. Verification: test/features/guides.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
