@@ -1519,14 +1519,21 @@
       "id": "FR-R09",
       "behavior": "My eSIMs v2 (p06): All/Active/Upcoming/Expired chips, restyled cards with derived footer line, no usage bar",
       "verification": "flutter test test/features/esims && bash harness.sh shot FR-R09",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "d93c503",
+        "screens": [
+          "artifacts/fr-r09-my-esims.png",
+          "artifacts/fr-r09-upcoming.png"
+        ],
+        "notes": "harness verify green (1057 tests). The reviewer failed it once: a suspended card said Ready to install; list days-left rounded up while the detail rounds down; ACTIVE/INSTALLED without dates gave a contradicting footer; tests were missing. All fixed; its surviving mutations (CANCELLED, cutoff, flag, rounding, retry) now fail tests. Device: the real account's Expired/Upcoming eSIMs, flags matched from titles."
+      }
     },
     {
       "id": "FR-R10",
       "behavior": "eSIM details v2 (p07): header, usage ring card, validity card, ICCID copy, Install / Refill Data, extras in overflow",
       "verification": "flutter test test/features/esims && bash harness.sh shot FR-R10",
-      "state": "not_started",
+      "state": "active",
       "evidence": null
     },
     {

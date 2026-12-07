@@ -60,13 +60,18 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   for a signed-in balance; re-check the wallet on a fresh fetch before
   charging. Details in DECISIONS.md.
 
-**Next step:** FR-R09 My eSIMs v2 (p06): FilterChips **All · Active ·
-Upcoming · Expired**, derived from `activated_at`/`expires_at`/status (same
-rules as FR-201b's `activeEsimForHomeCard`; never infer failure from
-PROCESSING). Rows show the flag/globe, title, data label, a status pill and
-days left where real; no per-row usage bars (DECISIONS 2026-12-07). Read the
-FR-R09 bullet in docs/Functional_Requirements.md §Q and
-lib/features/esims/presentation/my_esims_screen.dart first.
+- **FR-R09** My eSIMs v2 (p06): All/Active/Upcoming/Expired tabs, flag +
+  "{Country} eSIM" matched from the product title (the list API has no
+  country), footer with days left (FR-403's shared rounded-down rule).
+  `d93c503`. SUSPENDED and unknown statuses appear under "All" only (DECISIONS).
+
+**Next step:** FR-R10 eSIM details v2 (p07): restyle
+`lib/features/esims/presentation/esim_detail_screen.dart`. Header card
+(flag, name, plan, status), usage card (ring with % used, "{left} left of
+{total}" from `/esims/{id}/status`), validity card (start – end, days
+left via `daysLeftLabel`), ICCID with copy, primary "Install / View eSIM",
+secondary "Refill Data" (FR-405 top-up). Keep every FR-403–FR-408 behaviour
+and test. Read the FR-R10 bullet in §Q first.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its
