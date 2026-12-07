@@ -146,13 +146,25 @@ feature by feature, no check-ins. Adapter/SIM-manager work stays rested.
   are `is_staff` and switch a ticket to human mode, so live AI checks need
   a real customer account.
 
-**Next step:** FR-R22 Conversation history (p32), the last buildable item.
-- Restyle support_ticket_list_screen.dart: AI or agent icon (by
-  `ai_enabled`, neutral when null), subject, "With Triptel AI" / "With
-  Support", date, status chip.
-- `GET /support/tickets` uses `serialize_ticket`, so `ai_enabled` is present.
-- Then FR-R23 stays blocked (FAQs need a public endpoint), and the adapter
-  features stay rested.
+- **FR-R22** Conversation history (p32): cards with an AI or agent icon and
+  "With Triptel AI" / "With Support" from the real `ai_enabled` (no
+  invented agent name). `2d2ff10`.
+
+**Screenbook redesign: all buildable items are done.** feature_list.json:
+118 passing, 7 blocked, none not_started or active. Verify is green with
+1209 tests.
+
+**Blocked / user actions pending:**
+- **FR-R23 FAQs.** Needs a public FAQ read endpoint in `D:\eSimackend`.
+  Today `FaqArticle` is only served at admin-only `GET /admin/faq`.
+- **FR-L917–L922 adapter / SIM manager.** Rested by the user (2026-12-07);
+  L917 also has an open native-USB bug.
+- **A non-staff beta test account** is needed to verify AI replies and
+  the human handover live. The current test account is STAFF: its
+  messages count as staff and switch tickets to human mode (FR-R21).
+
+**Next step:** nothing buildable is left. Waiting on the user, for the FAQ
+endpoint or to un-rest the adapter work.
 
 ## 2026-12-06 — FR-C909 shipped: claim the guest chat on sign-in. This completes support chat v2 (FR-C905-C909)
 `navigateAfterAuth` now fires an unawaited `_claimGuestChat(ref)` before its

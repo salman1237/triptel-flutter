@@ -1653,8 +1653,8 @@
       "id": "FR-R22",
       "behavior": "Conversation history (p32): restyled ticket list, AI/agent icon, With-label, date, status chip",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R22",
-      "state": "active",
-      "evidence": null
+      "state": "passing",
+      "evidence": {"commit": "2d2ff10", "screens": ["artifacts/fr-r22-history.png"], "notes": "harness verify green (1209 tests; + tooltip fold-in verified by support suite 147/147, analyze, format). Mutations caught: always-AI label, label when unknown, wrong human icon (+ reviewer: labels swapped, reference removed). Reviewer PASS first round; A1 tooltip folded in."}
     },
     {
       "id": "FR-R23",
