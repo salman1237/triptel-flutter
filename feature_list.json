@@ -1830,9 +1830,11 @@
           "artifacts/FR-F06b-checkout.png",
           "artifacts/FR-F06b-1day.png",
           "artifacts/FR-F06b-1day-checkout.png",
-          "artifacts/FR-F06b-order-refunded.png"
+          "artifacts/FR-F06b-order-refunded.png",
+          "artifacts/FR-F06b-turkey-paid.png",
+          "artifacts/FR-F06b-myesims.png"
         ],
-        "notes": "Live on beta (user-approved real order 2026-12-08): Japan 0.49 GB/day x 1 day quoted EUR 1.44 (BDT 203.04); wallet checkout sent days=1, the server charged exactly that and stored the order as 'Japan 0.49GB 1Days' (ORD-20261208-742202). Supplier provisioning then FAILED and the backend auto-refunded +203.04 -- a backend/supplier issue for D:\\eSim FR-M02 (custom periodNum accepted by the quote but not provisioned). App side verified; two review rounds, all fixes mutation-checked."
+        "notes": "Live on beta (user-approved real order 2026-12-08): Japan 0.49 GB/day x 1 day quoted EUR 1.44 (BDT 203.04); wallet checkout sent days=1, the server charged exactly that and stored the order as 'Japan 0.49GB 1Days' (ORD-20261208-742202). Supplier provisioning then FAILED and the backend auto-refunded +203.04 -- a backend/supplier issue for D:\\eSim FR-M02 (custom periodNum accepted by the quote but not provisioned). App side verified; two review rounds, all fixes mutation-checked. Then a Turkey 0.49 GB x 1 day order succeeded end to end on beta (BDT 121.26, no refund) and My eSIMs lists it as 'Turkey eSIM 490 MB · 1 day', Ready to install -- custom days proven live. (The earlier Japan 1-day failure was supplier-side for that package.)"
       }
     },
     {

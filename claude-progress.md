@@ -1,6 +1,19 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 (end) — Custom-days Day Pass proven live
+- **The order:** the user reported a successful purchase. The wallet history
+  shows "Turkey 0.49GB 1Days" for ৳121.26 at 17:04, with no refund.
+- **On the device:** My eSIMs lists it as "Turkey eSIM · 490 MB · 1 day",
+  Ready to install. FR-F06b is now proven end to end.
+- **The earlier failure:** the Japan 1-day order failed on the supplier side
+  for that package, and was refunded.
+- **"1 day" fix:** "1 days" was found on that card and fixed everywhere. The
+  shared `core/format/day_count.dart` is tested.
+- **Next step:** nothing buildable is left; only the rested adapter items
+  (L917–L922) remain.
+  - Optional: a destination photo upload on beta for an F03 live shot.
+
 ## 2026-12-08 (late) — FR-F06b shipped (fe49ad3 + 58238a1); one real order placed
 - **The Day Pass stepper covers 1–365 days.**
   - It uses the synced row when one matches; otherwise the server quote
