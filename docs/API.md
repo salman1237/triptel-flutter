@@ -271,6 +271,36 @@ Plan shapes (all three exist on beta Japan, 75 products):
 - Several products can share data+validity (e.g. "Japan 1GB 7Days" vs "(IIJ)" vs
   "(nonhkip)") — show `title_en` to disambiguate.
 
+#### `GET /catalog/products/{product_id}/day-pass-quote?days=N` (public) — NEW, live on beta 2026-12-08 (backend FR-M02, `0131647`)
+Prices a Day Pass for **any** number of days, 1–365, not only the synced 7/15-day
+rows. For the FR-F06 days stepper.
+- Works for eSIM Access Day Pass rows (`supplier_period_num != null`). Pass the id of
+  any Day Pass row of the package; the server prices from the package's daily terms.
+- → `{"product_id","days","total_data_gb","retail_price","currency":"EUR"}`. Money and
+  GB are strings with 2 decimals. EUR, like every price (§0.2): convert for display only.
+- The client never computes or sends a price; checkout re-prices on the server (§6).
+- Errors: `400 "Choose between 1 and 365 days."` · `400 "This package isn't a Day Pass,
+  so it can only be bought as listed."` (fixed-data row) · `400 "This package can only
+  be bought for its own N days."` (VivaPe row) · `400 "This Day Pass can't be priced for
+  other durations yet. Please try again later."` (row not re-synced yet; rare) ·
+  `404 "Product not found"` · `422` if `days` isn't an integer.
+- **The price is not monotonic.** The supplier's discount bands (1–4, 5–9, 10–19, 20–29,
+  30–365 days) make 29 days cost more than 30 (Japan below). Always show the quote and
+  never extrapolate on the client.
+- Real responses on beta (2026-12-08, row "Japan 3.42GB 7Days", id `df4f5c5b-7152-4252-91b0-f623f44330b5`):
+  ```json
+  {"product_id":"df4f5c5b-7152-4252-91b0-f623f44330b5","days":30,"total_data_gb":"14.65","retail_price":"36.90","currency":"EUR"}
+  ```
+  | days | 1 | 4 | 5 | 9 | 10 | 19 | 20 | 29 | 30 | 365 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | total_data_gb | 0.49 | 1.95 | 2.44 | 4.39 | 4.88 | 9.28 | 9.77 | 14.16 | 14.65 | 178.22 |
+  | retail_price | 1.44 | 5.76 | 6.90 | 12.42 | 13.35 | 25.37 | 25.50 | 36.98 | 36.90 | 448.95 |
+
+  `days=0` and `days=366` → `400 {"detail":"Choose between 1 and 365 days."}`;
+  "Japan 100MB 7Days" with `days=10` → `400 {"detail":"This package isn't a Day Pass, so it can only be bought as listed."}`.
+- Checked on beta: every Day Pass row (152 across JP, BD, TH, US, GB, AE), quoted
+  for its own `validity_days`, returns exactly its `retail_price` and `data_amount_gb`.
+
 ---
 
 ## 4. Discounts
@@ -345,6 +375,23 @@ Provisioning runs in the background (10–30 s, sometimes longer). **Poll**
 `COMPLETED` (eSIM ready) or `FAILED`. Anything else, including timeout, = "Setting up
 your eSIM" — **never a failure** (backend auto-refunds real failures to the wallet and
 emails the eSIM when ready).
+
+#### `days` on checkout — NEW, live on beta 2026-12-08 (backend FR-M02, `0131647`)
+- Optional `"days": N` in `OrderCreateRequest`, on both `POST /orders/checkout` and
+  `POST /payments/shurjopay/order-initiate`. The server re-prices with the quote's own
+  function, so `total_amount` = the quote's `retail_price` (before any discount code).
+  Leave it out to buy the row as listed (unchanged behaviour).
+- The same 400s as the quote, checked before anything is charged.
+- `OrderResponse` gains `day_pass_days` (int or null) and `day_pass_total_gb` (string or
+  null), which are null for ordinary orders. For such an order, `GET /orders/my-esims` shows
+  the bought `validity_days`, `data_amount_gb` and `product_title` (e.g.
+  `"Japan 14.65GB 30Days"`). This is covered by backend tests but not yet seen live:
+  no real Day Pass order has been placed on beta yet.
+- Real responses on beta (2026-12-08, new throwaway account, €0 wallet), `POST /orders/checkout`:
+  `days:0` → `400 {"detail":"Choose between 1 and 365 days."}` · fixed-data row with
+  `days:10` → `400 {"detail":"This package isn't a Day Pass, so it can only be bought as listed."}` ·
+  Day Pass with `days:30` → `400 {"detail":"Insufficient wallet balance. Please top up."}`
+  (priced fine and stopped at the wallet; no order was created).
 
 ### `GET /orders/{order_id}` (auth) → `OrderResponse`
 ```json
@@ -678,6 +725,7 @@ backend-side design; this is the client-facing contract.
 - 2026-12-08: new public `GET /support/faq` (§12, backend FR-M04) — unblocks FR-R23.
 - 2026-12-08: KYC `document_type` on `POST /kyc/submit` and `GET /kyc/me` (§11, backend FR-M03) — unblocks FR-F15b.
 - 2026-12-08: `CountryResponse.image_url` (§3, backend FR-M01) — unblocks FR-F03.
+- 2026-12-08: Day Pass for any days: `GET /catalog/products/{id}/day-pass-quote` (§3) + `days` on checkout (§6) (backend FR-M02) — unblocks FR-F06b.
 - 2026-11-19: real-time chat WS (§12) went from "planned" to confirmed live;
   `GET /orders/my-esims` gained `order_id`; the support message shape gained
   `author_avatar_url`/`message_type`/`shared_order`/`shared_product`;

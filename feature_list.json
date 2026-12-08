@@ -1797,6 +1797,14 @@
       }
     },
     {
+      "id": "FR-F06b",
+      "behavior": "Day Pass builder: days stepper over any 1-365 days, totals and price from GET /catalog/products/{id}/day-pass-quote (debounced; never computed client-side, price is not monotonic at band edges); checkout sends days on wallet and ShurjoPay; My eSIMs shows the bought days/GB",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F06b",
+      "state": "not_started",
+      "blocked_reason": "Unblocked: backend FR-M02 live on beta (0131647)",
+      "evidence": null
+    },
+    {
       "id": "FR-F07",
       "behavior": "Sign-in / sign-up redesign: bold hero, field icons, same flows",
       "verification": "flutter test test/features/auth && bash harness.sh shot FR-F07",
