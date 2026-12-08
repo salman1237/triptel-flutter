@@ -1,3 +1,4 @@
+import '../../../core/format/day_count.dart';
 import 'package:intl/intl.dart';
 
 import '../data/models/esim_status.dart';
@@ -107,7 +108,7 @@ String planSummaryLine(EsimStatusProduct product) {
         text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
     data = '$text GB';
   }
-  return '$data · ${product.validityDays} days';
+  return '$data · ${dayCountLabel(product.validityDays)}';
 }
 
 /// "500 MB", "3 GB", "2.5 GB" (1 GB = 1024 MB, the API's own unit).

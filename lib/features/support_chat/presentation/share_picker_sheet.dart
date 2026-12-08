@@ -1,3 +1,4 @@
+import '../../../core/format/day_count.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -114,7 +115,7 @@ class _OrdersTab extends ConsumerWidget {
                       color: AppColors.primary),
                   title: Text(esim.productTitle, style: AppTypography.body()),
                   subtitle: Text(
-                    '${esim.orderNo} · ${esim.validityDays} days',
+                    '${esim.orderNo} · ${dayCountLabel(esim.validityDays)}',
                     style: AppTypography.caption(color: AppColors.inkMuted),
                   ),
                   onTap: shareable

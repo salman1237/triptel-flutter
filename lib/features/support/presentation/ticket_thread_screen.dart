@@ -1,3 +1,4 @@
+import '../../../core/format/day_count.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -1396,7 +1397,8 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(product.title, style: AppTypography.label()),
-                        Text('$dataLabel · ${product.validityDays} days',
+                        Text(
+                            '$dataLabel · ${dayCountLabel(product.validityDays)}',
                             style: AppTypography.caption(
                                 color: AppColors.inkMuted)),
                       ],

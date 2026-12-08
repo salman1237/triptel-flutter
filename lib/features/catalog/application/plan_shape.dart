@@ -1,3 +1,5 @@
+export '../../../core/format/day_count.dart';
+import '../../../core/format/day_count.dart';
 import '../data/models/featured_package.dart';
 import '../data/models/product.dart';
 
@@ -231,7 +233,7 @@ String perDayLabel(double perDayGb) => '${_trimTrailingZeros(perDayGb)} GB/day';
 
 /// FR-F06: a Day Pass total, e.g. "3.42 GB over 7 days".
 String dayPassTotalLabel(Product p) =>
-    '${_trimTrailingZeros(p.dataAmountGb)} GB over ${p.validityDays} days';
+    '${_trimTrailingZeros(p.dataAmountGb)} GB over ${dayCountLabel(p.validityDays)}';
 
 /// FR-F06: the stepper's total, e.g. "3.42 GB total".
 String dayPassTotalGbLabel(Product p) =>
@@ -240,6 +242,3 @@ String dayPassTotalGbLabel(Product p) =>
 /// FR-F06b: the same label for a quoted total (custom days).
 String dayPassTotalGbLabelOf(double totalGb) =>
     '${_trimTrailingZeros(totalGb)} GB total';
-
-/// FR-F06b: "1 day" / "8 days".
-String dayCountLabel(int days) => days == 1 ? '1 day' : '$days days';

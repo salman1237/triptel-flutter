@@ -332,6 +332,32 @@ void main() {
       expect(find.byKey(const ValueKey('esim-card-data-left-9')), findsNothing);
     });
 
+    testWidgets('a 1-day Day Pass reads "1 day", never "1 days"',
+        (tester) async {
+      final one = MyEsim(
+        id: 'tr1',
+        orderNo: 'ORD-1',
+        productTitle: 'Turkey 0.49GB 1Days',
+        dataAmountGb: 0.49,
+        isUnlimited: false,
+        validityDays: 1,
+        iccid: '',
+        lpaString: '',
+        qrCodeData: '',
+        smdpAddress: '',
+        status: 'RELEASED',
+        isMockFallback: false,
+        createdAt: DateTime.utc(2026, 12, 8, 12),
+        activatedAt: null,
+        expiresAt: null,
+        isBeneficiary: true,
+      );
+      await tester.pumpWidget(_app([one]));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('· 1 day'), findsOneWidget);
+      expect(find.textContaining('1 days'), findsNothing);
+    });
+
     testWidgets('no live status yet: dates from the list, no data row',
         (tester) async {
       await tester.pumpWidget(_app([_esim('1')]));

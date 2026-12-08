@@ -483,7 +483,7 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
                                           "${dayCountLabel(q.days)} · "
                                           "${planCoverageLabel(product)}",
                                     null => "${planDataLabel(product)} · "
-                                        "${product.validityDays} days · "
+                                        "${dayCountLabel(product.validityDays)} · "
                                         "${planCoverageLabel(product)}",
                                   },
                                   style: AppTypography.caption(

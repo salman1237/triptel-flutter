@@ -663,7 +663,7 @@ class _RecommendedSection extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${planDataLabel(p)} · ${p.validityDays} days',
+                              '${planDataLabel(p)} · ${dayCountLabel(p.validityDays)}',
                               style:
                                   AppTypography.label(color: AppColors.surface),
                             ),
@@ -1201,7 +1201,7 @@ class _PlanCard extends StatelessWidget {
                         maxLines: 1, style: AppTypography.headline(color: fg)),
                   ),
                   const SizedBox(height: 2),
-                  Text('${product.validityDays} days',
+                  Text(dayCountLabel(product.validityDays),
                       style: AppTypography.caption(color: soft)),
                   if (planShape(product) == PlanShape.dayPass)
                     Text(dayPassTotalLabel(product),

@@ -1,3 +1,4 @@
+import '../../../core/format/day_count.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -281,7 +282,7 @@ class _EsimCard extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             '${esimDataLabel(esim)} · '
-                            '${esim.validityDays} days',
+                            '${dayCountLabel(esim.validityDays)}',
                             style: AppTypography.caption(
                                 color: AppColors.inkMuted),
                           ),

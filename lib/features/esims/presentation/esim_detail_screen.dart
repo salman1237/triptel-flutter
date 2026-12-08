@@ -1,3 +1,4 @@
+import '../../../core/format/day_count.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -848,7 +849,7 @@ class _TopupOptionRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(option.title, style: AppTypography.body()),
-                    Text('${option.validityDays} days',
+                    Text(dayCountLabel(option.validityDays),
                         style:
                             AppTypography.caption(color: AppColors.inkMuted)),
                   ],
