@@ -233,6 +233,19 @@ Real example (beta, `Global139 10GB 30Days` flagged as the highlight):
   same as any other destination card — this is a real `Country` row, not a one-off.
 - Respects the same active-supplier visibility switch as every other catalog endpoint.
 
+#### `CountryResponse.image_url` — NEW, live on beta 2026-12-08 (backend FR-M01, `7aafe3a`)
+- `"image_url": "<https URL>" | null` — the destination's photo for the header (FR-F03).
+  On every `CountryResponse`: `GET /catalog/countries` items **and** the `country` object
+  of `GET /catalog/destinations/{slug}`.
+- Set only by an admin, per destination (admin console → Destination photos). Always a
+  full `https://` URL when present. **Never derived or generated** — `null` means "no
+  photo": keep the purple header then. Many/most destinations will be `null`.
+- Load it like any remote image (cache it; on a load error fall back to the purple header).
+- Real response on beta (2026-12-08; no photos set yet):
+  `GET /catalog/countries?search=Bangladesh` →
+  `[{"id":18,"iso2":"BD","iso3":null,"name_en":"Bangladesh","name_bn":null,"flag_url":"https://flagcdn.com/w80/bd.png","image_url":null,"region":null,"is_popular":true,"popular_order":0,"is_active":true,"slug":"bangladesh"}]`
+  and `GET /catalog/destinations/bangladesh` → `"country": {…, "image_url": null, …}` (same object).
+
 ### `GET /catalog/destinations/{slug}` → `{country: CountryResponse, products: ProductResponse[]}`
 `slug` = name slug (`japan`) **or** ISO2 (`jp`). 404 `Country not found`.
 
