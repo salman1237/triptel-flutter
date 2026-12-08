@@ -1918,6 +1918,14 @@
       }
     },
     {
+      "id": "FR-F15b",
+      "behavior": "KYC: document type picker (Passport / National ID / Driving licence / Birth certificate / Other) sent as document_type; number field labelled for the chosen type; shows the saved type from GET /kyc/me",
+      "verification": "flutter test test/features/kyc && bash harness.sh shot FR-F15b",
+      "state": "not_started",
+      "blocked_reason": "Unblocked: backend FR-M03 live on beta (c34608b)",
+      "evidence": null
+    },
+    {
       "id": "FR-F16",
       "behavior": "Floating rounded bottom navbar with animated selected indicator",
       "verification": "flutter test test/app && bash harness.sh shot FR-F16",

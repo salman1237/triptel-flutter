@@ -514,8 +514,20 @@ Withdrawal object:
 
 ## 11. KYC
 
-- `GET /kyc/me` → `{"submitted":false,"status":null}` or `{"submitted":true,"status":"PENDING|APPROVED|REJECTED","rejection_reason":null,"submitted_at":"..."}`
-- `POST /kyc/submit` multipart: `nid_number` (text), `document_front` (file, required), `document_back` (file, optional). PNG/JPEG/WEBP/PDF, ≤ 5 MB each. Resubmitting resets to PENDING. → `{"status":"success","submission_status":"PENDING"}`
+- `GET /kyc/me` → `{"submitted":false,"status":null}` or `{"submitted":true,"status":"PENDING|APPROVED|REJECTED","document_type":"NID|PASSPORT|DRIVING_LICENSE|BIRTH_CERTIFICATE|OTHER","rejection_reason":null,"submitted_at":"..."}`
+- `POST /kyc/submit` multipart: `nid_number` (text), `document_type` (optional — see below), `document_front` (file, required), `document_back` (file, optional). PNG/JPEG/WEBP/PDF, ≤ 5 MB each. Resubmitting resets to PENDING (and replaces the document type). → `{"status":"success","submission_status":"PENDING"}`
+
+### KYC `document_type` — NEW, live on beta 2026-12-08 (backend FR-M03, `c34608b`)
+- `document_type` is one of `PASSPORT`, `NID`, `DRIVING_LICENSE`, `BIRTH_CERTIFICATE`, `OTHER`
+  (exact uppercase strings). **Optional; omitted = `NID`**, so builds that don't send it keep working.
+- `nid_number` keeps its name but now means **"document number"** of whichever type was chosen.
+- Any other value → **422** before anything is saved (nothing is submitted).
+- Submissions from before this field existed read back as `"NID"`.
+- Real responses on beta (2026-12-08, throwaway test account):
+  - `document_type=LIBRARY_CARD` → `422 {"detail":[{"type":"enum","loc":["body","document_type"],"msg":"Input should be 'PASSPORT', 'NID', 'DRIVING_LICENSE', 'BIRTH_CERTIFICATE' or 'OTHER'",...}]}`
+  - no `document_type` → `200`, then `GET /kyc/me` → `{"submitted":true,"status":"PENDING","document_type":"NID","rejection_reason":null,"submitted_at":"2026-12-08T03:41:28.359957+00:00"}`
+  - `document_type=PASSPORT` (resubmit) → `200`, then `GET /kyc/me` → `{"submitted":true,"status":"PENDING","document_type":"PASSPORT",...}`
+- Staff see the type in the admin KYC queue.
 
 ---
 
@@ -651,6 +663,7 @@ backend-side design; this is the client-facing contract.
   "Global" card (§3; Home's banner since FR-R05) — requested for this app, backed by a new
   `Product.is_storefront_highlight` admin flag, not `is_featured`.
 - 2026-12-08: new public `GET /support/faq` (§12, backend FR-M04) — unblocks FR-R23.
+- 2026-12-08: KYC `document_type` on `POST /kyc/submit` and `GET /kyc/me` (§11, backend FR-M03) — unblocks FR-F15b.
 - 2026-11-19: real-time chat WS (§12) went from "planned" to confirmed live;
   `GET /orders/my-esims` gained `order_id`; the support message shape gained
   `author_avatar_url`/`message_type`/`shared_order`/`shared_product`;
