@@ -1729,9 +1729,9 @@
       "id": "FR-R23",
       "behavior": "FAQs (p21): searchable accordion with category chips over FaqArticle",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R23",
-      "state": "blocked",
+      "state": "not_started",
       "evidence": null,
-      "blocked_reason": "FaqArticle is only exposed at admin-only GET /admin/faq in D:\\eSim\backend; needs a public read endpoint (active articles: id, title, body, tags) before the app can show real FAQs. Not fabricating FAQ copy client-side. Queued in the backend harness as D:\\eSim FR-M04 (2026-12-08)."
+      "blocked_reason": "Unblocked: backend FR-M04 live on beta (ddb8692)"
     },
     {
       "id": "FR-F01",

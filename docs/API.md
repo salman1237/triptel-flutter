@@ -522,6 +522,25 @@ Withdrawal object:
 ## 12. Support
 
 - `GET /support/categories` (public) → `[{"value":"ESIM","label":"eSIM not working"},{"value":"PAYMENT",...},{"value":"REFUND"},{"value":"ACCOUNT"},{"value":"PARTNER"},{"value":"OTHER"}]` — hide PARTNER in this app.
+
+### `GET /support/faq` (public) → FAQ article list — NEW, live on beta 2026-12-08 (backend FR-M04, `ddb8692`)
+The staff-written help articles (the same ones the support AI answers from). No auth,
+no `Authorization` header needed. Admins edit them at `/admin/faq` (not this app).
+- Query params, both optional:
+  - `q` — case-insensitive substring match on title, body or the tags text (≤ 200 chars).
+  - `tag` — exact match on one whole tag, case-insensitive (`tag=data` does **not**
+    match an article tagged `data-roaming`).
+- Response: `200` with a JSON array, **active articles only**, ordered by `title`
+  (there's no admin-set order). Each item:
+  `{"id": "<uuid>", "title": "<str>", "body": "<str, plain text>", "tags": ["<str>", ...]}`
+  — `tags` is already split and trimmed; `[]` when an article has none.
+- No match / no articles → `200 []` (never 404). A `q`/`tag` over the length limit → `422`.
+- Real response on beta (2026-12-08), which has **no FAQ articles yet**:
+  `GET https://beta.triptel.co/api/v1/support/faq` → `[]`, and `?q=zzzz` / `?tag=activation` → `[]` (HTTP 200).
+  Show a real empty state; never fall back to made-up FAQ text. The item shape above is
+  the backend's tested contract (`backend/tests/test_support_faq_public.py`), e.g.
+  `{"id":"…","title":"Installing your eSIM","body":"Scan the QR code from My eSIMs.","tags":["install","qr"]}`.
+- No categories field exists: build FR-R23's category chips from `tags`.
 - `GET /support/tickets` → up to 100, newest activity first:
   `{"id","reference","subject","category","status","order_id","created_at","last_message_at","resolved_at","closed_at"}`
 - `POST /support/tickets` multipart: `subject`, `body` (optional now — see note below; ≤ 5000), `category` (default OTHER), `order_id` (optional, link an eSIM's order), `shared_order_id`/`shared_product_id` (optional, mutually exclusive with each other — FR-C903, see WS section below), `files` (repeatable, ≤ 5, ≤ 5 MB each; png/jpeg/webp/heic/pdf/txt) → ticket + `messages`
@@ -631,6 +650,7 @@ backend-side design; this is the client-facing contract.
 - 2026-11-18: new `GET /catalog/featured` for the destination-search sheet's top
   "Global" card (§3; Home's banner since FR-R05) — requested for this app, backed by a new
   `Product.is_storefront_highlight` admin flag, not `is_featured`.
+- 2026-12-08: new public `GET /support/faq` (§12, backend FR-M04) — unblocks FR-R23.
 - 2026-11-19: real-time chat WS (§12) went from "planned" to confirmed live;
   `GET /orders/my-esims` gained `order_id`; the support message shape gained
   `author_avatar_url`/`message_type`/`shared_order`/`shared_product`;
