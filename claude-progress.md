@@ -1,6 +1,21 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 (night) — Supplier-cancelled eSIMs fixed in the app
+- **The report:** the user said packages they had cancelled still showed
+  "Upcoming". They were cancelled in the eSIM Access console, which never
+  updates Triptel's `esim_status`.
+- **The fix:** the app now acts on the live `status.supplier_status`
+  (CANCEL etc.).
+  - On the device, the Bangladesh ones show "Cancelled" under Expired.
+  - The detail screen shows the cancelled banner, with no install or
+    top-up.
+- **Backend follow-up** (told to the user; DECISIONS 2026-12-08):
+  - Persist supplier terminal states into `esim_profiles.status` (webhook
+    and telemetry).
+  - Decide whether a console cancel should refund the customer's wallet.
+- **Next step:** nothing buildable left in the app.
+
 ## 2026-12-08 (end) — Custom-days Day Pass proven live
 - **The order:** the user reported a successful purchase. The wallet history
   shows "Turkey 0.49GB 1Days" for ৳121.26 at 17:04, with no refund.
