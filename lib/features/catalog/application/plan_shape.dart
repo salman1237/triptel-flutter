@@ -240,3 +240,6 @@ String dayPassTotalGbLabel(Product p) =>
 /// FR-F06b: the same label for a quoted total (custom days).
 String dayPassTotalGbLabelOf(double totalGb) =>
     '${_trimTrailingZeros(totalGb)} GB total';
+
+/// FR-F06b: "1 day" / "8 days".
+String dayCountLabel(int days) => days == 1 ? '1 day' : '$days days';

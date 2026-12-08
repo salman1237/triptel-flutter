@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triptel/features/catalog/application/day_pass_providers.dart';
+import 'package:triptel/features/catalog/data/models/day_pass_quote.dart';
+import 'package:triptel/features/catalog/data/day_pass_api.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:triptel/core/money/money.dart';
@@ -30,6 +33,21 @@ import 'package:triptel/features/support/data/models/support_category.dart';
 import 'package:triptel/features/support/data/models/support_ticket.dart';
 import 'package:triptel/features/support/data/support_api.dart';
 import 'secure_storage_test_mock.dart';
+
+/// FR-F06b: a quote for whatever was asked (the price isn't under test).
+class _FakeDayPassApi implements DayPassApi {
+  final asked = <({String id, int days})>[];
+
+  @override
+  Future<DayPassQuote> quote(String productId, int days) async {
+    asked.add((id: productId, days: days));
+    return DayPassQuote(
+        productId: productId,
+        days: days,
+        totalDataGb: 3.91,
+        retailPrice: const Money(1104));
+  }
+}
 
 class _FakeCatalogApi implements CatalogApi {
   _FakeCatalogApi(this.product);
@@ -198,7 +216,10 @@ class _FakeAuthApi implements AuthApi {
 }
 
 Widget _testApp(
-    {AuthApi? authApi, CatalogApi? catalogApi, SupportApi? supportApi}) {
+    {AuthApi? authApi,
+    CatalogApi? catalogApi,
+    SupportApi? supportApi,
+    DayPassApi? dayPassApi}) {
   final router = GoRouter(
     initialLocation: '/login',
     routes: [
@@ -221,7 +242,8 @@ Widget _testApp(
           builder: (context, state) {
             final args = state.extra as CheckoutReviewArgs;
             return Text('checkout-review:${args.product.id}:'
-                '${args.countryName}:${args.initialDiscountCode}');
+                '${args.countryName}:${args.initialDiscountCode}'
+                '${args.dayPass == null ? '' : ':days=${args.dayPass!.days}'}');
           }),
     ],
   );
@@ -232,6 +254,7 @@ Widget _testApp(
       if (authApi != null) authApiProvider.overrideWithValue(authApi),
       if (catalogApi != null) catalogApiProvider.overrideWithValue(catalogApi),
       if (supportApi != null) supportApiProvider.overrideWithValue(supportApi),
+      if (dayPassApi != null) dayPassApiProvider.overrideWithValue(dayPassApi),
     ],
     child: MaterialApp.router(routerConfig: router),
   );
@@ -357,6 +380,45 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('checkout.pendingPurchase'), isNull);
+  });
+
+  testWidgets(
+      'FR-F06b: a custom-days Day Pass persisted before login resumes with '
+      'a fresh quote for those days', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'checkout.pendingPurchase': jsonEncode({
+        'productId': 'prod-1',
+        'countryName': 'Japan',
+        'dayPassDays': 8,
+      }),
+    });
+    final catalogApi = _FakeCatalogApi(Product(
+      id: 'prod-1',
+      countryId: 1,
+      titleEn: 'Japan 3.42GB 7Days',
+      dataAmountGb: 3.42,
+      validityDays: 7,
+      retailPrice: const Money(966),
+      isUnlimited: false,
+      isActive: true,
+      isFeatured: false,
+      supplierPeriodNum: 7,
+    ));
+    final dayPass = _FakeDayPassApi();
+    await tester.pumpWidget(_testApp(
+        authApi: _FakeAuthApi(), catalogApi: catalogApi, dayPassApi: dayPass));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('login-email-or-username')), 'salman2033');
+    await tester.enterText(
+        find.byKey(const ValueKey('login-password')), 'password');
+    await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+    await tester.tap(find.byKey(const ValueKey('login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(dayPass.asked, [(id: 'prod-1', days: 8)]);
+    expect(
+        find.text('checkout-review:prod-1:Japan:null:days=8'), findsOneWidget);
   });
 
   testWidgets(

@@ -169,14 +169,21 @@ Widget _app(List<Product> products,
 /// at 1.23 EUR (the real bands live on the server; the app never computes
 /// a quote, so any consistent fake is fine here).
 class _FakeDayPassApi implements DayPassApi {
-  _FakeDayPassApi({this.error});
+  _FakeDayPassApi({this.error, this.failTimes = 0});
   final ApiException? error;
+
+  /// Fail this many times with a connection error, then answer.
+  int failTimes;
   final calls = <({String productId, int days})>[];
 
   @override
   Future<DayPassQuote> quote(String productId, int days) async {
     calls.add((productId: productId, days: days));
     if (error != null) throw error!;
+    if (failTimes > 0) {
+      failTimes--;
+      throw const ApiException(statusCode: null, message: 'offline');
+    }
     return DayPassQuote(
       productId: productId,
       days: days,
@@ -832,6 +839,121 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('plans-hero-photo')), findsNothing);
       expect(find.byKey(const ValueKey('plans-hero-gradient')), findsOneWidget);
+    });
+  });
+  group('FR-F06b review round', () {
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('fits 360 dp at text scale 1.3 while pricing and priced',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ], textScale: 1.3));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('days-plus')));
+      await tester.tap(find.byKey(const ValueKey('days-plus')));
+      await tester.pump();
+      expect(
+          find.byKey(const ValueKey('daypass-custom-loading')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a connection failure offers Retry, which asks again',
+        (tester) async {
+      _tall(tester);
+      final api = _FakeDayPassApi(failTimes: 1);
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ], dayPassApi: api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('days-plus')));
+      await settle(tester);
+      expect(find.text("We couldn't price 8 days right now."), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('daypass-custom-retry')));
+      await tester.pumpAndSettle();
+      expect(api.calls, hasLength(2));
+      expect(
+          find.byKey(const ValueKey('daypass-custom-price')), findsOneWidget);
+    });
+
+    testWidgets('bounds: no fewer than 1 day, no more than 365',
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ]));
+      await tester.pumpAndSettle();
+      IconButton btn(String k) =>
+          tester.widget<IconButton>(find.byKey(ValueKey(k)));
+
+      Future<void> typeDays(String text) async {
+        await tester.tap(find.byKey(const ValueKey('days-value-edit')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byKey(const ValueKey('days-dialog-field')), text);
+        await tester.tap(find.byKey(const ValueKey('days-dialog-ok')));
+        await tester.pumpAndSettle();
+      }
+
+      await typeDays('1');
+      expect(find.text('1 day'), findsWidgets); // singular
+      expect(btn('days-minus').onPressed, isNull);
+
+      await typeDays('365');
+      expect(btn('days-plus').onPressed, isNull);
+
+      // 366 is refused with a visible reason; the dialog stays open.
+      await tester.tap(find.byKey(const ValueKey('days-value-edit')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('days-dialog-field')), '366');
+      await tester.tap(find.byKey(const ValueKey('days-dialog-ok')));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose between 1 and 365 days.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('days-dialog')), findsOneWidget);
+    });
+
+    testWidgets("Validity shows the custom day count, not the row's own",
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('days-plus')));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Validity'));
+      expect(
+          find.descendant(
+              of: find.ancestor(
+                  of: find.text('Validity'), matching: find.byType(Row)),
+              matching: find.text('8 days')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'quotes from the package the customer was on, not another variant '
+        'with the same GB/day', (tester) async {
+      _tall(tester);
+      final api = _FakeDayPassApi();
+      await tester.pumpWidget(_app([
+        _dayPass('cheap-A', totalGb: 3.42, days: 7, cents: 1300),
+        _dayPass('variant-B', totalGb: 3.42, days: 7, cents: 1500),
+      ], dayPassApi: api));
+      await tester.pumpAndSettle();
+      await tester.tap(card('variant-B'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('days-plus')));
+      await settle(tester);
+      expect(api.calls.single.productId, 'variant-B');
     });
   });
 }

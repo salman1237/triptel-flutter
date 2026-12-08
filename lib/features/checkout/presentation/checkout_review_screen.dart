@@ -480,7 +480,7 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
                                   switch (widget.args.dayPass) {
                                     final q? =>
                                       "${dayPassTotalGbLabelOf(q.totalDataGb)} · "
-                                          "${q.days} days · "
+                                          "${dayCountLabel(q.days)} · "
                                           "${planCoverageLabel(product)}",
                                     null => "${planDataLabel(product)} · "
                                         "${product.validityDays} days · "

@@ -7,12 +7,18 @@ Judgment calls, newest first. Each: what, why, revisit-if.
   - If a synced row exists for that GB/day and day count, the card is that
     row, exactly as listed: no days are sent.
   - Otherwise one card shows the server's quote
-    (`GET /catalog/products/{id}/day-pass-quote`), priced from the cheapest
-    row of that GB/day.
+    (`GET /catalog/products/{id}/day-pass-quote`), priced from the row the
+    customer was on if it has that GB/day, else the cheapest row of that
+    GB/day. The reviewer caught the first cut silently switching to another
+    variant.
   - The app never computes a price: the bands are non-monotonic.
 - **Debounce.** The quote waits until the stepper has settled for 350 ms,
-  so five quick taps make one request. Refusals (e.g. a VivaPe row that
-  only sells its own days) show the server's own message, and Buy stays off.
+  so five quick taps make one request.
+  - A refusal (400, e.g. a VivaPe row that only sells its own days) shows
+    the server's own message, and Buy stays off.
+  - A connection error offers Retry.
+  - Changing GB/day, or picking a recommended plan, cancels a pending
+    debounce.
 - **Checkout.** The subtotal, the plan line and the card title come from the
   quote ("Japan Day Pass", "3.91 GB total · 8 days"). Both payment paths
   send `days`, and the server re-prices.

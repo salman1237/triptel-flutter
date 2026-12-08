@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -67,6 +68,11 @@ class _DestinationPlansScreenState
   int? _quotedDays;
   Timer? _quoteDebounce;
 
+  /// FR-F06b: the Day Pass row the customer was on -- custom day counts
+  /// are quoted from its package (not another variant with the same
+  /// GB/day); null = the cheapest row of that GB/day.
+  String? _dayPassBaseId;
+
   @override
   void dispose() {
     _quoteDebounce?.cancel();
@@ -87,6 +93,8 @@ class _DestinationPlansScreenState
   /// "Recommended for you" picks a product that may sit behind another
   /// shape, filter or day count: show exactly that card.
   void _selectRecommended(Product product) => setState(() {
+        _quoteDebounce?.cancel();
+        _dayPassBaseId = product.id;
         _shape = planShape(product);
         _selectedProductId = product.id;
         _fixedGb = null;
@@ -116,11 +124,15 @@ class _DestinationPlansScreenState
             perDay: _perDay,
             days: _days,
             quotedDays: _quotedDays,
+            dayPassBaseId: _dayPassBaseId,
             onShapeChanged: (shape) => setState(() {
               _shape = shape;
               _selectedProductId = null;
             }),
-            onProductSelected: (id) => setState(() => _selectedProductId = id),
+            onProductSelected: (id) => setState(() {
+              _selectedProductId = id;
+              _dayPassBaseId = id;
+            }),
             onRecommended: _selectRecommended,
             onFixedGb: (gb) => setState(() {
               _fixedGb = gb;
@@ -132,6 +144,8 @@ class _DestinationPlansScreenState
             }),
             onSort: (s) => setState(() => _sort = s),
             onPerDay: (v) => setState(() {
+              _quoteDebounce?.cancel();
+              _dayPassBaseId = null;
               _perDay = v;
               _days = null;
               _quotedDays = null;
@@ -178,6 +192,7 @@ class _Body extends ConsumerWidget {
     required this.perDay,
     required this.days,
     required this.quotedDays,
+    required this.dayPassBaseId,
     required this.onShapeChanged,
     required this.onProductSelected,
     required this.onRecommended,
@@ -198,6 +213,7 @@ class _Body extends ConsumerWidget {
   final double? perDay;
   final int? days;
   final int? quotedDays;
+  final String? dayPassBaseId;
   final ValueChanged<PlanShape> onShapeChanged;
   final ValueChanged<String> onProductSelected;
   final ValueChanged<Product> onRecommended;
@@ -278,7 +294,10 @@ class _Body extends ConsumerWidget {
               if (dayPassPerDayGb(p) == pd) p,
           ]..sort((a, b) =>
               a.retailPrice.eurCents.compareTo(b.retailPrice.eurCents));
-          customBase = rows.first;
+          // The row the customer was on, if it has this GB/day; else the
+          // cheapest.
+          customBase = rows.firstWhere((p) => p.id == dayPassBaseId,
+              orElse: () => rows.first);
           customDays = d;
           // Asked only once the stepper has settled on this day count.
           customQuote = quotedDays == d
@@ -303,7 +322,8 @@ class _Body extends ConsumerWidget {
                             money(value.retailPrice),
                         ].join(' · '),
                       AsyncError() => perDayLabel(pd),
-                      _ => 'Pricing ${perDayLabel(pd)} for $d days…',
+                      _ =>
+                        'Pricing ${perDayLabel(pd)} for ${dayCountLabel(d)}…',
                     },
               onPerDay: onPerDay,
               onDays: onDays,
@@ -397,6 +417,8 @@ class _Body extends ConsumerWidget {
                         perDayGb: dayPassPerDayGb(customBase),
                         days: customDays!,
                         money: money,
+                        onRetry: () => ref.invalidate(dayPassQuoteProvider(
+                            (productId: customBase!.id, days: customDays!))),
                       )
                     else if (plans.isEmpty)
                       Padding(
@@ -833,14 +855,16 @@ class _DayPassControls extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     button: true,
-                    label: '$days days. Tap to type a number of days',
+                    excludeSemantics: true,
+                    label: '${dayCountLabel(days)}, $summary. '
+                        'Tap to type a number of days',
                     child: InkWell(
                       key: const ValueKey('days-value-edit'),
                       borderRadius: BorderRadius.circular(AppRadius.smallTag),
                       onTap: () => _enterDays(context),
                       child: Column(
                         children: [
-                          Text('$days days',
+                          Text(dayCountLabel(days),
                               key: const ValueKey('days-value'),
                               style: AppTypography.headline()),
                           Text(
@@ -883,6 +907,7 @@ class _DaysDialog extends StatefulWidget {
 
 class _DaysDialogState extends State<_DaysDialog> {
   late final _controller = TextEditingController(text: '${widget.initial}');
+  String? _error;
 
   @override
   void dispose() {
@@ -900,8 +925,10 @@ class _DaysDialogState extends State<_DaysDialog> {
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(
-            helperText: 'Between $dayPassMinDays and $dayPassMaxDays'),
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+            helperText: 'Between $dayPassMinDays and $dayPassMaxDays',
+            errorText: _error),
       ),
       actions: [
         TextButton(
@@ -913,7 +940,9 @@ class _DaysDialogState extends State<_DaysDialog> {
           onPressed: () {
             final n = int.tryParse(_controller.text.trim());
             if (n == null || n < dayPassMinDays || n > dayPassMaxDays) {
-              return; // stays open; the helper says the range
+              setState(() => _error =
+                  'Choose between $dayPassMinDays and $dayPassMaxDays days.');
+              return;
             }
             Navigator.of(context).pop(n);
           },
@@ -934,9 +963,14 @@ class _CustomDayPassCard extends StatelessWidget {
     required this.perDayGb,
     required this.days,
     required this.money,
+    required this.onRetry,
   });
 
+  final VoidCallback onRetry;
   final AsyncValue<DayPassQuote> quote;
+
+  static bool _isRefusal(Object error) =>
+      error is ApiException && error.statusCode == 400;
   final double perDayGb;
   final int days;
   final String Function(Money) money;
@@ -960,9 +994,11 @@ class _CustomDayPassCard extends StatelessWidget {
                 Text(perDayLabel(perDayGb),
                     style: AppTypography.title(color: onCard)),
                 const SizedBox(height: 4),
-                Text('$days days', style: AppTypography.body(color: onCard)),
+                Text(dayCountLabel(days),
+                    style: AppTypography.body(color: onCard)),
                 Text(
-                  '${dayPassTotalGbLabelOf(value.totalDataGb)} over $days days',
+                  '${dayPassTotalGbLabelOf(value.totalDataGb)} over '
+                  '${dayCountLabel(days)}',
                   key: const ValueKey('daypass-custom-total'),
                   textAlign: TextAlign.center,
                   style: AppTypography.caption(
@@ -974,16 +1010,34 @@ class _CustomDayPassCard extends StatelessWidget {
                     style: AppTypography.headline(color: onCard)),
               ],
             ),
-          AsyncError(:final error) => Text(
-              key: const ValueKey('daypass-custom-error'),
-              error is ApiException
-                  ? error.message
-                  : "We couldn't price $days days right now.",
-              textAlign: TextAlign.center,
-              style: AppTypography.body(color: onCard),
+          AsyncError(:final error) => Column(
+              children: [
+                Text(
+                  key: const ValueKey('daypass-custom-error'),
+                  // A refusal (400) is the server's own reason; anything
+                  // else is a connection problem worth retrying.
+                  _isRefusal(error)
+                      ? (error as ApiException).message
+                      : "We couldn't price ${dayCountLabel(days)} right now.",
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body(color: onCard),
+                ),
+                if (!_isRefusal(error)) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    key: const ValueKey('daypass-custom-retry'),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: onCard,
+                        side: BorderSide(color: onCard)),
+                    onPressed: onRetry,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ],
             ),
-          _ => Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          // Stacked, not a Row: "Pricing 365 days..." at a large font must
+          // wrap, never overflow.
+          _ => Column(
               children: [
                 SizedBox(
                   width: 18,
@@ -991,9 +1045,10 @@ class _CustomDayPassCard extends StatelessWidget {
                   child:
                       CircularProgressIndicator(strokeWidth: 2, color: onCard),
                 ),
-                const SizedBox(width: 10),
-                Text('Pricing $days days…',
+                const SizedBox(height: 10),
+                Text('Pricing ${dayCountLabel(days)}…',
                     key: const ValueKey('daypass-custom-loading'),
+                    textAlign: TextAlign.center,
                     style: AppTypography.body(color: onCard)),
               ],
             ),
@@ -1232,7 +1287,7 @@ class _InfoRows extends StatelessWidget {
           icon: Icons.event_available_outlined,
           accent: AppColors.sky,
           title: 'Validity',
-          subtitle: '${validityDays ?? product.validityDays} days',
+          subtitle: dayCountLabel(validityDays ?? product.validityDays),
           showChevron: false,
         ),
         IconTileRow(
