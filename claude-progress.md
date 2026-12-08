@@ -1,6 +1,39 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 (night) — Backend-unblocked: R23, F03, F15b shipped; F06b in progress
+- **Backend FR-M01..M04 are live on beta** (the D:\eSim session); docs/API.md
+  was synced by that session.
+- **R23** `ef20986`: FAQs.
+  - Search, tag chips and an accordion over `GET /support/faq`.
+  - Beta has no articles yet, so the device shows the honest empty state.
+- **F03** `cf73db8`: the destination photo header.
+  - Only the fallback is seen on the device: no photo is on beta yet.
+  - **Ask the user** to upload one destination photo in admin, for a live
+    shot.
+- **F15b** `826d82a`: KYC document type. The live status shows the saved type.
+- **Offline auth** (`3fb8b65` + `67bab39`), found live when the phone's
+  hotspot dropped at launch:
+  - `.value` on an auth error crashed the Support tab.
+  - Now an auth error means "couldn't reach Triptel" + Retry (Account), and
+    the chat opener retries auth.
+  - No build-time `.value` reads are left.
+- **Review rounds:** two (F03 contrast, the bridge `.value`, untested
+  fixes). All fixed, each mutation-checked.
+- **F06b** (active, uncommitted):
+  - Done: the quote API/model/provider, `OrdersApi` days (both paths),
+    `CheckoutReviewArgs.dayPass` (subtotal, plan line, days sent), and
+    `PendingPurchase.dayPassDays` with a re-quote on resume.
+  - Tested in test/features/checkout and day_pass_quote_test.
+  - **Next step:** wire the plans-screen Day Pass stepper to 1–365 days.
+    - A real SKU row when one matches.
+    - Otherwise a debounced quote card from the cheapest row of that
+      GB/day.
+    - Then the device check.
+    - A live purchase needs a real order: **ask the user first.**
+- **Flaky test** seen once by the reviewer: deep_link_routing_test
+  "FR-007: a pending tracking token navigates" (passed 3/3 reruns).
+
 ## 2026-12-08 (end) — Feedback round 1 complete: F16 + F18 shipped
 - **F16** `e54e9b1`: a floating rounded navbar.
   - A lilac pill slides to the selected tab.

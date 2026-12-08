@@ -1729,9 +1729,15 @@
       "id": "FR-R23",
       "behavior": "FAQs (p21): searchable accordion with category chips over FaqArticle",
       "verification": "flutter test test/features/support && bash harness.sh shot FR-R23",
-      "state": "not_started",
-      "evidence": null,
-      "blocked_reason": "Unblocked: backend FR-M04 live on beta (ddb8692)"
+      "state": "passing",
+      "evidence": {
+        "commit": "ef20986 + 67bab39",
+        "screens": [
+          "artifacts/FR-R23-tile.png",
+          "artifacts/FR-R23.png"
+        ],
+        "notes": "Public GET /support/faq: search + tag chips + accordion; beta has no articles yet, so the device shows the honest empty state with a chat CTA. Fixture/filter assertions = the backend's own test. Reviewer PASS (advisories applied)."
+      }
     },
     {
       "id": "FR-F01",
@@ -1740,7 +1746,9 @@
       "state": "passing",
       "evidence": {
         "commit": "193ce93",
-        "screens": ["artifacts/FR-F01.png"],
+        "screens": [
+          "artifacts/FR-F01.png"
+        ],
         "notes": "Recommended for you = real is_featured pick (Japan: 1 GB/day x 15 days); tap switches shape, clears filters, scrolls carousel to it. Reviewer FAIL round 1 (BDT overflow at 1.3) fixed + tested."
       }
     },
@@ -1751,7 +1759,9 @@
       "state": "passing",
       "evidence": {
         "commit": "193ce93",
-        "screens": ["artifacts/FR-F02.png"],
+        "screens": [
+          "artifacts/FR-F02.png"
+        ],
         "notes": "Selected card 168 vs 128 wide, primary fill + light text; mutation-tested."
       }
     },
@@ -1759,9 +1769,14 @@
       "id": "FR-F03",
       "behavior": "Destination photo header with purple fallback",
       "verification": "flutter test test/features/catalog",
-      "state": "not_started",
-      "evidence": null,
-      "blocked_reason": "Unblocked: backend FR-M01 live on beta (7aafe3a)"
+      "state": "passing",
+      "evidence": {
+        "commit": "cf73db8 + 67bab39",
+        "screens": [
+          "artifacts/FR-F03-fallback.png"
+        ],
+        "notes": "image_url (https only) photo under a night scrim (>=0.5 through the toolbar band, reviewer contrast FAIL fixed + pinned by a test); fallback gradient verified on device. Live photo shot pending: beta has no destination photo yet (admin upload)."
+      }
     },
     {
       "id": "FR-F04",
@@ -1770,7 +1785,9 @@
       "state": "passing",
       "evidence": {
         "commit": "193ce93",
-        "screens": ["artifacts/FR-F04.png"],
+        "screens": [
+          "artifacts/FR-F04.png"
+        ],
         "notes": "Pinned SliverAppBar keeps Back/Share/currency while scrolling."
       }
     },
@@ -1781,7 +1798,9 @@
       "state": "passing",
       "evidence": {
         "commit": "193ce93",
-        "screens": ["artifacts/FR-F05.png"],
+        "screens": [
+          "artifacts/FR-F05.png"
+        ],
         "notes": "Data + Days chips from real products, sort Price/Days/Data; empty state keeps the no-plans copy when no filter applies."
       }
     },
@@ -1792,7 +1811,9 @@
       "state": "passing",
       "evidence": {
         "commit": "193ce93",
-        "screens": ["artifacts/FR-F06.png"],
+        "screens": [
+          "artifacts/FR-F06.png"
+        ],
         "notes": "GB/day chips + days stepper over real synced variants with 'X GB total - price' in the stepper. Arbitrary day counts remain blocked on D:\\eSim FR-M02 (server-side day-pass quote); Rules.md updated per DECISIONS 2026-12-08."
       }
     },
@@ -1800,7 +1821,7 @@
       "id": "FR-F06b",
       "behavior": "Day Pass builder: days stepper over any 1-365 days, totals and price from GET /catalog/products/{id}/day-pass-quote (debounced; never computed client-side, price is not monotonic at band edges); checkout sends days on wallet and ShurjoPay; My eSIMs shows the bought days/GB",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F06b",
-      "state": "not_started",
+      "state": "active",
       "blocked_reason": "Unblocked: backend FR-M02 live on beta (0131647)",
       "evidence": null
     },
@@ -1929,9 +1950,16 @@
       "id": "FR-F15b",
       "behavior": "KYC: document type picker (Passport / National ID / Driving licence / Birth certificate / Other) sent as document_type; number field labelled for the chosen type; shows the saved type from GET /kyc/me",
       "verification": "flutter test test/features/kyc && bash harness.sh shot FR-F15b",
-      "state": "not_started",
-      "blocked_reason": "Unblocked: backend FR-M03 live on beta (c34608b)",
-      "evidence": null
+      "state": "passing",
+      "evidence": {
+        "commit": "826d82a + 67bab39",
+        "screens": [
+          "artifacts/FR-F15b-status.png",
+          "artifacts/FR-F15b.png",
+          "artifacts/FR-F15b-passport.png"
+        ],
+        "notes": "Picker sends document_type; label per type; status reads the saved type live on beta; resubmission opens on the last type. Reviewer PASS (should-fixes applied)."
+      }
     },
     {
       "id": "FR-F16",
