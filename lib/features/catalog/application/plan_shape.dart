@@ -236,3 +236,7 @@ String dayPassTotalLabel(Product p) =>
 /// FR-F06: the stepper's total, e.g. "3.42 GB total".
 String dayPassTotalGbLabel(Product p) =>
     '${_trimTrailingZeros(p.dataAmountGb)} GB total';
+
+/// FR-F06b: the same label for a quoted total (custom days).
+String dayPassTotalGbLabelOf(double totalGb) =>
+    '${_trimTrailingZeros(totalGb)} GB total';

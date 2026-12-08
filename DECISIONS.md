@@ -1,6 +1,29 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-08 — FR-F06b Day Pass for any number of days
+- **The stepper.** It covers 1–365 days, in steps of 1, and you can tap the
+  number to type a day count.
+  - If a synced row exists for that GB/day and day count, the card is that
+    row, exactly as listed: no days are sent.
+  - Otherwise one card shows the server's quote
+    (`GET /catalog/products/{id}/day-pass-quote`), priced from the cheapest
+    row of that GB/day.
+  - The app never computes a price: the bands are non-monotonic.
+- **Debounce.** The quote waits until the stepper has settled for 350 ms,
+  so five quick taps make one request. Refusals (e.g. a VivaPe row that
+  only sells its own days) show the server's own message, and Buy stays off.
+- **Checkout.** The subtotal, the plan line and the card title come from the
+  quote ("Japan Day Pass", "3.91 GB total · 8 days"). Both payment paths
+  send `days`, and the server re-prices.
+  - The voucher preview still validates the code against the listed row.
+    The discount shown is estimated on the quoted subtotal, and checkout's
+    server-side price is the authority.
+  - A guest's pending purchase keeps the days and is re-quoted on resume.
+    A price is never stored.
+- **Not yet proven live.** Only a real purchase would show `day_pass_days`
+  on the order and in My eSIMs, so the user is asked before spending money.
+
 ## 2026-12-08 — Backend-unblocked round: R23, F03, F15b (+ offline auth)
 - **Offline at launch is not "signed out".** `/auth/me` failing (no
   network) leaves auth in an error state.

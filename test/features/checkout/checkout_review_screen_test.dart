@@ -12,6 +12,7 @@ import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/auth/application/auth_providers.dart';
 import 'package:triptel/features/auth/application/auth_state.dart';
 import 'package:triptel/features/auth/data/models/auth_token.dart';
+import 'package:triptel/features/catalog/data/models/day_pass_quote.dart';
 import 'package:triptel/features/catalog/data/models/product.dart';
 import 'package:triptel/features/checkout/application/discounts_providers.dart';
 import 'package:triptel/features/checkout/data/discounts_api.dart';
@@ -133,9 +134,11 @@ class _CountingOrdersApi extends _FakeOrdersApi {
   var checkoutCalls = 0;
 
   @override
-  Future<Order> checkout({required String productId, String? discountCode}) {
+  Future<Order> checkout(
+      {required String productId, String? discountCode, int? days}) {
     checkoutCalls++;
-    return super.checkout(productId: productId, discountCode: discountCode);
+    return super
+        .checkout(productId: productId, discountCode: discountCode, days: days);
   }
 }
 
@@ -200,10 +203,13 @@ class _FakeOrdersApi implements OrdersApi {
   final EsimProfile? _completedEsimProfile;
   var _getOrderCalls = 0;
   var initiateShurjoPayCalls = 0;
+  int? lastCheckoutDays;
+  int? lastShurjoPayDays;
 
   @override
   Future<Order> checkout(
-      {required String productId, String? discountCode}) async {
+      {required String productId, String? discountCode, int? days}) async {
+    lastCheckoutDays = days;
     final result = _checkoutResult;
     if (result is Exception) throw result;
     return result as Order? ?? _order(_pollStatuses.first);
@@ -211,8 +217,9 @@ class _FakeOrdersApi implements OrdersApi {
 
   @override
   Future<ShurjoPayCheckout> initiateShurjoPay(
-      {required String productId, String? discountCode}) async {
+      {required String productId, String? discountCode, int? days}) async {
     initiateShurjoPayCalls++;
+    lastShurjoPayDays = days;
     final result = _shurjoPayResult;
     if (result is Exception) throw result;
     return result as ShurjoPayCheckout? ??
@@ -263,6 +270,7 @@ Widget _app({
     reason: '',
   ),
   String? initialDiscountCode,
+  DayPassQuote? dayPass,
 }) =>
     ProviderScope(
       overrides: [
@@ -289,10 +297,12 @@ Widget _app({
             previewResult: previewResult,
           )),
       ],
-      child: MaterialApp.router(routerConfig: _testRouter(initialDiscountCode)),
+      child: MaterialApp.router(
+          routerConfig: _testRouter(initialDiscountCode, dayPass)),
     );
 
-GoRouter _testRouter([String? initialDiscountCode]) => GoRouter(routes: [
+GoRouter _testRouter([String? initialDiscountCode, DayPassQuote? dayPass]) =>
+    GoRouter(routes: [
       GoRoute(
         path: '/',
         builder: (context, state) => CheckoutReviewScreen(
@@ -300,6 +310,7 @@ GoRouter _testRouter([String? initialDiscountCode]) => GoRouter(routes: [
             product: _product,
             countryName: 'Japan',
             initialDiscountCode: initialDiscountCode,
+            dayPass: dayPass,
           ),
         ),
       ),
@@ -1575,6 +1586,101 @@ void main() {
       expect(find.textContaining("doesn't cover"), findsNothing);
       expect(orders.checkoutCalls, 0);
       expect(orders.initiateShurjoPayCalls, 0);
+    });
+  });
+
+  group('FR-F06b custom-days Day Pass', () {
+    // Beta's real quote (API.md section 3): Japan Day Pass row, 30 days.
+    const quote = DayPassQuote(
+      productId: 'fixed-1-7',
+      days: 30,
+      totalDataGb: 14.65,
+      retailPrice: Money(3690),
+    );
+
+    testWidgets('shows what is bought: the quoted GB, days and price',
+        (tester) async {
+      await tester.pumpWidget(_app(dayPass: quote));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('checkout-plan-line')))
+              .data,
+          startsWith('14.65 GB total · 30 days'));
+      expect(find.textContaining('36.90'), findsWidgets);
+      // Never the listed row's own "...7Days" title for a custom count.
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('checkout-plan-title')))
+              .data,
+          'Japan Day Pass');
+    });
+
+    testWidgets('wallet checkout sends days (the server re-prices)',
+        (tester) async {
+      final api = _FakeOrdersApi();
+      await tester.pumpWidget(_app(
+        dayPass: quote,
+        ordersApi: api,
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(5000), isFrozen: false),
+        ],
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(_pay);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+      expect(api.lastCheckoutDays, 30);
+    });
+
+    testWidgets('ShurjoPay sends days too', (tester) async {
+      final api = _FakeOrdersApi();
+      await tester.pumpWidget(_app(
+        dayPass: quote,
+        ordersApi: api,
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(10), isFrozen: false),
+        ],
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(_pay);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+      expect(api.initiateShurjoPayCalls, 1);
+      expect(api.lastShurjoPayDays, 30);
+    });
+
+    testWidgets('a listed row sends no days (unchanged behaviour)',
+        (tester) async {
+      final api = _FakeOrdersApi();
+      await tester.pumpWidget(_app(
+        ordersApi: api,
+        authState: const AuthAuthenticated(_signedInToken),
+        wallets: const [
+          Wallet(walletType: 'DEFAULT', balance: Money(5000), isFrozen: false),
+        ],
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(_pay);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+      expect(api.lastCheckoutDays, isNull);
+    });
+
+    testWidgets('a guest sent to sign in keeps the days for the resume',
+        (tester) async {
+      await tester.pumpWidget(_app(dayPass: quote));
+      await tester.pumpAndSettle();
+      await tester.tap(_pay);
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('checkout.pendingPurchase');
+      expect(saved, contains('"dayPassDays":30'));
     });
   });
 }

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triptel/core/network/api_exception.dart';
+import 'package:triptel/features/catalog/application/day_pass_providers.dart';
+import 'package:triptel/features/catalog/data/models/day_pass_quote.dart';
+import 'package:triptel/features/catalog/data/day_pass_api.dart';
 import 'package:triptel/core/theme/tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -120,7 +124,8 @@ Widget _app(List<Product> products,
     String currency = 'EUR',
     double rate = 1.0,
     double textScale = 1.0,
-    Country country = _country}) {
+    Country country = _country,
+    DayPassApi? dayPassApi}) {
   final router = GoRouter(
     initialLocation: '/explore/japan',
     routes: [
@@ -147,6 +152,7 @@ Widget _app(List<Product> products,
       esimVerdictProvider.overrideWith((ref) async => verdict),
       coverageCountriesProvider('JP')
           .overrideWith((ref) async => const ['Japan', 'Korea', 'China']),
+      dayPassApiProvider.overrideWithValue(dayPassApi ?? _FakeDayPassApi()),
     ],
     child: MaterialApp.router(
       routerConfig: router,
@@ -157,6 +163,27 @@ Widget _app(List<Product> products,
       ),
     ),
   );
+}
+
+/// FR-F06b: answers like beta's quote -- per-day x days, priced per day
+/// at 1.23 EUR (the real bands live on the server; the app never computes
+/// a quote, so any consistent fake is fine here).
+class _FakeDayPassApi implements DayPassApi {
+  _FakeDayPassApi({this.error});
+  final ApiException? error;
+  final calls = <({String productId, int days})>[];
+
+  @override
+  Future<DayPassQuote> quote(String productId, int days) async {
+    calls.add((productId: productId, days: days));
+    if (error != null) throw error!;
+    return DayPassQuote(
+      productId: productId,
+      days: days,
+      totalDataGb: (0.49 * days * 100).round() / 100,
+      retailPrice: Money(123 * days),
+    );
+  }
 }
 
 class _FixedCurrency extends CurrencyPreferenceNotifier {
@@ -606,53 +633,108 @@ void main() {
     });
 
     testWidgets(
-        'F06: Day Pass -- GB/day choice then a days stepper over the real '
-        'variants', (tester) async {
+        'F06/F06b: Day Pass -- GB/day choice, then a 1-365 days stepper: a '
+        'synced row when one matches, else the server quote', (tester) async {
       _tall(tester);
+      final api = _FakeDayPassApi();
       await tester.pumpWidget(_app([
         _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
         _dayPass('dp049x15', totalGb: 7.35, days: 15, cents: 2700),
         _dayPass('dp1x7', totalGb: 7, days: 7, cents: 1770),
-      ]));
+      ], dayPassApi: api));
       await tester.pumpAndSettle();
       expect(find.text('0.49 GB/day'), findsWidgets);
-      expect(tester.widget<Text>(find.byKey(const ValueKey('days-value'))).data,
-          '7 days');
-      expect(card('dp049x7'), findsOneWidget);
-      expect(card('dp049x15'), findsNothing);
-      // Already at the shortest option.
-      expect(
-          tester
-              .widget<IconButton>(find.byKey(const ValueKey('days-minus')))
-              .onPressed,
-          isNull);
+      String daysText() =>
+          tester.widget<Text>(find.byKey(const ValueKey('days-value'))).data!;
+      expect(daysText(), '7 days');
+      expect(card('dp049x7'), findsOneWidget); // the synced row itself
 
+      // +1 day: no synced 8-day row -> the server quote, after the debounce.
       await tester.tap(find.byKey(const ValueKey('days-plus')));
+      await tester.pump();
+      expect(daysText(), '8 days');
+      expect(
+          find.byKey(const ValueKey('daypass-custom-loading')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(find.byKey(const ValueKey('days-value'))).data,
-          '15 days');
-      expect(card('dp049x15'), findsOneWidget);
-      expect(find.text('7.35 GB over 15 days'), findsOneWidget);
-      // The stepper itself shows the total GB and the price.
-      final selectedPrice = tester
-          .widget<Text>(find.byKey(const ValueKey('plans-selected-price')))
-          .data!;
-      expect(selectedPrice, isNotEmpty);
+      expect(api.calls.single, (productId: 'dp049x7', days: 8));
+      expect(find.text('3.92 GB total over 8 days'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('daypass-custom-price')), findsOneWidget);
       expect(
           tester.widget<Text>(find.byKey(const ValueKey('days-summary'))).data,
-          '7.35 GB total · $selectedPrice');
+          startsWith('3.92 GB total · '));
 
-      // 1 GB/day only comes in 7 days.
-      await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('perday-filter')),
-          matching: find.text('1 GB/day')));
+      // Typing 15 lands on the synced 15-day row (no quote needed).
+      await tester.tap(find.byKey(const ValueKey('days-value-edit')));
       await tester.pumpAndSettle();
-      expect(card('dp1x7'), findsOneWidget);
+      await tester.enterText(
+          find.byKey(const ValueKey('days-dialog-field')), '15');
+      await tester.tap(find.byKey(const ValueKey('days-dialog-ok')));
+      await tester.pumpAndSettle();
+      expect(daysText(), '15 days');
+      expect(card('dp049x15'), findsOneWidget);
+      expect(find.text('7.35 GB over 15 days'), findsOneWidget);
+      expect(api.calls, hasLength(1));
+    });
+
+    testWidgets('F06b: tapping + quickly asks the server once (debounced)',
+        (tester) async {
+      _tall(tester);
+      final api = _FakeDayPassApi();
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ], dayPassApi: api));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.byKey(const ValueKey('days-plus')));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(api.calls, [(productId: 'dp049x7', days: 12)]);
+    });
+
+    testWidgets(
+        "F06b: a refused quote shows the server's reason and Buy stays off",
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ],
+          dayPassApi: _FakeDayPassApi(
+              error: const ApiException(
+                  statusCode: 400,
+                  message: 'This package can only be bought for its own 7 '
+                      'days.'))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('days-plus')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('This package can only be bought for its own 7 days.'),
+          findsOneWidget);
+      final buy = tester.widget<PillButton>(find.ancestor(
+          of: find.text('Buy Now'), matching: find.byType(PillButton)));
+      expect(buy.onPressed, isNull);
+    });
+
+    testWidgets('F06b: Buy Now on a quoted day count carries the quote',
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('days-minus')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await buyNow(tester);
+      expect(find.byType(CheckoutReviewScreen), findsOneWidget);
       expect(
           tester
-              .widget<IconButton>(find.byKey(const ValueKey('days-plus')))
-              .onPressed,
-          isNull);
+              .widget<Text>(find.byKey(const ValueKey('checkout-plan-line')))
+              .data,
+          startsWith('2.94 GB total · 6 days'));
     });
     testWidgets(
         'F01: the recommended card fits 360 dp at text scale 1.3 with a '

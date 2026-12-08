@@ -23,12 +23,13 @@ class _ScriptedOrdersApi implements OrdersApi {
   int get callCount => _calls;
 
   @override
-  Future<Order> checkout({required String productId, String? discountCode}) =>
+  Future<Order> checkout(
+          {required String productId, String? discountCode, int? days}) =>
       throw UnimplementedError();
 
   @override
   Future<ShurjoPayCheckout> initiateShurjoPay(
-          {required String productId, String? discountCode}) =>
+          {required String productId, String? discountCode, int? days}) =>
       throw UnimplementedError();
 
   @override

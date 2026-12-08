@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/checkout/pending_purchase_provider.dart';
 import '../../../core/storage/secure_store_provider.dart';
 import '../../catalog/application/catalog_providers.dart';
+import '../../catalog/application/day_pass_providers.dart';
 import '../../checkout/presentation/checkout_review_screen.dart';
 import '../../support/application/support_providers.dart';
 import 'auth_state.dart';
@@ -30,12 +31,19 @@ Future<void> navigateAfterAuth(
       try {
         final product =
             await ref.read(catalogApiProvider).getProduct(pending.productId);
+        // FR-F06b: a custom-days Day Pass is priced again now -- never a
+        // stored price; if it can't be quoted, fall through to Home.
+        final days = pending.dayPassDays;
+        final dayPass = days == null
+            ? null
+            : await ref.read(dayPassApiProvider).quote(product.id, days);
         if (context.mounted) {
           context.go('/checkout/review',
               extra: CheckoutReviewArgs(
                 product: product,
                 countryName: pending.countryName,
                 initialDiscountCode: pending.discountCode,
+                dayPass: dayPass,
               ));
         }
         return;

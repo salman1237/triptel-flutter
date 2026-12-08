@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,10 @@ import '../../../core/widgets/widgets.dart';
 import '../../checkout/presentation/checkout_review_screen.dart';
 import '../../checkout/presentation/pre_checkout_gate.dart';
 import '../application/catalog_providers.dart';
+import '../../../core/money/money.dart';
+import '../../../core/network/api_exception.dart';
+import '../application/day_pass_providers.dart';
+import '../data/models/day_pass_quote.dart';
 import '../application/plan_shape.dart';
 import '../application/share_destination.dart';
 import '../data/models/country.dart';
@@ -56,6 +62,28 @@ class _DestinationPlansScreenState
   double? _perDay;
   int? _days;
 
+  /// FR-F06b: [_days] settled for 350 ms -- only then is a custom-days
+  /// quote requested, so tapping + ten times asks the server once.
+  int? _quotedDays;
+  Timer? _quoteDebounce;
+
+  @override
+  void dispose() {
+    _quoteDebounce?.cancel();
+    super.dispose();
+  }
+
+  void _setDays(int? d) {
+    _quoteDebounce?.cancel();
+    setState(() {
+      _days = d;
+      _selectedProductId = null;
+    });
+    _quoteDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) setState(() => _quotedDays = d);
+    });
+  }
+
   /// "Recommended for you" picks a product that may sit behind another
   /// shape, filter or day count: show exactly that card.
   void _selectRecommended(Product product) => setState(() {
@@ -66,6 +94,7 @@ class _DestinationPlansScreenState
         if (_shape == PlanShape.dayPass) {
           _perDay = dayPassPerDayGb(product);
           _days = product.validityDays;
+          _quotedDays = product.validityDays;
         }
       });
 
@@ -86,6 +115,7 @@ class _DestinationPlansScreenState
             sort: _sort,
             perDay: _perDay,
             days: _days,
+            quotedDays: _quotedDays,
             onShapeChanged: (shape) => setState(() {
               _shape = shape;
               _selectedProductId = null;
@@ -104,13 +134,11 @@ class _DestinationPlansScreenState
             onPerDay: (v) => setState(() {
               _perDay = v;
               _days = null;
+              _quotedDays = null;
               _selectedProductId = null;
             }),
-            onDays: (d) => setState(() {
-              _days = d;
-              _selectedProductId = null;
-            }),
-            onBuy: (product) => runPreCheckoutCompatibilityGate(
+            onDays: _setDays,
+            onBuy: (product, dayPass) => runPreCheckoutCompatibilityGate(
               context,
               ref,
               onContinue: () => context.push(
@@ -119,6 +147,7 @@ class _DestinationPlansScreenState
                   product: product,
                   countryName: value.country.nameEn,
                   flagUrl: value.country.flagUrl,
+                  dayPass: dayPass,
                 ),
               ),
             ),
@@ -148,6 +177,7 @@ class _Body extends ConsumerWidget {
     required this.sort,
     required this.perDay,
     required this.days,
+    required this.quotedDays,
     required this.onShapeChanged,
     required this.onProductSelected,
     required this.onRecommended,
@@ -167,6 +197,7 @@ class _Body extends ConsumerWidget {
   final PlanSort sort;
   final double? perDay;
   final int? days;
+  final int? quotedDays;
   final ValueChanged<PlanShape> onShapeChanged;
   final ValueChanged<String> onProductSelected;
   final ValueChanged<Product> onRecommended;
@@ -175,7 +206,7 @@ class _Body extends ConsumerWidget {
   final ValueChanged<PlanSort> onSort;
   final ValueChanged<double> onPerDay;
   final ValueChanged<int> onDays;
-  final ValueChanged<Product> onBuy;
+  final void Function(Product product, DayPassQuote? dayPass) onBuy;
 
   static const _shapeLabels = {
     PlanShape.fixed: 'Data',
@@ -197,15 +228,21 @@ class _Body extends ConsumerWidget {
 
     final rate = ref.watch(selectedCurrencyRateProvider).valueOrNull;
     final code = ref.watch(currencyPreferenceProvider).valueOrNull;
-    String price(Product p) => (rate == null || code == null)
+    String money(Money m) => (rate == null || code == null)
         ? ''
-        : formatMoney(p.retailPrice, currencyCode: code, rateToBase: rate);
+        : formatMoney(m, currencyCode: code, rateToBase: rate);
+    String price(Product p) => money(p.retailPrice);
 
     // Shape-specific narrowing (F05 / F06).
     final shapePlans = plansInOrder(active, effectiveShape);
     Widget? controls;
     Widget Function(Product? selected)? dayPassControls;
     List<Product> plans;
+    // FR-F06b: a Day Pass for days no synced row has -- priced by the
+    // server's quote for the cheapest row of that GB/day.
+    Product? customBase;
+    int? customDays;
+    AsyncValue<DayPassQuote>? customQuote;
     switch (effectiveShape) {
       case PlanShape.fixed:
         final sizes = fixedDataSizes(shapePlans);
@@ -227,16 +264,47 @@ class _Body extends ConsumerWidget {
       case PlanShape.dayPass:
         final perDayOpts = dayPassPerDayOptions(shapePlans);
         final pd = perDayOpts.contains(perDay) ? perDay! : perDayOpts.first;
-        final dayOpts = dayPassDayOptions(shapePlans, pd);
-        final d = dayOpts.contains(days) ? days! : dayOpts.first;
+        final skuDays = dayPassDayOptions(shapePlans, pd);
+        final wanted = days;
+        final d = wanted != null &&
+                wanted >= dayPassMinDays &&
+                wanted <= dayPassMaxDays
+            ? wanted
+            : skuDays.first;
         plans = dayPassMatches(shapePlans, pd, d);
+        if (plans.isEmpty) {
+          final rows = [
+            for (final p in shapePlans)
+              if (dayPassPerDayGb(p) == pd) p,
+          ]..sort((a, b) =>
+              a.retailPrice.eurCents.compareTo(b.retailPrice.eurCents));
+          customBase = rows.first;
+          customDays = d;
+          // Asked only once the stepper has settled on this day count.
+          customQuote = quotedDays == d
+              ? ref.watch(
+                  dayPassQuoteProvider((productId: customBase.id, days: d)))
+              : const AsyncLoading<DayPassQuote>();
+        }
+        final quote = customQuote;
         dayPassControls = (Product? selected) => _DayPassControls(
               perDayOptions: perDayOpts,
               perDay: pd,
-              dayOptions: dayOpts,
               days: d,
-              selected: selected,
-              priceOf: price,
+              summary: selected != null
+                  ? [
+                      dayPassTotalGbLabel(selected),
+                      if (price(selected).isNotEmpty) price(selected),
+                    ].join(' · ')
+                  : switch (quote) {
+                      AsyncData(:final value) => [
+                          dayPassTotalGbLabelOf(value.totalDataGb),
+                          if (money(value.retailPrice).isNotEmpty)
+                            money(value.retailPrice),
+                        ].join(' · '),
+                      AsyncError() => perDayLabel(pd),
+                      _ => 'Pricing ${perDayLabel(pd)} for $d days…',
+                    },
               onPerDay: onPerDay,
               onDays: onDays,
             );
@@ -280,6 +348,11 @@ class _Body extends ConsumerWidget {
                             Text(price(selected),
                                 key: const ValueKey('plans-selected-price'),
                                 style: AppTypography.headline(
+                                    color: AppColors.primary))
+                          else if (customQuote case AsyncData(:final value))
+                            Text(money(value.retailPrice),
+                                key: const ValueKey('plans-selected-price'),
+                                style: AppTypography.headline(
                                     color: AppColors.primary)),
                         ],
                       ),
@@ -318,7 +391,14 @@ class _Body extends ConsumerWidget {
                       controls,
                     ],
                     const SizedBox(height: 16),
-                    if (plans.isEmpty)
+                    if (customBase != null)
+                      _CustomDayPassCard(
+                        quote: customQuote!,
+                        perDayGb: dayPassPerDayGb(customBase),
+                        days: customDays!,
+                        money: money,
+                      )
+                    else if (plans.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(AppSpacing.gutter),
                         child: EmptyState(
@@ -337,11 +417,15 @@ class _Body extends ConsumerWidget {
                         countryName: country.nameEn,
                         onSelected: onProductSelected,
                       ),
-                    if (selected != null)
+                    if (selected != null || customBase != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                             AppSpacing.gutter, 20, AppSpacing.gutter, 24),
-                        child: _InfoRows(product: selected, country: country),
+                        child: _InfoRows(
+                          product: selected ?? customBase!,
+                          country: country,
+                          validityDays: customDays,
+                        ),
                       ),
                   ],
                 ),
@@ -350,9 +434,20 @@ class _Body extends ConsumerWidget {
           ),
         ),
         StickyTotalBar(
-          totalText: selected == null ? 'No plan selected' : price(selected),
+          totalText: selected != null
+              ? price(selected)
+              : switch (customQuote) {
+                  AsyncData(:final value) => money(value.retailPrice),
+                  AsyncLoading() => 'Pricing…',
+                  _ => 'No plan selected',
+                },
           ctaLabel: 'Buy Now',
-          onPressed: selected == null ? null : () => onBuy(selected),
+          onPressed: selected != null
+              ? () => onBuy(selected, null)
+              : switch (customQuote) {
+                  AsyncData(:final value) => () => onBuy(customBase!, value),
+                  _ => null,
+                },
         ),
       ],
     );
@@ -676,30 +771,35 @@ class _DayPassControls extends StatelessWidget {
   const _DayPassControls({
     required this.perDayOptions,
     required this.perDay,
-    required this.dayOptions,
     required this.days,
-    required this.selected,
-    required this.priceOf,
+    required this.summary,
     required this.onPerDay,
     required this.onDays,
   });
 
   final List<double> perDayOptions;
   final double perDay;
-  final List<int> dayOptions;
   final int days;
 
-  /// The plan the stepper currently lands on (its total GB and price).
-  final Product? selected;
-  final String Function(Product) priceOf;
+  /// The line under the day count: what this many days buys (total GB and
+  /// price, from the row or the server's quote) -- never computed here.
+  final String summary;
   final ValueChanged<double> onPerDay;
   final ValueChanged<int> onDays;
 
+  /// FR-F06b: type a day count instead of tapping + many times.
+  Future<void> _enterDays(BuildContext context) async {
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (context) => _DaysDialog(initial: days),
+    );
+    if (picked != null && picked != days) onDays(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final i = dayOptions.indexOf(days);
-    final canMinus = i > 0;
-    final canPlus = i < dayOptions.length - 1;
+    final canMinus = days > dayPassMinDays;
+    final canPlus = days < dayPassMaxDays;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -727,35 +827,38 @@ class _DayPassControls extends StatelessWidget {
                 IconButton.filledTonal(
                   key: const ValueKey('days-minus'),
                   tooltip: 'Fewer days',
-                  onPressed: canMinus ? () => onDays(dayOptions[i - 1]) : null,
+                  onPressed: canMinus ? () => onDays(days - 1) : null,
                   icon: const Icon(Icons.remove),
                 ),
                 Expanded(
-                  child: Column(
-                    children: [
-                      Text('$days days',
-                          key: const ValueKey('days-value'),
-                          style: AppTypography.headline()),
-                      Text(
-                        key: const ValueKey('days-summary'),
-                        [
-                          if (selected != null) ...[
-                            dayPassTotalGbLabel(selected!),
-                            if (priceOf(selected!).isNotEmpty)
-                              priceOf(selected!),
-                          ] else
-                            perDayLabel(perDay),
-                        ].join(' · '),
-                        textAlign: TextAlign.center,
-                        style: AppTypography.caption(color: AppColors.inkMuted),
+                  child: Semantics(
+                    button: true,
+                    label: '$days days. Tap to type a number of days',
+                    child: InkWell(
+                      key: const ValueKey('days-value-edit'),
+                      borderRadius: BorderRadius.circular(AppRadius.smallTag),
+                      onTap: () => _enterDays(context),
+                      child: Column(
+                        children: [
+                          Text('$days days',
+                              key: const ValueKey('days-value'),
+                              style: AppTypography.headline()),
+                          Text(
+                            key: const ValueKey('days-summary'),
+                            summary,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 IconButton.filledTonal(
                   key: const ValueKey('days-plus'),
                   tooltip: 'More days',
-                  onPressed: canPlus ? () => onDays(dayOptions[i + 1]) : null,
+                  onPressed: canPlus ? () => onDays(days + 1) : null,
                   icon: const Icon(Icons.add),
                 ),
               ],
@@ -763,6 +866,139 @@ class _DayPassControls extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// FR-F06b: "How many days?" -- owns its controller, so it lives exactly
+/// as long as the dialog (closing animation included).
+class _DaysDialog extends StatefulWidget {
+  const _DaysDialog({required this.initial});
+
+  final int initial;
+
+  @override
+  State<_DaysDialog> createState() => _DaysDialogState();
+}
+
+class _DaysDialogState extends State<_DaysDialog> {
+  late final _controller = TextEditingController(text: '${widget.initial}');
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const ValueKey('days-dialog'),
+      title: const Text('How many days?'),
+      content: TextField(
+        key: const ValueKey('days-dialog-field'),
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+            helperText: 'Between $dayPassMinDays and $dayPassMaxDays'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const ValueKey('days-dialog-ok'),
+          onPressed: () {
+            final n = int.tryParse(_controller.text.trim());
+            if (n == null || n < dayPassMinDays || n > dayPassMaxDays) {
+              return; // stays open; the helper says the range
+            }
+            Navigator.of(context).pop(n);
+          },
+          child: const Text('OK'),
+        ),
+      ],
+    );
+  }
+}
+
+/// FR-F06b: the plan card for a Day Pass at a day count no synced row has.
+/// Everything on it is the server's quote; while it loads it says so, and
+/// a refusal shows the server's own reason (e.g. a supplier that only
+/// sells its listed days) with Buy disabled.
+class _CustomDayPassCard extends StatelessWidget {
+  const _CustomDayPassCard({
+    required this.quote,
+    required this.perDayGb,
+    required this.days,
+    required this.money,
+  });
+
+  final AsyncValue<DayPassQuote> quote;
+  final double perDayGb;
+  final int days;
+  final String Function(Money) money;
+
+  @override
+  Widget build(BuildContext context) {
+    final onCard = AppColors.surface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+      child: Container(
+        key: const ValueKey('daypass-custom-card'),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          boxShadow: const [appCardShadow],
+        ),
+        child: switch (quote) {
+          AsyncData(:final value) => Column(
+              children: [
+                Text(perDayLabel(perDayGb),
+                    style: AppTypography.title(color: onCard)),
+                const SizedBox(height: 4),
+                Text('$days days', style: AppTypography.body(color: onCard)),
+                Text(
+                  '${dayPassTotalGbLabelOf(value.totalDataGb)} over $days days',
+                  key: const ValueKey('daypass-custom-total'),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption(
+                      color: onCard.withValues(alpha: 0.85)),
+                ),
+                const SizedBox(height: 10),
+                Text(money(value.retailPrice),
+                    key: const ValueKey('daypass-custom-price'),
+                    style: AppTypography.headline(color: onCard)),
+              ],
+            ),
+          AsyncError(:final error) => Text(
+              key: const ValueKey('daypass-custom-error'),
+              error is ApiException
+                  ? error.message
+                  : "We couldn't price $days days right now.",
+              textAlign: TextAlign.center,
+              style: AppTypography.body(color: onCard),
+            ),
+          _ => Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child:
+                      CircularProgressIndicator(strokeWidth: 2, color: onCard),
+                ),
+                const SizedBox(width: 10),
+                Text('Pricing $days days…',
+                    key: const ValueKey('daypass-custom-loading'),
+                    style: AppTypography.body(color: onCard)),
+              ],
+            ),
+        },
+      ),
     );
   }
 }
@@ -965,10 +1201,14 @@ class _PlanCard extends StatelessWidget {
 }
 
 class _InfoRows extends StatelessWidget {
-  const _InfoRows({required this.product, required this.country});
+  const _InfoRows(
+      {required this.product, required this.country, this.validityDays});
 
   final Product product;
   final Country country;
+
+  /// FR-F06b: the custom day count bought (the row's own when null).
+  final int? validityDays;
 
   @override
   Widget build(BuildContext context) {
@@ -992,7 +1232,7 @@ class _InfoRows extends StatelessWidget {
           icon: Icons.event_available_outlined,
           accent: AppColors.sky,
           title: 'Validity',
-          subtitle: '${product.validityDays} days',
+          subtitle: '${validityDays ?? product.validityDays} days',
           showChevron: false,
         ),
         IconTileRow(

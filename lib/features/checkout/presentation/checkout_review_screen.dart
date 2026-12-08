@@ -14,6 +14,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_state.dart';
 import '../../catalog/application/plan_shape.dart';
+import '../../catalog/data/models/day_pass_quote.dart';
 import '../../catalog/data/models/product.dart';
 import '../../wallet/application/wallet_balance.dart';
 import '../../wallet/application/wallet_providers.dart';
@@ -37,10 +38,17 @@ class CheckoutReviewArgs {
     required this.countryName,
     this.initialDiscountCode,
     this.flagUrl,
+    this.dayPass,
   });
 
   final Product product;
   final String countryName;
+
+  /// FR-F06b: a Day Pass bought for a custom number of days -- the
+  /// server's quote for [product] (price, total GB). Checkout sends its
+  /// `days`; the server re-prices to the same figure. Null = the row as
+  /// listed.
+  final DayPassQuote? dayPass;
 
   /// FR-R08's product card flag; null (globe) on a resumed purchase, which
   /// only persists the product id.
@@ -121,7 +129,8 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
 
   CheckoutBreakdown get _breakdown {
     final discount = _discount;
-    final subtotal = widget.args.product.retailPrice;
+    final subtotal =
+        widget.args.dayPass?.retailPrice ?? widget.args.product.retailPrice;
     return CheckoutBreakdown(
       subtotal: subtotal,
       discount: discount != null
@@ -157,6 +166,7 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
           productId: widget.args.product.id,
           countryName: widget.args.countryName,
           discountCode: _discount?.code,
+          dayPassDays: widget.args.dayPass?.days,
         ));
     if (!mounted) return;
     context.push('/login');
@@ -307,6 +317,7 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
       final order = await api.checkout(
         productId: widget.args.product.id,
         discountCode: discount != null && discount.valid ? discount.code : null,
+        days: widget.args.dayPass?.days,
       );
       if (!mounted) return;
       // The wallet was just charged: the cached balance is stale now.
@@ -341,6 +352,7 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
             productId: widget.args.product.id,
             discountCode:
                 discount != null && discount.valid ? discount.code : null,
+            days: widget.args.dayPass?.days,
           );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -451,13 +463,29 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(product.titleEn,
+                                // FR-F06b: the listed row's own title
+                                // ("... 7Days") would contradict a custom
+                                // day count.
+                                Text(
+                                    key: const ValueKey('checkout-plan-title'),
+                                    widget.args.dayPass == null
+                                        ? product.titleEn
+                                        : '${widget.args.countryName} Day Pass',
                                     style: AppTypography.label()),
                                 const SizedBox(height: 2),
                                 Text(
-                                  "${planDataLabel(product)} · "
-                                  "${product.validityDays} days · "
-                                  "${planCoverageLabel(product)}",
+                                  key: const ValueKey('checkout-plan-line'),
+                                  // FR-F06b: a custom-days Day Pass shows what
+                                  // is actually bought (the quote's totals).
+                                  switch (widget.args.dayPass) {
+                                    final q? =>
+                                      "${dayPassTotalGbLabelOf(q.totalDataGb)} · "
+                                          "${q.days} days · "
+                                          "${planCoverageLabel(product)}",
+                                    null => "${planDataLabel(product)} · "
+                                        "${product.validityDays} days · "
+                                        "${planCoverageLabel(product)}",
+                                  },
                                   style: AppTypography.caption(
                                       color: AppColors.inkMuted),
                                 ),
