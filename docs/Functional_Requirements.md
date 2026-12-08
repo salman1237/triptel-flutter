@@ -682,9 +682,9 @@ Page refs (pNN) are screenbook pages. Build in this order:
   (by `ai_enabled`), subject, "With Triptel AI" / "With Support", date, status
   chip.
 - **FR-R23 FAQs (p21).** Searchable accordion with category chips over the
-  staff-authored `FaqArticle` set. **Blocked:** that table is only exposed at
-  admin-only `GET /admin/faq`; needs a public read endpoint (active articles:
-  id, title, body, tags) in `D:\eSim\backend` first.
+  staff-authored `FaqArticle` set, from the public `GET /support/faq`
+  (backend FR-M04, unblocked 2026-12-08). The chips come from tags, because
+  the API has no categories.
 
 **Out of scope for Q (not in the API, would be fabricated):** p33 support
 language picker (the AI already replies in the customer's language; app
@@ -708,7 +708,8 @@ backend has no field, build the honest part and mark the rest `blocked`.
   turns deep (primary background, light text) so it stands apart.
 - **FR-F03 Destination photo header.** Replace the purple top section with a
   photo of the destination, falling back to the purple section when there is
-  none. *Blocked:* `CountryResponse` has no image field.
+  none. Uses `CountryResponse.image_url` (backend FR-M01, unblocked
+  2026-12-08).
 - **FR-F04 Pinned top actions.** The destination screen's Share and currency
   switcher stay fixed at the top while the page scrolls.
 - **FR-F05 Fixed Data filter & sort.** For Fixed Data packages: data (GB) and
@@ -743,9 +744,8 @@ backend has no field, build the honest part and mark the rest `blocked`.
   Triptel logo disc kept. Still error correction H with the full payload, so
   no data is lost (Rules: QR).
 - **FR-F15 KYC upload preview & document type.** Thumbnails of the chosen
-  front and back photos, with replace and remove. *Document-type choice
-  (Passport, NID, Driving License, Birth Certificate, Other) is blocked:*
-  `POST /kyc/submit` only takes `nid_number` + files.
+  front and back photos, with replace and remove. The document-type choice
+  shipped as **FR-F15b** once backend FR-M03 added `document_type`.
 - **FR-F16 Floating navbar.** A modern floating, rounded bottom navbar with
   an animated selected-tab indicator.
 - **FR-F06b Day Pass for any number of days.** Unblocked by backend FR-M02.

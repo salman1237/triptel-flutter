@@ -1,6 +1,32 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-08 — Backend-unblocked round: R23, F03, F15b (+ offline auth)
+- **Offline at launch is not "signed out".** `/auth/me` failing (no
+  network) leaves auth in an error state.
+  - Reading `.value` there crashed (seen live on the Support tab: a red
+    screen). Every build-time read now uses `valueOrNull`, including the
+    app-wide suspended bridge.
+  - Account shows "We couldn't reach Triptel" with Retry instead of Sign in.
+  - The chat opener retries auth once. If it still fails, it says so; it
+    never opens a guest chat for a customer with a stored session, which
+    would create an unlinked ticket.
+- **FAQ (R23).**
+  - The chips are built from tags, because the API has no categories.
+  - Search runs on the device using the backend's exact rules: its test
+    assertions are ported verbatim.
+  - The fixture is the backend test's articles, since beta has none yet;
+    beta's real `[]` is tested too.
+  - autoDispose plus pull-to-refresh, so new articles show without a restart.
+- **Photo header (F03).** A night scrim of at least 0.5 through the toolbar
+  band keeps white Back/Share at 3:1 or better over bright photos. The
+  reviewer measured the first cut at 1.6–2.0:1 over snow.
+- **KYC type (F15b).**
+  - A Wrap of ChoiceChips: five long labels don't fit the shared horizontal
+    FilterChips row.
+  - The form starts on the last submitted type, so a rejected passport is
+    never resubmitted labelled as NID.
+
 ## 2026-12-08 — FR-F14 rounded QR, proved by a real decoder (zxing2, dev-only)
 - **Look.** Circle modules in `night` and circle eyes in `primaryDeep`, on
   white. Error correction stays H and the 22 % disc is unchanged

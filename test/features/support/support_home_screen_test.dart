@@ -363,6 +363,21 @@ void main() {
         findsNothing);
   });
 
+  testWidgets(
+      'auth failed at launch: Chat with Support retries auth, then says it '
+      "couldn't reach Triptel -- never a guest chat for a stored session",
+      (tester) async {
+    await tester.pumpWidget(_app(null));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('support-chat-button')));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            "We couldn't reach Triptel. Check your connection and try again."),
+        findsOneWidget);
+    expect(find.textContaining('guest'), findsNothing);
+  });
+
   testWidgets('FR-R23: the FAQs tile opens the FAQ screen', (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated()));
     await tester.pumpAndSettle();

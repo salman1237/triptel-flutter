@@ -37,7 +37,7 @@ class TrackingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusAsync = ref.watch(publicEsimStatusProvider(token));
-    final settings = ref.watch(bootstrapProvider).value?.settings;
+    final settings = ref.watch(bootstrapProvider).valueOrNull?.settings;
 
     return TriptelScaffold(
       key: const ValueKey('tracking-screen'),

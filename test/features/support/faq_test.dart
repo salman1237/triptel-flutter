@@ -14,9 +14,10 @@ import 'package:triptel/features/support/data/faq_api.dart';
 import 'package:triptel/features/support/data/models/faq_article.dart';
 import 'package:triptel/features/support/presentation/faq_screen.dart';
 
-/// `test/fixtures/support_faq.json` follows the backend's tested contract
-/// (backend/tests/test_support_faq_public.py, API.md section 12): beta
-/// itself has no FAQ articles yet and answers `[]` (also covered below).
+/// `test/fixtures/support_faq.json` is the backend's own test data,
+/// verbatim, as the endpoint returns it (active only, by title):
+/// backend/tests/test_support_faq_public.py, API.md section 12. Beta itself
+/// has no FAQ articles yet and answers `[]` (also covered below).
 List<FaqArticle> _fixture() => [
       for (final j in jsonDecode(
           File('test/fixtures/support_faq.json').readAsStringSync()) as List)
@@ -68,10 +69,9 @@ void main() {
   group('model + API', () {
     test('parses the fixture: tags split and trimmed, [] when none', () {
       final a = _fixture();
-      expect(a, hasLength(3));
-      expect(a.first.title, 'Installing your eSIM');
-      expect(a.first.tags, ['install', 'qr']);
-      expect(a.last.tags, isEmpty);
+      expect(a.map((x) => x.title),
+          ['Activation problems', 'Data roaming', 'Installing your eSIM']);
+      expect(a.last.tags, ['install', 'qr']);
     });
 
     test('GET /support/faq, no auth needed, parses the list', () async {
@@ -82,7 +82,7 @@ void main() {
       expect(adapter.seen!.path, '/support/faq');
       expect(adapter.seen!.method, 'GET');
       expect(adapter.seen!.headers.containsKey('Authorization'), isFalse);
-      expect(list.map((a) => a.title), contains('Can I get a refund?'));
+      expect(list.map((a) => a.title), contains('Data roaming'));
     });
 
     test("beta's real answer today: [] parses to an empty list", () async {
@@ -98,22 +98,27 @@ void main() {
     });
   });
 
-  group('filters', () {
-    test('chips come from tags, most used first', () {
-      expect(faqTagChips(_fixture()), ['install', 'qr', 'validity']);
+  group("filters (the backend test's own assertions, on the device)", () {
+    List<String> titles({String q = '', String? tag}) =>
+        [for (final a in filterFaq(_fixture(), query: q, tag: tag)) a.title];
+
+    test('q matches title, body or tag, case-insensitively', () {
+      expect(titles(q: 'INSTALLING'), ['Installing your eSIM']); // title
+      expect(titles(q: 'restart'), ['Activation problems']); // body
+      expect(titles(q: 'activation'), ['Activation problems']); // title+tag
+      expect(titles(q: 'qr'), ['Installing your eSIM']); // tag
+      expect(titles(q: 'nothing-matches'), isEmpty);
     });
 
-    test('search matches title, body or tag, case-insensitive', () {
-      expect(filterFaq(_fixture(), query: 'REFUND').single.title,
-          'Can I get a refund?');
-      expect(filterFaq(_fixture(), query: 'scan').single.title,
-          'Installing your eSIM');
-      expect(filterFaq(_fixture(), query: 'valid'), hasLength(1));
+    test('tag matches one whole tag, case-insensitively', () {
+      expect(titles(tag: 'data'), ['Activation problems']); // not data-roaming
+      expect(titles(tag: 'DATA-ROAMING'), ['Data roaming']);
+      expect(titles(tag: 'qr'), ['Installing your eSIM']);
     });
 
-    test('a tag matches one whole tag only', () {
-      expect(filterFaq(_fixture(), tag: 'install'), hasLength(2));
-      expect(filterFaq(_fixture(), tag: 'inst'), isEmpty);
+    test('chips come from the tags (most used first, then A-Z)', () {
+      expect(faqTagChips(_fixture()),
+          ['activation', 'Data', 'data-roaming', 'install', 'qr']);
     });
   });
 
@@ -132,10 +137,10 @@ void main() {
       // Tag chip narrows the list.
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('faq-tags')),
-          matching: find.text('validity')));
+          matching: find.text('data-roaming')));
       await tester.pumpAndSettle();
-      expect(find.text('When does my plan start?'), findsOneWidget);
-      expect(find.text('Can I get a refund?'), findsNothing);
+      expect(find.text('Data roaming'), findsOneWidget);
+      expect(find.text('Activation problems'), findsNothing);
 
       // Back to All, then search.
       await tester.tap(find.descendant(
@@ -146,9 +151,9 @@ void main() {
           find.descendant(
               of: find.byKey(const ValueKey('faq-search')),
               matching: find.byType(TextField)),
-          'refund');
+          'restart');
       await tester.pumpAndSettle();
-      expect(find.text('Can I get a refund?'), findsOneWidget);
+      expect(find.text('Activation problems'), findsOneWidget);
       expect(find.text('Installing your eSIM'), findsNothing);
 
       await tester.enterText(
@@ -167,6 +172,17 @@ void main() {
       expect(find.byKey(const ValueKey('faq-empty')), findsOneWidget);
       expect(find.text('Chat with Support'), findsOneWidget);
       expect(find.byType(ExpansionTile), findsNothing);
+    });
+
+    testWidgets('pull to refresh on the empty state asks again',
+        (tester) async {
+      final api = _FakeFaqApi(const <FaqArticle>[]);
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await tester.fling(
+          find.byKey(const ValueKey('faq-empty')), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(api.calls, 2);
     });
 
     testWidgets('a load error shows a working retry', (tester) async {

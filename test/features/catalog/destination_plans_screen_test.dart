@@ -724,6 +724,25 @@ void main() {
       expect(find.byKey(const ValueKey('plans-hero-gradient')), findsOneWidget);
     });
 
+    testWidgets(
+        'the scrim keeps >= 0.5 night through the toolbar band, so white '
+        'Back/Share stay >= 3:1 over a bright photo', (tester) async {
+      _tall(tester);
+      await tester
+          .pumpWidget(_app([_fixed(gb: 1, days: 7)], country: withPhoto));
+      await tester.pumpAndSettle();
+      final scrim = tester
+          .widget<DecoratedBox>(find.byKey(const ValueKey('plans-hero-scrim')));
+      final g = (scrim.decoration as BoxDecoration).gradient! as LinearGradient;
+      for (var i = 0; i < g.colors.length; i++) {
+        if (g.stops![i] <= 0.35) {
+          expect(g.colors[i].a, greaterThanOrEqualTo(0.5),
+              reason: 'stop ${g.stops![i]}');
+        }
+      }
+      expect(g.stops, contains(0.35));
+    });
+
     testWidgets('no photo: the purple header, no image request',
         (tester) async {
       _tall(tester);

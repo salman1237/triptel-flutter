@@ -13,7 +13,7 @@ class SuspendedScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(bootstrapProvider).value?.settings;
+    final settings = ref.watch(bootstrapProvider).valueOrNull?.settings;
 
     return Scaffold(
       key: const ValueKey('suspended-screen'),

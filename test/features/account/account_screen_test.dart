@@ -88,7 +88,7 @@ class _FakeKycApi implements KycApi {
 }
 
 Widget _testApp(
-  AuthState state, {
+  AuthState? state, {
   List<Wallet> wallets = const [
     Wallet(walletType: 'DEFAULT', balance: Money(1000), isFrozen: false),
     Wallet(walletType: 'REWARD', balance: Money(200), isFrozen: false),
@@ -192,10 +192,13 @@ Widget _testApp(
 
 class _FixedAuthNotifier extends AuthNotifier {
   _FixedAuthNotifier(this._state);
-  final AuthState _state;
+  final AuthState? _state;
 
+  /// Null = `/auth/me` fails, like the network being down at launch.
   @override
-  Future<AuthState> build() async => _state;
+  Future<AuthState> build() async =>
+      _state ??
+      (throw const ApiException(statusCode: null, message: 'offline'));
 }
 
 const _tokenNeedsChange = AuthToken(
@@ -545,5 +548,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('account-adapter-usb-row')), findsNothing);
+  });
+
+  testWidgets(
+      'auth failed at launch (offline): a retry, not "Sign in", never a '
+      'crash', (tester) async {
+    await tester.pumpWidget(_testApp(null));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('account-auth-error')), findsOneWidget);
+    expect(find.text("We couldn't reach Triptel."), findsOneWidget);
+    expect(find.text('Sign in'), findsNothing);
   });
 }

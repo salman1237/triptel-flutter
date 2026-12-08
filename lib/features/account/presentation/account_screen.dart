@@ -31,39 +31,51 @@ class AccountScreen extends ConsumerWidget {
 
     return TriptelScaffold(
       key: const ValueKey('account-tab'),
-      body: switch (auth.valueOrNull) {
-        AuthAuthenticated(token: final token) => _AuthedBody(token: token),
-        _ => Padding(
-            padding: const EdgeInsets.all(AppSpacing.gutter),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: AppSpacing.gutter),
-                const Align(
-                  alignment: Alignment.centerRight,
-                  child: LanguagePillSwitcher(),
+      // An auth error (offline at launch) offers a retry, not "Sign in":
+      // the stored session may be fine once the network is back.
+      body: auth.hasError && !auth.hasValue
+          ? Padding(
+              padding: const EdgeInsets.only(top: 80),
+              child: ErrorState(
+                key: const ValueKey('account-auth-error'),
+                message: "We couldn't reach Triptel.",
+                onRetry: () => ref.invalidate(authNotifierProvider),
+              ),
+            )
+          : switch (auth.valueOrNull) {
+              AuthAuthenticated(token: final token) =>
+                _AuthedBody(token: token),
+              _ => Padding(
+                  padding: const EdgeInsets.all(AppSpacing.gutter),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.gutter),
+                      const Align(
+                        alignment: Alignment.centerRight,
+                        child: LanguagePillSwitcher(),
+                      ),
+                      const SizedBox(height: 16),
+                      const EmptyState(
+                        icon: Icons.person_outline,
+                        message: 'Sign in to manage your account, wallet, and '
+                            'eSIMs.',
+                      ),
+                      const SizedBox(height: 16),
+                      PillButton(
+                        label: 'Create account',
+                        onPressed: () => context.push('/register'),
+                      ),
+                      const SizedBox(height: 12),
+                      PillButton(
+                        label: 'Sign in',
+                        variant: PillButtonVariant.secondary,
+                        onPressed: () => context.push('/login'),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 16),
-                const EmptyState(
-                  icon: Icons.person_outline,
-                  message: 'Sign in to manage your account, wallet, and '
-                      'eSIMs.',
-                ),
-                const SizedBox(height: 16),
-                PillButton(
-                  label: 'Create account',
-                  onPressed: () => context.push('/register'),
-                ),
-                const SizedBox(height: 12),
-                PillButton(
-                  label: 'Sign in',
-                  variant: PillButtonVariant.secondary,
-                  onPressed: () => context.push('/login'),
-                ),
-              ],
-            ),
-          ),
-      },
+            },
     );
   }
 }

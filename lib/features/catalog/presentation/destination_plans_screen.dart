@@ -452,16 +452,20 @@ class _HeroBackground extends StatelessWidget {
             placeholder: (_, __) => const SizedBox.shrink(),
           ),
           DecoratedBox(
+            key: const ValueKey('plans-hero-scrim'),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
+                // >= 0.5 night through the toolbar band (top ~35%): white
+                // Back/Share keep >= 3:1 even over snow or sky (WCAG 1.4.11).
                 colors: [
-                  AppColors.night.withValues(alpha: 0.55),
+                  AppColors.night.withValues(alpha: 0.6),
+                  AppColors.night.withValues(alpha: 0.5),
                   AppColors.night.withValues(alpha: 0.05),
                   AppColors.night.withValues(alpha: 0.45),
                 ],
-                stops: const [0, 0.45, 1],
+                stops: const [0, 0.35, 0.6, 1],
               ),
             ),
           ),

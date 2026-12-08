@@ -39,7 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    final bootstrap = ref.read(bootstrapProvider).value;
+    final bootstrap = ref.read(bootstrapProvider).valueOrNull;
     final serverClientId = bootstrap?.settings.googleClientId;
     if (serverClientId == null) {
       setState(() => _error = 'Google sign-in is not configured yet.');
@@ -106,7 +106,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final hasGoogleClientId =
-        ref.watch(bootstrapProvider).value?.settings.googleClientId != null;
+        ref.watch(bootstrapProvider).valueOrNull?.settings.googleClientId !=
+            null;
 
     return AuthLayout(
       key: const ValueKey('login-screen'),

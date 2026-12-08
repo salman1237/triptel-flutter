@@ -57,18 +57,34 @@ class _FaqScreenState extends ConsumerState<FaqScreen> {
     );
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(faqProvider);
+    try {
+      await ref.read(faqProvider.future);
+    } catch (_) {
+      // The screen shows the ErrorState.
+    }
+  }
+
   Widget _body(List<FaqArticle> all) {
     if (all.isEmpty) {
-      return Center(
-        child: Padding(
+      // Pull to refresh works here too: articles published while the
+      // screen is open show up.
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.gutter),
-          child: EmptyState(
-            key: const ValueKey('faq-empty'),
-            icon: Icons.help_outline_rounded,
-            message: 'No FAQs yet. Our team is happy to help in the chat.',
-            ctaLabel: 'Chat with Support',
-            onCtaPressed: () => openSupportChat(context, ref),
-          ),
+          children: [
+            const SizedBox(height: 80),
+            EmptyState(
+              key: const ValueKey('faq-empty'),
+              icon: Icons.help_outline_rounded,
+              message: 'No FAQs yet. Our team is happy to help in the chat.',
+              ctaLabel: 'Chat with Support',
+              onCtaPressed: () => openSupportChat(context, ref),
+            ),
+          ],
         ),
       );
     }
@@ -76,14 +92,7 @@ class _FaqScreenState extends ConsumerState<FaqScreen> {
     final tag = tags.contains(_tag) ? _tag : null;
     final shown = filterFaq(all, query: _query, tag: tag);
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(faqProvider);
-        try {
-          await ref.read(faqProvider.future);
-        } catch (_) {
-          // The screen shows the ErrorState.
-        }
-      },
+      onRefresh: _refresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter, 4, AppSpacing.gutter, AppSpacing.gutter),

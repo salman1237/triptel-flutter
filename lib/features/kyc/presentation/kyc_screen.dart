@@ -18,7 +18,8 @@ import '../data/models/kyc_status.dart';
 ///
 /// Not submitted: an intro -- "Verify your identity (KYC)", what it's for
 /// (withdrawals need it: backend `withdrawal_svc.eligibility`), the real
-/// FR-1003 steps (NID number, front photo, back photo optional, review --
+/// FR-1003 steps (ID type + number (FR-F15b), front photo, back photo
+/// optional, review --
 /// no selfie, the backend doesn't take one), "Start Verification".
 /// PENDING / APPROVED / REJECTED: a status view; PENDING and REJECTED can
 /// (re)submit, since resubmitting resets to PENDING server-side (API.md §11).
@@ -55,7 +56,10 @@ class _KycScreenState extends ConsumerState<KycScreen> {
           AsyncData(:final value)
               when value.submitted && value.status == 'APPROVED' =>
             _StatusView(status: value),
-          AsyncData() when _formOpen => _KycForm(
+          // FR-F15b: a resubmission starts on the type sent last time
+          // (e.g. a rejected passport), never silently back on NID.
+          AsyncData(:final value) when _formOpen => _KycForm(
+              initialType: value.documentType,
               onSubmitted: () => setState(() => _formOpen = false),
             ),
           AsyncData(:final value) when !value.submitted =>
@@ -78,7 +82,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 /// The real FR-1003 steps, in order.
 const kycSteps = [
   (icon: Icons.badge_outlined, label: 'Choose your ID and enter its number'),
-  (icon: Icons.photo_camera_outlined, label: 'Photo of the front of your NID'),
+  (icon: Icons.photo_camera_outlined, label: 'Photo of the front of your ID'),
   (icon: Icons.flip_outlined, label: 'Photo of the back (optional)'),
   (icon: Icons.fact_check_outlined, label: 'Review by our team'),
 ];
@@ -268,9 +272,12 @@ class _StatusView extends StatelessWidget {
 }
 
 class _KycForm extends ConsumerStatefulWidget {
-  const _KycForm({required this.onSubmitted});
+  const _KycForm({required this.onSubmitted, this.initialType});
 
   final VoidCallback onSubmitted;
+
+  /// FR-F15b: the type of the last submission, if any.
+  final KycDocumentType? initialType;
 
   @override
   ConsumerState<_KycForm> createState() => _KycFormState();
@@ -283,7 +290,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
   bool _submitting = false;
 
   /// FR-F15b: which document this is (sent as `document_type`).
-  KycDocumentType _type = KycDocumentType.nid;
+  late KycDocumentType _type = widget.initialType ?? KycDocumentType.nid;
 
   @override
   void dispose() {
@@ -304,7 +311,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
   Future<void> _submit() async {
     if (_nidController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Enter your ${_type.numberLabel}.')));
+          SnackBar(content: Text('Enter your ${_type.numberNoun}.')));
       return;
     }
     if (_frontPath == null) {

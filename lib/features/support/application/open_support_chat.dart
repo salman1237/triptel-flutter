@@ -32,7 +32,27 @@ Future<void> openSupportChat(BuildContext context, WidgetRef ref,
   if (ref.read(openingSupportChatProvider)) return;
   ref.read(openingSupportChatProvider.notifier).state = true;
   try {
-    final authState = ref.read(authNotifierProvider).valueOrNull;
+    // An auth error (offline at launch) is not "signed out": a stored
+    // session may be fine once the network is back. Try once more, and
+    // never send a signed-in customer down the guest path because of it.
+    var auth = ref.read(authNotifierProvider);
+    if (auth.hasError && !auth.hasValue) {
+      ref.invalidate(authNotifierProvider);
+      try {
+        await ref.read(authNotifierProvider.future);
+      } catch (_) {
+        // Handled below.
+      }
+      auth = ref.read(authNotifierProvider);
+    }
+    if (auth.hasError && !auth.hasValue) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              "We couldn't reach Triptel. Check your connection and try again.")));
+      return;
+    }
+    final authState = auth.valueOrNull;
     if (authState is! AuthAuthenticated) {
       final guestTicketId =
           await ref.read(secureStoreProvider).readGuestTicketId();

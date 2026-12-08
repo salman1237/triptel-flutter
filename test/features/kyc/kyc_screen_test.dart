@@ -89,7 +89,7 @@ void main() {
     expect(find.text('Verify your identity (KYC)'), findsOneWidget);
     for (final step in const [
       'Choose your ID and enter its number',
-      'Photo of the front of your NID',
+      'Photo of the front of your ID',
       'Photo of the back (optional)',
       'Review by our team',
     ]) {
@@ -423,7 +423,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
       await tester.pump();
-      expect(find.text('Enter your Passport number.'), findsOneWidget);
+      expect(find.text('Enter your passport number.'), findsOneWidget);
       // Clear the snackbar before tapping near the bottom again.
       ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
           .removeCurrentSnackBar();
@@ -442,6 +442,24 @@ void main() {
 
       expect(api.lastType, KycDocumentType.passport);
       expect(api.lastNid, 'A1234567');
+    });
+
+    testWidgets(
+        'a rejected passport reopens on Passport, never silently on NID',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeKycApi(const KycStatus(
+        submitted: true,
+        status: 'REJECTED',
+        rejectionReason: 'Photo too blurry.',
+        documentType: KycDocumentType.passport,
+      ))));
+      await tester.pumpAndSettle();
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('kyc-resubmit-button')));
+      await tester.tap(find.byKey(const ValueKey('kyc-resubmit-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Passport number'), findsOneWidget);
+      expect(find.text('NID number'), findsNothing);
     });
 
     testWidgets('the status view shows the saved document type',

@@ -15,7 +15,10 @@ class AuthRouteBridge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(authNotifierProvider, (previous, next) {
-      if (next.value is AuthSuspended && previous?.value is! AuthSuspended) {
+      // valueOrNull: an auth error (offline at launch) must not throw here --
+      // this listener wraps the whole app.
+      if (next.valueOrNull is AuthSuspended &&
+          previous?.valueOrNull is! AuthSuspended) {
         appRouter.go('/suspended');
       }
     });

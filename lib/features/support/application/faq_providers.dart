@@ -7,9 +7,10 @@ import '../data/models/faq_article.dart';
 final faqApiProvider =
     Provider<FaqApi>((ref) => FaqApiImpl(ref.watch(apiClientProvider)));
 
-/// FR-R23: every active article, fetched once; search and the tag chips
-/// filter on the device (the list is small and staff-written).
-final faqProvider = FutureProvider<List<FaqArticle>>(
+/// FR-R23: every active article, fetched each time the screen opens
+/// (autoDispose -- newly published FAQs show without an app restart);
+/// search and the tag chips filter on the device (the list is small).
+final faqProvider = FutureProvider.autoDispose<List<FaqArticle>>(
     (ref) => ref.watch(faqApiProvider).getFaq());
 
 /// FR-R23: the chips -- the API has no categories, so they come from the

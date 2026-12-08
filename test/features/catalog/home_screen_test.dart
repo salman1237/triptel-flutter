@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triptel/core/network/api_exception.dart';
 import 'package:go_router/go_router.dart';
 import 'package:triptel/features/auth/application/auth_providers.dart';
 import 'package:triptel/features/auth/application/auth_state.dart';
@@ -39,10 +40,13 @@ const _countries = [
 
 class _FixedAuthNotifier extends AuthNotifier {
   _FixedAuthNotifier(this._state);
-  final AuthState _state;
+  final AuthState? _state;
 
+  /// Null = `/auth/me` fails, like the network being down at launch.
   @override
-  Future<AuthState> build() async => _state;
+  Future<AuthState> build() async =>
+      _state ??
+      (throw const ApiException(statusCode: null, message: 'offline'));
 }
 
 const _token = AuthToken(
@@ -145,6 +149,7 @@ Widget _app({
   AsyncValue<List<Country>> popular =
       const AsyncData<List<Country>>(_countries),
   AuthState auth = const AuthUnauthenticated(),
+  bool authFails = false,
   List<MyEsim> esims = const [],
   EsimStatus? status,
   List<FeaturedPackage> featured = const [],
@@ -208,7 +213,8 @@ Widget _app({
         };
       }),
       allCountriesProvider.overrideWith((ref) async => _countries),
-      authNotifierProvider.overrideWith(() => _FixedAuthNotifier(auth)),
+      authNotifierProvider
+          .overrideWith(() => _FixedAuthNotifier(authFails ? null : auth)),
       myEsimsProvider.overrideWith((ref) async => esims),
       if (status != null)
         esimStatusProvider(status.esimId).overrideWith((ref) async => status),
@@ -406,5 +412,13 @@ void main() {
 
     expect(find.byKey(const ValueKey('home-usage-card')), findsNothing);
     expect(find.text('Hi there 👋'), findsOneWidget);
+  });
+
+  testWidgets('auth failed at launch (offline): Home renders, never crashes',
+      (tester) async {
+    await tester.pumpWidget(_app(authFails: true));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 }
