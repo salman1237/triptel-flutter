@@ -31,7 +31,7 @@ class AccountScreen extends ConsumerWidget {
 
     return TriptelScaffold(
       key: const ValueKey('account-tab'),
-      body: switch (auth.value) {
+      body: switch (auth.valueOrNull) {
         AuthAuthenticated(token: final token) => _AuthedBody(token: token),
         _ => Padding(
             padding: const EdgeInsets.all(AppSpacing.gutter),

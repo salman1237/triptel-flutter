@@ -32,7 +32,7 @@ Future<void> openSupportChat(BuildContext context, WidgetRef ref,
   if (ref.read(openingSupportChatProvider)) return;
   ref.read(openingSupportChatProvider.notifier).state = true;
   try {
-    final authState = ref.read(authNotifierProvider).value;
+    final authState = ref.read(authNotifierProvider).valueOrNull;
     if (authState is! AuthAuthenticated) {
       final guestTicketId =
           await ref.read(secureStoreProvider).readGuestTicketId();

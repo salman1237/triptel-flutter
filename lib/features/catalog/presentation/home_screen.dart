@@ -30,7 +30,10 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final signedIn = ref.watch(authNotifierProvider).value is AuthAuthenticated;
+    // valueOrNull: an auth error (network down at launch) reads as signed
+    // out, never a crash (AuthNotifier's own contract).
+    final signedIn =
+        ref.watch(authNotifierProvider).valueOrNull is AuthAuthenticated;
 
     return Scaffold(
       key: const ValueKey('home-tab'),
