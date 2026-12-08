@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
+import 'models/kyc_document_type.dart';
 import 'models/kyc_status.dart';
 
 abstract class KycApi {
@@ -8,11 +9,13 @@ abstract class KycApi {
 
   /// `POST /kyc/submit` (auth, multipart). `documentFront` is required,
   /// `documentBack` optional (API.md §11). Resubmitting resets status to
-  /// PENDING server-side.
+  /// PENDING server-side. FR-F15b: [documentType] is sent as
+  /// `document_type`; `nid_number` carries that document's number.
   Future<void> submit({
     required String nidNumber,
     required String documentFrontPath,
     String? documentBackPath,
+    KycDocumentType documentType = KycDocumentType.nid,
   });
 }
 
@@ -32,11 +35,13 @@ class KycApiImpl implements KycApi {
     required String nidNumber,
     required String documentFrontPath,
     String? documentBackPath,
+    KycDocumentType documentType = KycDocumentType.nid,
   }) async {
     await _client.post(
       '/kyc/submit',
       data: FormData.fromMap({
         'nid_number': nidNumber,
+        'document_type': documentType.wire,
         'document_front': await MultipartFile.fromFile(documentFrontPath),
         if (documentBackPath != null)
           'document_back': await MultipartFile.fromFile(documentBackPath),

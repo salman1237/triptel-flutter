@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triptel/features/kyc/data/models/kyc_document_type.dart';
 import 'package:triptel/core/network/api_exception.dart';
 import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/auth/application/auth_providers.dart';
@@ -20,6 +21,7 @@ class _FakeKycApi implements KycApi {
   String? lastNid;
   String? lastFront;
   String? lastBack;
+  KycDocumentType? lastType;
 
   @override
   Future<KycStatus> getMe() async => _status;
@@ -29,11 +31,13 @@ class _FakeKycApi implements KycApi {
     required String nidNumber,
     required String documentFrontPath,
     String? documentBackPath,
+    KycDocumentType documentType = KycDocumentType.nid,
   }) async {
     if (submitError != null) throw submitError!;
     lastNid = nidNumber;
     lastFront = documentFrontPath;
     lastBack = documentBackPath;
+    lastType = documentType;
     _status = const KycStatus(submitted: true, status: 'PENDING');
   }
 }
@@ -84,7 +88,7 @@ void main() {
 
     expect(find.text('Verify your identity (KYC)'), findsOneWidget);
     for (final step in const [
-      'Enter your NID number',
+      'Choose your ID and enter its number',
       'Photo of the front of your NID',
       'Photo of the back (optional)',
       'Review by our team',
@@ -400,6 +404,55 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("We couldn't read that photo. Please choose it again."),
           findsOneWidget);
+    });
+  });
+  group('FR-F15b document type', () {
+    testWidgets(
+        'choosing Passport relabels the number field and submits '
+        'document_type PASSPORT', (tester) async {
+      final api = _FakeKycApi(const KycStatus(submitted: false));
+      await tester.pumpWidget(_app(api, picker: () async => '/tmp/front.jpg'));
+      await tester.pumpAndSettle();
+      await _openForm(tester);
+
+      // NID is the default (the backend's own default).
+      expect(find.text('NID number'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('kyc-doc-type-PASSPORT')));
+      await tester.pumpAndSettle();
+      expect(find.text('Passport number'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.pump();
+      expect(find.text('Enter your Passport number.'), findsOneWidget);
+      // Clear the snackbar before tapping near the bottom again.
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('kyc-nid-field')), 'A1234567');
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('kyc-front-photo-button')));
+      await tester.tap(find.byKey(const ValueKey('kyc-front-photo-button')));
+      await tester.pumpAndSettle();
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.tap(find.byKey(const ValueKey('kyc-submit-button')));
+      await tester.pumpAndSettle();
+
+      expect(api.lastType, KycDocumentType.passport);
+      expect(api.lastNid, 'A1234567');
+    });
+
+    testWidgets('the status view shows the saved document type',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeKycApi(const KycStatus(
+        submitted: true,
+        status: 'PENDING',
+        documentType: KycDocumentType.drivingLicense,
+      ))));
+      await tester.pumpAndSettle();
+      expect(find.text('Document: Driving licence'), findsOneWidget);
     });
   });
 }

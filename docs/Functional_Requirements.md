@@ -748,6 +748,17 @@ backend has no field, build the honest part and mark the rest `blocked`.
   `POST /kyc/submit` only takes `nid_number` + files.
 - **FR-F16 Floating navbar.** A modern floating, rounded bottom navbar with
   an animated selected-tab indicator.
+- **FR-F06b Day Pass for any number of days.** Unblocked by backend FR-M02.
+  The Day Pass days stepper goes over any 1–365 days. Totals and price come
+  from `GET /catalog/products/{id}/day-pass-quote` (debounced, never computed
+  in the app, because the price is not monotonic at band edges). Checkout
+  sends `days` on the wallet and ShurjoPay paths, and My eSIMs shows the days
+  and GB bought. Proving it live needs one real purchase: ask first.
+- **FR-F15b KYC document type.** Unblocked by backend FR-M03. A picker offers
+  Passport, National ID, Driving licence, Birth certificate and Other, and
+  the choice is sent as `document_type`. The number field is labelled for
+  the chosen type, and the status view shows the saved type from `GET
+  /kyc/me`.
 - **FR-F17 Chat opens at the newest message.** Shipped 2026-12-07
   (`41fed21`); recorded for traceability.
 - **FR-F18 PillButton labels scale down.** Found in the FR-F07 review. A

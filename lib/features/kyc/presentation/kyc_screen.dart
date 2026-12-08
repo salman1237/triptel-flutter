@@ -11,6 +11,7 @@ import '../../../core/widgets/widgets.dart';
 import '../application/kyc_image_picker.dart';
 import '../application/kyc_providers.dart';
 import '../application/kyc_status_label.dart';
+import '../data/models/kyc_document_type.dart';
 import '../data/models/kyc_status.dart';
 
 /// FR-1003 / FR-R16 (screenbook p14): identity verification.
@@ -76,7 +77,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 
 /// The real FR-1003 steps, in order.
 const kycSteps = [
-  (icon: Icons.badge_outlined, label: 'Enter your NID number'),
+  (icon: Icons.badge_outlined, label: 'Choose your ID and enter its number'),
   (icon: Icons.photo_camera_outlined, label: 'Photo of the front of your NID'),
   (icon: Icons.flip_outlined, label: 'Photo of the back (optional)'),
   (icon: Icons.fact_check_outlined, label: 'Review by our team'),
@@ -221,6 +222,15 @@ class _StatusView extends StatelessWidget {
         Text(body,
             textAlign: TextAlign.center,
             style: AppTypography.body(color: AppColors.inkMuted)),
+        if (status.documentType != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Document: ${status.documentType!.label}',
+            key: const ValueKey('kyc-document-type'),
+            textAlign: TextAlign.center,
+            style: AppTypography.label(),
+          ),
+        ],
         if (submittedAt != null) ...[
           const SizedBox(height: 8),
           Text(
@@ -272,6 +282,9 @@ class _KycFormState extends ConsumerState<_KycForm> {
   String? _backPath;
   bool _submitting = false;
 
+  /// FR-F15b: which document this is (sent as `document_type`).
+  KycDocumentType _type = KycDocumentType.nid;
+
   @override
   void dispose() {
     _nidController.dispose();
@@ -291,12 +304,12 @@ class _KycFormState extends ConsumerState<_KycForm> {
   Future<void> _submit() async {
     if (_nidController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter your NID number.')));
+          SnackBar(content: Text('Enter your ${_type.numberLabel}.')));
       return;
     }
     if (_frontPath == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add a front photo of your NID.')));
+          SnackBar(content: Text('Add a front photo of your ${_type.noun}.')));
       return;
     }
 
@@ -306,6 +319,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
             nidNumber: _nidController.text.trim(),
             documentFrontPath: _frontPath!,
             documentBackPath: _backPath,
+            documentType: _type,
           );
       if (!mounted) return;
       ref.invalidate(kycStatusProvider);
@@ -332,17 +346,43 @@ class _KycFormState extends ConsumerState<_KycForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Your National ID', style: AppTypography.headline()),
+        Text('Your ID document', style: AppTypography.headline()),
         const SizedBox(height: 4),
         Text(
-          'Enter the number and add clear photos of your NID card.',
+          'Choose the document, enter its number and add clear photos.',
           style: AppTypography.body(color: AppColors.inkMuted),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
+        Text('Document type', style: AppTypography.label()),
+        const SizedBox(height: 8),
+        // FR-F15b: the five types the backend accepts (FR-M03).
+        Wrap(
+          key: const ValueKey('kyc-doc-type'),
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final t in KycDocumentType.values)
+              ChoiceChip(
+                key: ValueKey('kyc-doc-type-${t.wire}'),
+                label: Text(t.label),
+                selected: _type == t,
+                showCheckmark: false,
+                selectedColor: AppColors.primary,
+                backgroundColor: AppColors.surface,
+                side: BorderSide(
+                    color: _type == t ? AppColors.primary : AppColors.line),
+                labelStyle: AppTypography.label(
+                    color: _type == t ? AppColors.surface : AppColors.ink),
+                shape: const StadiumBorder(),
+                onSelected: (_) => setState(() => _type = t),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
         TextField(
           key: const ValueKey('kyc-nid-field'),
           controller: _nidController,
-          decoration: const InputDecoration(labelText: 'NID number'),
+          decoration: InputDecoration(labelText: _type.numberLabel),
         ),
         const SizedBox(height: 12),
         _DocPhotoSlot(

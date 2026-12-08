@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:triptel/features/kyc/data/models/kyc_document_type.dart';
 import 'package:triptel/core/i18n/language_providers.dart';
 import 'package:triptel/core/network/api_exception.dart';
 import 'package:triptel/core/i18n/language_pill_switcher.dart';
@@ -81,6 +82,7 @@ class _FakeKycApi implements KycApi {
     required String nidNumber,
     required String documentFrontPath,
     String? documentBackPath,
+    KycDocumentType documentType = KycDocumentType.nid,
   }) =>
       throw UnimplementedError();
 }
