@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -399,30 +400,82 @@ class _HeroAppBar extends StatelessWidget {
       ],
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
-        background: DecoratedBox(
-          decoration: const BoxDecoration(
+        background: _HeroBackground(country: country),
+      ),
+    );
+  }
+}
+
+/// FR-F03: the destination's photo (admin-set `image_url`) under a night
+/// scrim, so Back/Share/currency stay readable; the flag moves to the
+/// corner. No photo -- or one that fails to load -- keeps the purple
+/// gradient header (it is always painted underneath).
+class _HeroBackground extends StatelessWidget {
+  const _HeroBackground({required this.country});
+
+  final Country country;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = country.imageUrl;
+    final flag = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border:
+            Border.all(color: AppColors.surface, width: photo == null ? 4 : 3),
+        boxShadow: const [appCardShadow],
+      ),
+      child:
+          FlagAvatar(flagUrl: country.flagUrl, size: photo == null ? 96 : 56),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          key: ValueKey('plans-hero-gradient'),
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [AppColors.night, AppColors.primary, AppColors.bannerSky],
             ),
           ),
-          child: SafeArea(
-            bottom: false,
-            child: Align(
-              alignment: const Alignment(0, 0.55),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.surface, width: 4),
-                  boxShadow: const [appCardShadow],
-                ),
-                child: FlagAvatar(flagUrl: country.flagUrl, size: 96),
+        ),
+        if (photo != null) ...[
+          CachedNetworkImage(
+            key: const ValueKey('plans-hero-photo'),
+            imageUrl: photo,
+            fit: BoxFit.cover,
+            fadeInDuration: const Duration(milliseconds: 250),
+            // A broken link shows the gradient underneath, never an error box.
+            errorWidget: (_, __, ___) => const SizedBox.shrink(),
+            placeholder: (_, __) => const SizedBox.shrink(),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.night.withValues(alpha: 0.55),
+                  AppColors.night.withValues(alpha: 0.05),
+                  AppColors.night.withValues(alpha: 0.45),
+                ],
+                stops: const [0, 0.45, 1],
               ),
             ),
           ),
+        ],
+        SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: photo == null
+                ? const Alignment(0, 0.55)
+                : const AlignmentDirectional(-0.88, 0.8),
+            child: flag,
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -119,7 +119,8 @@ Widget _app(List<Product> products,
     {EsimVerdict verdict = _supportedVerdict,
     String currency = 'EUR',
     double rate = 1.0,
-    double textScale = 1.0}) {
+    double textScale = 1.0,
+    Country country = _country}) {
   final router = GoRouter(
     initialLocation: '/explore/japan',
     routes: [
@@ -139,7 +140,7 @@ Widget _app(List<Product> products,
   return ProviderScope(
     overrides: [
       destinationProvider('japan').overrideWith(
-        (ref) async => Destination(country: _country, products: products),
+        (ref) async => Destination(country: country, products: products),
       ),
       selectedCurrencyRateProvider.overrideWith((ref) async => rate),
       currencyPreferenceProvider.overrideWith(() => _FixedCurrency(currency)),
@@ -698,6 +699,38 @@ void main() {
       expect(find.text('No plans available for this destination.'),
           findsOneWidget);
       expect(find.text('No plans match. Try another filter.'), findsNothing);
+    });
+  });
+  group('FR-F03 destination photo header', () {
+    const withPhoto = Country(
+      id: 107,
+      iso2: 'JP',
+      nameEn: 'Japan',
+      isActive: true,
+      slug: 'japan',
+      flagUrl: 'https://flagcdn.com/w80/jp.png',
+      imageUrl:
+          'https://beta.triptel.co/api/v1/uploads/destinations/jp-abc.webp',
+    );
+
+    testWidgets('an admin-set photo fills the header over the gradient',
+        (tester) async {
+      _tall(tester);
+      await tester
+          .pumpWidget(_app([_fixed(gb: 1, days: 7)], country: withPhoto));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plans-hero-photo')), findsOneWidget);
+      // The gradient stays underneath: a failed load shows the purple header.
+      expect(find.byKey(const ValueKey('plans-hero-gradient')), findsOneWidget);
+    });
+
+    testWidgets('no photo: the purple header, no image request',
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([_fixed(gb: 1, days: 7)]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plans-hero-photo')), findsNothing);
+      expect(find.byKey(const ValueKey('plans-hero-gradient')), findsOneWidget);
     });
   });
 }
