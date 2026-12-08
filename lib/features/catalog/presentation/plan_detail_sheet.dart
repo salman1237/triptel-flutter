@@ -15,22 +15,30 @@ Future<void> showPlanDetailSheet(
   BuildContext context, {
   required Product product,
   required String countryName,
+  int? validityDays,
 }) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) =>
-        PlanDetailSheet(product: product, countryName: countryName),
+    builder: (context) => PlanDetailSheet(
+        product: product, countryName: countryName, validityDays: validityDays),
   );
 }
 
 class PlanDetailSheet extends StatelessWidget {
   const PlanDetailSheet(
-      {super.key, required this.product, required this.countryName});
+      {super.key,
+      required this.product,
+      required this.countryName,
+      this.validityDays});
 
   final Product product;
   final String countryName;
+
+  /// FR-F06b/F19: a Day Pass bought for a custom day count shows that
+  /// count, not the synced row's own.
+  final int? validityDays;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +63,15 @@ class PlanDetailSheet extends StatelessWidget {
               children: [
                 Expanded(
                   key: const ValueKey('plan-detail-title'),
-                  child: Text(product.titleEn, style: AppTypography.headline()),
+                  // A custom-days Day Pass is not the row's own plan: its
+                  // supplier title ("...15Days") would contradict the days.
+                  child: Text(
+                      validityDays != null &&
+                              validityDays != product.validityDays
+                          ? '${planDataLabel(product)} · '
+                              '${dayCountLabel(validityDays!)}'
+                          : product.titleEn,
+                      style: AppTypography.headline()),
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
@@ -66,27 +82,47 @@ class PlanDetailSheet extends StatelessWidget {
           ),
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.gutter, 8, AppSpacing.gutter, AppSpacing.gutter),
+              // Clear of the gesture bar.
+              padding: EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  8,
+                  AppSpacing.gutter,
+                  AppSpacing.gutter + MediaQuery.viewPaddingOf(context).bottom),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // FR-F19: the plan-type fact that used to sit in the
+                  // destination page's info card.
+                  Text(planTypeLabel(product),
+                      key: const ValueKey('plan-detail-type'),
+                      style: AppTypography.body(color: AppColors.inkMuted)),
+                  const SizedBox(height: 16),
+                  // Equal thirds that wrap: never overflow on a narrow
+                  // phone or at a large text size.
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _Fact(
-                        icon: Icons.sim_card_outlined,
-                        label: _dataTypeLabel(planShape(product)),
+                      Expanded(
+                        child: _Fact(
+                          icon: Icons.sim_card_outlined,
+                          label: _dataTypeLabel(planShape(product)),
+                        ),
                       ),
-                      const _Fact(
-                        icon: Icons.play_circle_outline,
-                        label: 'Starts on install',
+                      const Expanded(
+                        child: _Fact(
+                          icon: Icons.play_circle_outline,
+                          label: 'Starts on install',
+                        ),
                       ),
                       // FR-R07: no hotspot fact -- the API doesn't say
                       // whether a plan allows tethering. Validity is real.
-                      _Fact(
-                        icon: Icons.event_available_outlined,
-                        label: '${product.validityDays}-day validity',
+                      Expanded(
+                        child: _Fact(
+                          key: const ValueKey('plan-detail-validity'),
+                          label:
+                              '${validityDays ?? product.validityDays}-day validity',
+                          icon: Icons.event_available_outlined,
+                        ),
                       ),
                     ],
                   ),
@@ -139,7 +175,7 @@ class PlanDetailSheet extends StatelessWidget {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.label});
+  const _Fact({super.key, required this.icon, required this.label});
 
   final IconData icon;
   final String label;

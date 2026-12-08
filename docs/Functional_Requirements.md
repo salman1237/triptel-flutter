@@ -765,6 +765,33 @@ backend has no field, build the honest part and mark the rest `blocked`.
   pill's label (e.g. "Continue with Google" inside the narrow auth card at
   text scale 1.3) shrinks to fit instead of overflowing. Today the
   `FittedBox` sits in a `Row` without `Flexible`, so it never scales.
+- **FR-F19 Plans page, decluttered.** Added 2026-12-09 from the user's
+  review of the Bangladesh page on their phone ("too much on the page"). The
+  plans start on the first screen. Supersedes the layout parts of F01, F02
+  and F05, keeping their behaviour.
+  - A short photo hero with the flag, the name and "eSIM plans from
+    {cheapest}". Back, Share and currency stay pinned; the name fades into
+    the toolbar when the hero scrolls away. No duplicate title row, and no
+    raw supplier title on the page (it stays in the details sheet, FR-205).
+  - A Data / Day Pass / Unlimited segmented switch (only the shapes that
+    exist).
+  - Fixed Data: one "How long is your trip?" chip row, then "N plans" and a
+    Sort button. The Sort sheet holds Sort by (price, days, data), Order
+    (Ascending, arrow down; Descending, arrow up) and the data-size filter.
+    An active size shows as a pill beside the count; tapping it clears it.
+  - Plans are a vertical list. Each row shows data · days and the price;
+    the selected row has a purple border and a tick.
+  - "Recommended" (F01's `is_featured` pick) is a badge on its own row.
+    When the pick is on another tab or filtered out, one line links to it
+    and selects it.
+  - "Best value": the Fixed plan with the lowest price per GB (a tie goes
+    to the bigger plan; none when there is nothing to compare). Fixed plans
+    over 1 GB show their price per GB under the price.
+  - The coverage / validity / plan-type card becomes one "Plan details" row
+    that opens the FR-205 sheet (which now shows the plan type and a custom
+    Day Pass day count).
+  - The sticky bar names what Buy Now buys ("1 GB · 7 days") above the
+    total.
 
 ---
 

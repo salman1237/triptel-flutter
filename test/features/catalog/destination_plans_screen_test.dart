@@ -16,7 +16,6 @@ import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/features/catalog/data/models/country.dart';
 import 'package:triptel/features/catalog/data/models/destination.dart';
 import 'package:triptel/features/catalog/data/models/product.dart';
-import 'package:triptel/features/catalog/presentation/coverage_sheet.dart';
 import 'package:triptel/features/catalog/presentation/destination_plans_screen.dart';
 import 'package:triptel/features/catalog/presentation/plan_detail_sheet.dart';
 import 'package:triptel/features/checkout/presentation/checkout_review_screen.dart';
@@ -210,72 +209,75 @@ void main() {
   }
 
   testWidgets(
-      'FR-R07: "{Country} eSIM", one plan card, no shape chips for a '
-      'single shape, real info rows', (tester) async {
+      'FR-R07/F19: the country on the hero, one plan row, no shape switch '
+      'for a single shape; coverage, validity and type in the details sheet',
+      (tester) async {
     await tester.pumpWidget(_app([_fixed(gb: 1, days: 7)]));
     await tester.pumpAndSettle();
 
-    expect(find.text('Japan eSIM'), findsOneWidget);
-    expect(find.byKey(const ValueKey('plan-shape-chips')), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('plans-title'))).data,
+        'Japan');
+    expect(find.byKey(const ValueKey('plan-shape-switch')), findsNothing);
     expect(card('fixed-1.0-7'), findsOneWidget);
-    expect(find.text('1 GB'), findsOneWidget);
-    expect(find.text('7 days'), findsWidgets);
     expect(
         find.descendant(
-            of: find.byKey(const ValueKey('plan-info-coverage')),
-            matching: find.text('Japan')),
+            of: card('fixed-1.0-7'), matching: find.textContaining('1 GB')),
         findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byKey(const ValueKey('plan-info-validity')),
-            matching: find.text('7 days')),
-        findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byKey(const ValueKey('plan-info-type')),
-            matching: find.text('Data plan · 1 GB total')),
-        findsOneWidget);
+    // The info card is gone from the page...
+    expect(find.text('Validity'), findsNothing);
+    expect(find.text('Coverage'), findsNothing);
+    // ...and lives in the details sheet.
+    await tester.ensureVisible(find.byKey(const ValueKey('plan-details-link')));
+    await tester.tap(find.byKey(const ValueKey('plan-details-link')));
+    await tester.pumpAndSettle();
+    expect(find.text('Japan · 1 country'), findsOneWidget);
+    expect(find.text('7-day validity'), findsOneWidget);
+    expect(find.text('Data plan · 1 GB total'), findsOneWidget);
     // p04's Network / Hotspot rows aren't in the API -- not shown.
     expect(find.text('Network'), findsNothing);
     expect(find.textContaining('Hotspot'), findsNothing);
   });
 
-  testWidgets('FR-R07: shape chips switch between the shapes that exist',
+  testWidgets('FR-R07/F19: the segmented switch offers the shapes that exist',
       (tester) async {
     await tester
         .pumpWidget(_app([_fixed(gb: 1, days: 7), _unlimited(days: 3)]));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('filter-chip-Data')), findsOneWidget);
-    expect(find.byKey(const ValueKey('filter-chip-Day Pass')), findsNothing);
+    expect(find.byKey(const ValueKey('plan-shape-switch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('segmented-pill-Data')), findsOneWidget);
+    expect(find.byKey(const ValueKey('segmented-pill-Day Pass')), findsNothing);
     expect(card('fixed-1.0-7'), findsOneWidget);
     expect(card('unlimited-3-1000'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('filter-chip-Unlimited')));
+    await tester.tap(find.byKey(const ValueKey('segmented-pill-Unlimited')));
     await tester.pumpAndSettle();
     expect(card('unlimited-3-1000'), findsOneWidget);
     expect(card('fixed-1.0-7'), findsNothing);
   });
 
   testWidgets(
-      'FR-R07: the first card starts selected; tapping another updates the '
-      'price', (tester) async {
+      'FR-R07/F19: the first row starts selected; tapping another updates '
+      'the bar, which names what Buy Now buys', (tester) async {
     await tester.pumpWidget(_app([
       _fixed(gb: 3, days: 7, cents: 500),
       _fixed(gb: 1, days: 7, cents: 200),
     ]));
     await tester.pumpAndSettle();
 
-    final price = find.byKey(const ValueKey('plans-selected-price'));
-    expect(tester.widget<Text>(price).data, '€2.00'); // 1 GB sorts first
+    String bar(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    expect(bar('sticky-total-text'), '€2.00'); // 1 GB sorts first
+    expect(bar('sticky-total-summary'), '1 GB · 7 days');
     await tester.tap(card('fixed-3.0-7'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(price).data, '€5.00');
+    expect(bar('sticky-total-text'), '€5.00');
+    expect(bar('sticky-total-summary'), '3 GB · 7 days');
   });
 
   testWidgets(
-      'FR-R07: cards that would read the same show the supplier title, and '
-      "the selected plan's title sits under the heading", (tester) async {
+      'FR-R07: rows that would read the same show the supplier title; the '
+      "page never shows the selected plan's raw title", (tester) async {
     await tester.pumpWidget(_app([
       _unlimited(
           days: 3, cents: 1353, title: 'Japan Unlimited-10Mbps 3Days (KDDI)'),
@@ -305,16 +307,12 @@ void main() {
             of: card('unlimited-5-2331'),
             matching: find.text('Unlimited-10Mbps 5Days (KDDI)')),
         findsNothing);
-    expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('plans-selected-title')))
-            .data,
-        'Japan Unlimited-10Mbps 3Days (KDDI)');
+    expect(find.text('Japan Unlimited-10Mbps 3Days (KDDI)'), findsNothing);
   });
 
   testWidgets(
-      'FR-R07: prices are converted to the display currency on the cards, '
-      'the heading and the sticky total', (tester) async {
+      'FR-R07: prices are converted to the display currency on the rows, '
+      'the hero "from" price and the sticky total', (tester) async {
     await tester.pumpWidget(_app([
       _fixed(gb: 1, days: 7, cents: 200),
       _fixed(gb: 3, days: 7, cents: 500),
@@ -332,9 +330,9 @@ void main() {
         findsOneWidget);
     expect(
         tester
-            .widget<Text>(find.byKey(const ValueKey('plans-selected-price')))
+            .widget<Text>(find.byKey(const ValueKey('plans-from-price')))
             .data,
-        '৳240.00');
+        'eSIM plans from ৳240.00');
     expect(
         find.descendant(
             of: find.byType(StickyTotalBar), matching: find.text('৳240.00')),
@@ -383,20 +381,18 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets(
-      'FR-R07: a regional plan\'s Coverage row says "N countries" and opens '
-      'the coverage list', (tester) async {
+  testWidgets("FR-R07/F19: a regional plan's details sheet lists its countries",
+      (tester) async {
     await tester.pumpWidget(_app([
       _fixed(gb: 1, days: 7, coverage: const ['Japan', 'Korea', 'China']),
     ]));
     await tester.pumpAndSettle();
 
-    final row = find.byKey(const ValueKey('plan-info-coverage'));
-    expect(find.descendant(of: row, matching: find.text('3 countries')),
-        findsOneWidget);
-    await tester.tap(row);
+    await tester.ensureVisible(find.byKey(const ValueKey('plan-details-link')));
+    await tester.tap(find.byKey(const ValueKey('plan-details-link')));
     await tester.pumpAndSettle();
-    expect(find.byType(CoverageSheet), findsOneWidget);
+    expect(find.text('3 countries'), findsOneWidget);
+    expect(find.text('Korea'), findsOneWidget);
   });
 
   testWidgets('tapping the share icon shares the public explore URL (FR-206)',
@@ -423,6 +419,7 @@ void main() {
     await tester.ensureVisible(find.text('Plan details'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Plan details'));
+    // (FR-F19: the one "Plan details" row is the only way in.)
     await tester.pumpAndSettle();
 
     expect(find.byType(PlanDetailSheet), findsOneWidget);
@@ -518,75 +515,132 @@ void main() {
   group('feedback round 1', () {
     Finder card(String id) => find.byKey(ValueKey('plan-card-$id'));
 
-    testWidgets('F01: "Recommended for you" shows the featured pick',
-        (tester) async {
+    testWidgets(
+        'F01/F19: the featured pick wears a Recommended badge on its own row '
+        '-- no separate section', (tester) async {
       _tall(tester);
       await tester.pumpWidget(_app([
         _fixed(gb: 1, days: 7),
         _featuredFixed(gb: 5, days: 30),
       ]));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('recommended-section')), findsOneWidget);
-      expect(find.text('Recommended for you'), findsOneWidget);
-      expect(find.byKey(const ValueKey('recommended-card-featured-5.0-30')),
+      expect(find.text('Recommended for you'), findsNothing);
+      expect(
+          find.descendant(
+              of: card('featured-5.0-30'),
+              matching: find
+                  .byKey(const ValueKey('plan-recommended-featured-5.0-30'))),
           findsOneWidget);
     });
 
-    testWidgets('F01: no featured product -> no section', (tester) async {
+    testWidgets(
+        'F01/F19: a pick on another tab gets a one-line link that opens '
+        'that tab with it selected; none while it is on screen',
+        (tester) async {
       _tall(tester);
-      await tester.pumpWidget(_app([_fixed(gb: 1, days: 7)]));
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 7, cents: 100),
+        _unlimited(days: 3, featured: true),
+      ]));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('recommended-section')), findsNothing);
+      final link =
+          find.byKey(const ValueKey('recommended-link-unlimited-3-1000'));
+      expect(link, findsOneWidget);
+      expect(card('unlimited-3-1000'), findsNothing);
+
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(card('unlimited-3-1000'), findsOneWidget);
+      expect(link, findsNothing, reason: 'the badge shows it now');
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('sticky-total-summary')))
+              .data,
+          'Unlimited · 3 days');
     });
 
     testWidgets(
-        'F01: tapping the recommended pick selects it, even behind a filter '
-        'or another shape', (tester) async {
+        'F01/F19: a pick hidden by the trip-length filter: the link clears '
+        'the filter and selects it', (tester) async {
       _tall(tester);
       await tester.pumpWidget(_app([
         _fixed(gb: 1, days: 7, cents: 100),
         _fixed(gb: 3, days: 7, cents: 300),
         _featuredFixed(gb: 5, days: 30, cents: 900),
-        _unlimited(days: 3),
       ]));
       await tester.pumpAndSettle();
-      // Narrow the Data filter to 1 GB: the featured card is filtered out.
+      expect(find.byKey(const ValueKey('recommended-link-featured-5.0-30')),
+          findsNothing);
       await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('fixed-data-filter')),
-          matching: find.text('1 GB')));
+          of: find.byKey(const ValueKey('fixed-days-filter')),
+          matching: find.text('7 days')));
       await tester.pumpAndSettle();
       expect(card('featured-5.0-30'), findsNothing);
 
       await tester
-          .tap(find.byKey(const ValueKey('recommended-card-featured-5.0-30')));
+          .tap(find.byKey(const ValueKey('recommended-link-featured-5.0-30')));
       await tester.pumpAndSettle();
       expect(card('featured-5.0-30'), findsOneWidget);
       expect(
           tester
-              .widget<Text>(find.byKey(const ValueKey('plans-selected-title')))
+              .widget<Text>(find.byKey(const ValueKey('sticky-total-summary')))
               .data,
-          'Japan 5.0GB 30Days');
+          '5 GB · 30 days');
     });
 
-    testWidgets('F02: the selected card is wider and deep', (tester) async {
+    testWidgets(
+        'F19: the cheapest per GB wears "Best value"; bigger plans '
+        'show a per-GB price', (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 7, cents: 300), // 3.00/GB
+        _fixed(gb: 5, days: 30, cents: 1000), // 2.00/GB
+        _fixed(gb: 10, days: 30, cents: 2500), // 2.50/GB
+      ]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plan-best-value-fixed-5.0-30')),
+          findsOneWidget);
+      expect(find.text('Best value'), findsOneWidget);
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey('plan-per-gb-fixed-10.0-30')))
+              .data,
+          '€2.50/GB');
+      // 1 GB: the per-GB price would only repeat the price.
+      expect(
+          find.byKey(const ValueKey('plan-per-gb-fixed-1.0-7')), findsNothing);
+    });
+
+    testWidgets(
+        'F02/F19: plans are a vertical list; the selected row has a '
+        'primary border and a tick', (tester) async {
       _tall(tester);
       await tester.pumpWidget(_app([
         _fixed(gb: 1, days: 7),
         _fixed(gb: 3, days: 7),
       ]));
       await tester.pumpAndSettle();
-      final selectedW = tester.getSize(card('fixed-1.0-7')).width;
-      final otherW = tester.getSize(card('fixed-3.0-7')).width;
-      expect(selectedW, greaterThan(otherW));
-      final material = tester.widget<Material>(find
-          .ancestor(of: card('fixed-1.0-7'), matching: find.byType(Material))
-          .first);
-      expect(material.color, AppColors.primary);
+      final first = tester.getRect(card('fixed-1.0-7'));
+      final second = tester.getRect(card('fixed-3.0-7'));
+      expect(second.top, greaterThan(first.bottom), reason: 'stacked');
+      expect(second.left, first.left);
+      BorderSide side(String id) => (tester
+              .widget<Material>(find
+                  .ancestor(of: card(id), matching: find.byType(Material))
+                  .first)
+              .shape! as RoundedRectangleBorder)
+          .side;
+      expect(side('fixed-1.0-7').color, AppColors.primary);
+      expect(side('fixed-3.0-7').color, AppColors.line);
+      expect(find.byKey(const ValueKey('plan-tick-fixed-1.0-7-true')),
+          findsOneWidget);
 
       await tester.tap(card('fixed-3.0-7'));
       await tester.pumpAndSettle();
-      expect(tester.getSize(card('fixed-3.0-7')).width,
-          greaterThan(tester.getSize(card('fixed-1.0-7')).width));
+      expect(side('fixed-3.0-7').color, AppColors.primary);
+      expect(find.byKey(const ValueKey('plan-tick-fixed-3.0-7-true')),
+          findsOneWidget);
     });
 
     testWidgets('F04: Share and currency stay pinned while scrolling',
@@ -606,8 +660,9 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('F05: data/day filters narrow the cards; sort reorders',
-        (tester) async {
+    testWidgets(
+        'F05/F19: one trip-length chip row; data size and sort live in the '
+        'Sort sheet', (tester) async {
       _tall(tester);
       await tester.pumpWidget(_app([
         _fixed(gb: 1, days: 7, cents: 300),
@@ -615,6 +670,10 @@ void main() {
         _fixed(gb: 5, days: 7, cents: 200),
       ]));
       await tester.pumpAndSettle();
+      expect(find.text('How long is your trip?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fixed-data-filter')), findsNothing);
+      expect(find.text('3 plans'), findsOneWidget);
+
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('fixed-days-filter')),
           matching: find.text('30 days')));
@@ -622,21 +681,228 @@ void main() {
       expect(card('fixed-1.0-30'), findsOneWidget);
       expect(card('fixed-1.0-7'), findsNothing);
       expect(card('fixed-5.0-7'), findsNothing);
+      expect(find.text('1 plan'), findsOneWidget);
 
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('fixed-days-filter')),
           matching: find.text('All')));
       await tester.pumpAndSettle();
+
+      // Sort by price in the sheet: rows reorder top to bottom.
+      await tester.tap(find.byKey(const ValueKey('plan-sort-button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('fixed-sort')),
           matching: find.text('Price')));
       await tester.pumpAndSettle();
-      final xs = [
+      // Data size in the same sheet.
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('fixed-data-filter')),
+          matching: find.text('1 GB')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('plan-sort-done')));
+      await tester.pumpAndSettle();
+      expect(find.text('Sort: Price'), findsOneWidget);
+      expect(card('fixed-5.0-7'), findsNothing);
+      expect(
+          tester.getTopLeft(card('fixed-1.0-7')).dy <
+              tester.getTopLeft(card('fixed-1.0-30')).dy,
+          isTrue,
+          reason: 'cheapest first: 300, 500');
+
+      // The active size shows as a chip; clearing it brings 5 GB back.
+      await tester.tap(find.byKey(const ValueKey('fixed-data-active')));
+      await tester.pumpAndSettle();
+      expect(card('fixed-5.0-7'), findsOneWidget);
+      final ys = [
         for (final id in ['fixed-5.0-7', 'fixed-1.0-7', 'fixed-1.0-30'])
-          tester.getTopLeft(card(id)).dx
+          tester.getTopLeft(card(id)).dy
       ];
-      expect(xs[0] < xs[1] && xs[1] < xs[2], isTrue,
+      expect(ys[0] < ys[1] && ys[1] < ys[2], isTrue,
           reason: 'cheapest first: 200, 300, 500');
+    });
+
+    testWidgets(
+        'F19: sort order -- arrow down = ascending (default), arrow up = '
+        'descending, which reverses the rows', (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 7, cents: 300),
+        _fixed(gb: 3, days: 7, cents: 500),
+        _fixed(gb: 5, days: 7, cents: 700),
+      ]));
+      await tester.pumpAndSettle();
+      double y(String id) => tester.getTopLeft(card(id)).dy;
+      Finder buttonArrow(IconData icon) => find.descendant(
+          of: find.byKey(const ValueKey('plan-sort-button')),
+          matching: find.byIcon(icon));
+      expect(find.byKey(const ValueKey('plan-sort-direction-asc')),
+          findsOneWidget);
+      expect(buttonArrow(Icons.arrow_downward_rounded), findsOneWidget);
+      expect(y('fixed-1.0-7') < y('fixed-5.0-7'), isTrue);
+
+      await tester.tap(find.byKey(const ValueKey('plan-sort-button')));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('fixed-sort-order')),
+              matching: find.byIcon(Icons.arrow_downward_rounded)),
+          findsOneWidget);
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('fixed-sort-order')),
+          matching: find.text('Descending')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('plan-sort-done')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('plan-sort-direction-desc')),
+          findsOneWidget);
+      expect(buttonArrow(Icons.arrow_upward_rounded), findsOneWidget);
+      expect(
+          y('fixed-5.0-7') < y('fixed-3.0-7') &&
+              y('fixed-3.0-7') < y('fixed-1.0-7'),
+          isTrue,
+          reason: 'biggest first');
+    });
+
+    testWidgets(
+        'F19 review: the active size pill is a 48 dp target that screen '
+        'readers can activate', (tester) async {
+      _tall(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 7, cents: 300),
+        _fixed(gb: 5, days: 7, cents: 200),
+        _fixed(gb: 5, days: 30, cents: 400),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('plan-sort-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('fixed-data-filter')),
+          matching: find.text('1 GB')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('plan-sort-done')));
+      await tester.pumpAndSettle();
+
+      final pill = find.byKey(const ValueKey('fixed-data-active'));
+      expect(tester.getSize(pill).height, greaterThanOrEqualTo(48));
+      final node = find.bySemanticsLabel(RegExp('Showing 1 GB plans'));
+      expect(tester.getSemantics(node),
+          containsSemantics(isButton: true, hasTapAction: true));
+      tester.semantics
+          .tap(find.semantics.byLabel(RegExp('Showing 1 GB plans')));
+      await tester.pumpAndSettle();
+      expect(card('fixed-5.0-7'), findsOneWidget, reason: 'filter cleared');
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'F19 review: "N days" never splits across lines (non-breaking space)',
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _dayPass('dp1x15', totalGb: 15, days: 15, cents: 3000),
+      ]));
+      await tester.pumpAndSettle();
+      final rich = tester.widget<Text>(find.descendant(
+          of: card('dp1x15'),
+          matching: find.byWidgetPredicate((w) =>
+              w is Text &&
+              (w.textSpan?.toPlainText() ?? '').contains('GB/day'))));
+      expect(rich.textSpan!.toPlainText(), contains('·\u00A015\u00A0days'));
+    });
+
+    testWidgets(
+        'F19 review: segmented labels stay on one line at 360 dp / 1.3 with '
+        'three shapes and the sort sheet open', (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 7, cents: 300),
+        _fixed(gb: 3, days: 7, cents: 500),
+        _fixed(gb: 5, days: 30, cents: 700),
+        _dayPass('dp049x7', totalGb: 3.42, days: 7, cents: 1362),
+        _unlimited(days: 3),
+      ], textScale: 1.3));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      void oneLine(String label) {
+        final text = tester.widget<Text>(find.text(label));
+        expect(text.maxLines, 1, reason: label);
+        expect(
+            find.ancestor(
+                of: find.text(label), matching: find.byType(FittedBox)),
+            findsWidgets,
+            reason: label);
+      }
+
+      for (final l in ['Data', 'Day Pass', 'Unlimited']) {
+        oneLine(l);
+      }
+      await tester.tap(find.byKey(const ValueKey('plan-sort-button')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final l in ['Ascending', 'Descending']) {
+        oneLine(l);
+      }
+    });
+
+    testWidgets('F19 review: the recommended link scrolls its pick into view',
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        for (var i = 1; i <= 8; i++) _fixed(gb: i.toDouble(), days: 7),
+        _featuredFixed(gb: 50, days: 30),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('fixed-days-filter')),
+          matching: find.text('7 days')));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const ValueKey('recommended-link-featured-50.0-30')));
+      await tester.pumpAndSettle();
+      final row = tester.getRect(card('featured-50.0-30'));
+      final bar = tester.getRect(find.byType(StickyTotalBar));
+      expect(row.top, greaterThanOrEqualTo(0));
+      expect(row.bottom, lessThanOrEqualTo(bar.top),
+          reason: 'visible above the sticky bar');
+    });
+
+    testWidgets(
+        'F19 review: Best value is the whole shape\'s -- filtering it out '
+        'gives no other row the badge', (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 7, cents: 300),
+        _fixed(gb: 2, days: 7, cents: 500),
+        _fixed(gb: 10, days: 30, cents: 1000), // best: 1.00/GB
+      ]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plan-best-value-fixed-10.0-30')),
+          findsOneWidget);
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('fixed-days-filter')),
+          matching: find.text('7 days')));
+      await tester.pumpAndSettle();
+      expect(find.text('Best value'), findsNothing);
+    });
+
+    testWidgets('F19: trip-length chips say "1 day", never "1 days"',
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(_app([
+        _fixed(gb: 1, days: 1),
+        _fixed(gb: 1, days: 7),
+      ]));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('fixed-days-filter')),
+              matching: find.text('1 day')),
+          findsOneWidget);
     });
 
     testWidgets(
@@ -723,6 +989,8 @@ void main() {
       final buy = tester.widget<PillButton>(find.ancestor(
           of: find.text('Buy Now'), matching: find.byType(PillButton)));
       expect(buy.onPressed, isNull);
+      // FR-F19: the bar names no plan it cannot buy.
+      expect(find.byKey(const ValueKey('sticky-total-summary')), findsNothing);
     });
 
     testWidgets('F06b: Buy Now on a quoted day count carries the quote',
@@ -744,40 +1012,37 @@ void main() {
           startsWith('2.94 GB total · 6 days'));
     });
     testWidgets(
-        'F01: the recommended card fits 360 dp at text scale 1.3 with a '
-        '5-figure BDT price', (tester) async {
+        'F19: a featured, best-value row with a 5-figure BDT price fits '
+        '360 dp at text scale 1.3', (tester) async {
       tester.view.physicalSize = const Size(1080, 1920);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_app([
-        _fixed(gb: 1, days: 7),
+        _fixed(gb: 1, days: 7, cents: 99999),
         _featuredFixed(gb: 50, days: 30, cents: 99999),
       ], currency: 'BDT', rate: 130, textScale: 1.3));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('recommended-price-featured-50.0-30')),
+      await tester.ensureVisible(card('featured-50.0-30'));
+      expect(find.byKey(const ValueKey('plan-recommended-featured-50.0-30')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-best-value-featured-50.0-30')),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-        'F01: picking a recommended plan that sits off-screen scrolls the '
-        'carousel to it', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
+        'F19: the hero name fades into the toolbar once the hero has '
+        'scrolled away', (tester) async {
+      _tall(tester);
       await tester.pumpWidget(_app([
-        for (var i = 1; i <= 6; i++) _fixed(gb: i.toDouble(), days: 7),
-        _featuredFixed(gb: 50, days: 30),
+        for (var i = 1; i <= 8; i++) _fixed(gb: i.toDouble(), days: 7),
       ]));
       await tester.pumpAndSettle();
-      expect(tester.getRect(card('featured-50.0-30')).left, greaterThan(360));
-
-      await tester
-          .tap(find.byKey(const ValueKey('recommended-card-featured-50.0-30')));
+      expect(find.byKey(const ValueKey('plans-collapsed-title')), findsNothing);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
       await tester.pumpAndSettle();
-      final rect = tester.getRect(card('featured-50.0-30'));
-      expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.right, lessThanOrEqualTo(360));
+      expect(
+          find.byKey(const ValueKey('plans-collapsed-title')), findsOneWidget);
     });
 
     testWidgets('a destination with no active plans keeps the no-plans copy',
@@ -814,7 +1079,8 @@ void main() {
     });
 
     testWidgets(
-        'the scrim keeps >= 0.5 night through the toolbar band, so white '
+        'the scrim keeps >= 0.5 night through the toolbar band (top 40% of '
+        'the short hero), so white '
         'Back/Share stay >= 3:1 over a bright photo', (tester) async {
       _tall(tester);
       await tester
@@ -824,12 +1090,12 @@ void main() {
           .widget<DecoratedBox>(find.byKey(const ValueKey('plans-hero-scrim')));
       final g = (scrim.decoration as BoxDecoration).gradient! as LinearGradient;
       for (var i = 0; i < g.colors.length; i++) {
-        if (g.stops![i] <= 0.35) {
+        if (g.stops![i] <= 0.4) {
           expect(g.colors[i].a, greaterThanOrEqualTo(0.5),
               reason: 'stop ${g.stops![i]}');
         }
       }
-      expect(g.stops, contains(0.35));
+      expect(g.stops, contains(0.4));
     });
 
     testWidgets('no photo: the purple header, no image request',
@@ -930,13 +1196,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('days-plus')));
       await settle(tester);
-      await tester.ensureVisible(find.text('Validity'));
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('sticky-total-summary')))
+              .data,
+          '0.49 GB/day · 8 days');
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('plan-details-link')));
+      await tester.tap(find.byKey(const ValueKey('plan-details-link')));
+      await tester.pumpAndSettle();
+      expect(find.text('8-day validity'), findsOneWidget);
+      expect(find.text('7-day validity'), findsNothing);
+      // The base row's supplier title would say 7 days: not shown.
       expect(
           find.descendant(
-              of: find.ancestor(
-                  of: find.text('Validity'), matching: find.byType(Row)),
-              matching: find.text('8 days')),
+              of: find.byType(PlanDetailSheet),
+              matching: find.text('0.49 GB/day · 8 days')),
           findsOneWidget);
+      expect(find.text('Japan dp049x7'), findsNothing);
     });
 
     testWidgets(

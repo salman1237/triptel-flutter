@@ -1,6 +1,7 @@
 export '../../../core/format/day_count.dart';
 import '../../../core/format/day_count.dart';
 import '../data/models/featured_package.dart';
+import '../../../core/money/money.dart';
 import '../data/models/product.dart';
 
 /// FR-202b: a featured package's data label -- `GET /catalog/featured`
@@ -164,11 +165,14 @@ enum PlanSort {
 
 /// FR-F05: Fixed Data plans narrowed to [dataGb] / [days] (null = any),
 /// then ordered by [sort] (ties: price, then data, then days).
+/// FR-F19: [descending] flips only the chosen key -- ties still list the
+/// cheapest / smallest first.
 List<Product> filterFixedPlans(
   List<Product> plans, {
   double? dataGb,
   int? days,
   PlanSort sort = PlanSort.data,
+  bool descending = false,
 }) {
   final out = plans
       .where((p) => dataGb == null || p.dataAmountGb == dataGb)
@@ -184,9 +188,9 @@ List<Product> filterFixedPlans(
     PlanSort.data => [data, byDays, price],
   };
   out.sort((a, b) {
-    for (final c in order) {
-      final r = c(a, b);
-      if (r != 0) return r;
+    for (var i = 0; i < order.length; i++) {
+      final r = order[i](a, b);
+      if (r != 0) return i == 0 && descending ? -r : r;
     }
     return 0;
   });
@@ -242,3 +246,47 @@ String dayPassTotalGbLabel(Product p) =>
 /// FR-F06b: the same label for a quoted total (custom days).
 String dayPassTotalGbLabelOf(double totalGb) =>
     '${_trimTrailingZeros(totalGb)} GB total';
+
+/// FR-F19: the "Best value" badge -- the Fixed plan with the lowest price
+/// per GB (a tie goes to the bigger plan). Null when there is nothing to
+/// compare: fewer than two distinct sizes, or every plan costing the same
+/// per GB. Day Pass / Unlimited rows never take part (no comparable GB).
+/// Ties: the bigger plan, then the longer one, then the id (stable).
+String? bestValuePlanId(List<Product> plans) {
+  final fixed = [
+    for (final p in plans)
+      if (planShape(p) == PlanShape.fixed && p.dataAmountGb > 0) p,
+  ];
+  if (fixed.map((p) => p.dataAmountGb).toSet().length < 2) return null;
+  double perGb(Product p) => p.retailPrice.eurCents / p.dataAmountGb;
+  final rates = fixed.map(perGb).toList();
+  final min = rates.reduce((a, b) => a < b ? a : b);
+  final max = rates.reduce((a, b) => a > b ? a : b);
+  if ((max - min).abs() < 0.005) return null;
+  final best = fixed.where((p) => (perGb(p) - min).abs() < 0.005).toList()
+    ..sort((a, b) {
+      final byGb = b.dataAmountGb.compareTo(a.dataAmountGb);
+      if (byGb != 0) return byGb;
+      final byDays = b.validityDays.compareTo(a.validityDays);
+      return byDays != 0 ? byDays : a.id.compareTo(b.id);
+    });
+  return best.first.id;
+}
+
+/// FR-F19: a Fixed plan's price per GB (EUR cents, rounded) -- the hint
+/// under bigger plans' prices. Null at 1 GB or less (it would just repeat
+/// the price) and for Day Pass / Unlimited.
+Money? pricePerGb(Product p) {
+  if (planShape(p) != PlanShape.fixed || p.dataAmountGb <= 1) return null;
+  return Money((p.retailPrice.eurCents / p.dataAmountGb).round());
+}
+
+/// FR-F19: the hero's "from" price -- the cheapest of [plans].
+Money? lowestPrice(List<Product> plans) => plans.isEmpty
+    ? null
+    : plans
+        .map((p) => p.retailPrice)
+        .reduce((a, b) => a.eurCents <= b.eurCents ? a : b);
+
+/// FR-F19: "1 plan" / "12 plans".
+String planCountLabel(int n) => n == 1 ? '1 plan' : '$n plans';

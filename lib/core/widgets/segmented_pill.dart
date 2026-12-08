@@ -14,9 +14,13 @@ class SegmentedPill extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     this.expand = false,
+    this.icons,
   });
 
   final List<String> options;
+
+  /// Optional leading icon per segment (same length as [options]).
+  final List<IconData>? icons;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
   final bool expand;
@@ -55,18 +59,38 @@ class SegmentedPill extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             constraints: const BoxConstraints(minHeight: 48),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: expand ? 12 : 20),
             decoration: BoxDecoration(
               color: selected ? AppColors.surface : Colors.transparent,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               boxShadow: selected ? const [appCardShadow] : null,
             ),
-            child: Text(
-              options[i],
-              textAlign: TextAlign.center,
-              style: AppTypography.label(
-                color: selected ? AppColors.primary : AppColors.inkMuted,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icons != null) ...[
+                  Icon(icons![i],
+                      size: 18,
+                      color: selected ? AppColors.primary : AppColors.inkMuted),
+                  const SizedBox(width: 6),
+                ],
+                // One line, scaled down when narrow (360 dp at text scale
+                // 1.3): never "Unlimi / ted".
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      options[i],
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.label(
+                        color:
+                            selected ? AppColors.primary : AppColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

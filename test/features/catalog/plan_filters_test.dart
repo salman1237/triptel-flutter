@@ -61,6 +61,16 @@ void main() {
       expect(filterFixedPlans(plans, sort: PlanSort.data).map((p) => p.id),
           ['1gb7', '1gb30', '5gb7', '5gb30']);
     });
+    test('FR-F19: descending flips the chosen key; ties stay cheapest first',
+        () {
+      List<String> desc(PlanSort s) =>
+          filterFixedPlans(plans, sort: s, descending: true)
+              .map((p) => p.id)
+              .toList();
+      expect(desc(PlanSort.price), ['5gb30', '1gb30', '1gb7', '5gb7']);
+      expect(desc(PlanSort.days), ['1gb30', '5gb30', '5gb7', '1gb7']);
+      expect(desc(PlanSort.data), ['5gb7', '5gb30', '1gb7', '1gb30']);
+    });
   });
 
   group('FR-F06 day pass options', () {

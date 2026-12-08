@@ -24,23 +24,24 @@ import '../application/share_destination.dart';
 import '../data/models/country.dart';
 import '../data/models/destination.dart';
 import '../data/models/product.dart';
-import 'coverage_sheet.dart';
 import 'plan_detail_sheet.dart';
 
-/// FR-204 / FR-R07 (screenbook p04) / FR-F01–F06: package details at
-/// `/explore/<slug>`.
+/// FR-204 / FR-R07 / FR-F01–F06b, laid out per FR-F19 (the decluttered
+/// page): `/explore/<slug>`.
 ///
-/// A pinned top bar keeps Back, Share and the currency switcher in reach while
-/// the page scrolls (F04) over a gradient hero with the flag (no destination
-/// photos yet: F03 is blocked on backend FR-M01). Below it:
-/// - "Recommended for you": the country's real `is_featured` pick, hidden if
-///   there is none (F01).
-/// - Plan-shape chips.
-/// - Shape controls: GB / days filters + sort for Fixed Data (F05), and a
-///   GB/day choice plus a (− days +) stepper over the real day variants for a
-///   Day Pass (F06).
-/// - A horizontal card carousel whose selected card is wider and deep (F02).
-/// - Info rows, and a sticky "Buy Now" through FR-301's compatibility gate.
+/// - A short photo hero (F03) carrying the flag, the name and the "from"
+///   price; Back, Share and the currency switcher stay pinned (F04) and the
+///   name fades into the toolbar once the hero scrolls away.
+/// - A Data / Day Pass / Unlimited segmented switch (only the shapes that
+///   exist).
+/// - Fixed Data (F05): one "How long is your trip?" chip row, then "N plans"
+///   with a Sort button whose sheet also holds the data-size filter.
+/// - Day Pass (F06/F06b): GB/day chips and the 1–365 days stepper.
+/// - Plans as a vertical list; the selected row has a purple border and a
+///   tick. The admin-featured pick (F01) and the cheapest per GB wear
+///   "Recommended" / "Best value" badges on their own rows.
+/// - One "Plan details" row opens the coverage / validity / type sheet.
+/// - A sticky bar naming what Buy Now buys, through FR-301's gate.
 class DestinationPlansScreen extends ConsumerStatefulWidget {
   const DestinationPlansScreen({super.key, required this.slug});
 
@@ -59,6 +60,7 @@ class _DestinationPlansScreenState
   double? _fixedGb;
   int? _fixedDays;
   PlanSort _sort = PlanSort.data;
+  bool _sortDescending = false;
   // F06 (Day Pass): null = the first real option.
   double? _perDay;
   int? _days;
@@ -72,6 +74,10 @@ class _DestinationPlansScreenState
   /// are quoted from its package (not another variant with the same
   /// GB/day); null = the cheapest row of that GB/day.
   String? _dayPassBaseId;
+
+  /// FR-F01/F19: the row the recommended link just selected -- scrolled
+  /// into view once; cleared by any other choice.
+  String? _revealId;
 
   @override
   void dispose() {
@@ -90,13 +96,14 @@ class _DestinationPlansScreenState
     });
   }
 
-  /// "Recommended for you" picks a product that may sit behind another
-  /// shape, filter or day count: show exactly that card.
+  /// FR-F01/F19: the recommended pick may sit behind another shape or a
+  /// filter -- show exactly that row.
   void _selectRecommended(Product product) => setState(() {
         _quoteDebounce?.cancel();
         _dayPassBaseId = product.id;
         _shape = planShape(product);
         _selectedProductId = product.id;
+        _revealId = product.id;
         _fixedGb = null;
         _fixedDays = null;
         if (_shape == PlanShape.dayPass) {
@@ -121,15 +128,18 @@ class _DestinationPlansScreenState
             fixedGb: _fixedGb,
             fixedDays: _fixedDays,
             sort: _sort,
+            sortDescending: _sortDescending,
             perDay: _perDay,
             days: _days,
             quotedDays: _quotedDays,
             dayPassBaseId: _dayPassBaseId,
+            revealId: _revealId,
             onShapeChanged: (shape) => setState(() {
               _shape = shape;
               _selectedProductId = null;
             }),
             onProductSelected: (id) => setState(() {
+              _revealId = null;
               _selectedProductId = id;
               _dayPassBaseId = id;
             }),
@@ -143,6 +153,7 @@ class _DestinationPlansScreenState
               _selectedProductId = null;
             }),
             onSort: (s) => setState(() => _sort = s),
+            onSortDescending: (v) => setState(() => _sortDescending = v),
             onPerDay: (v) => setState(() {
               _quoteDebounce?.cancel();
               _dayPassBaseId = null;
@@ -189,16 +200,19 @@ class _Body extends ConsumerWidget {
     required this.fixedGb,
     required this.fixedDays,
     required this.sort,
+    required this.sortDescending,
     required this.perDay,
     required this.days,
     required this.quotedDays,
     required this.dayPassBaseId,
+    required this.revealId,
     required this.onShapeChanged,
     required this.onProductSelected,
     required this.onRecommended,
     required this.onFixedGb,
     required this.onFixedDays,
     required this.onSort,
+    required this.onSortDescending,
     required this.onPerDay,
     required this.onDays,
     required this.onBuy,
@@ -210,16 +224,19 @@ class _Body extends ConsumerWidget {
   final double? fixedGb;
   final int? fixedDays;
   final PlanSort sort;
+  final bool sortDescending;
   final double? perDay;
   final int? days;
   final int? quotedDays;
   final String? dayPassBaseId;
+  final String? revealId;
   final ValueChanged<PlanShape> onShapeChanged;
   final ValueChanged<String> onProductSelected;
   final ValueChanged<Product> onRecommended;
   final ValueChanged<double?> onFixedGb;
   final ValueChanged<int?> onFixedDays;
   final ValueChanged<PlanSort> onSort;
+  final ValueChanged<bool> onSortDescending;
   final ValueChanged<double> onPerDay;
   final ValueChanged<int> onDays;
   final void Function(Product product, DayPassQuote? dayPass) onBuy;
@@ -251,13 +268,15 @@ class _Body extends ConsumerWidget {
 
     // Shape-specific narrowing (F05 / F06).
     final shapePlans = plansInOrder(active, effectiveShape);
-    Widget? controls;
+    final controls = <Widget>[];
     Widget Function(Product? selected)? dayPassControls;
     List<Product> plans;
+    String? bestValueId;
     // FR-F06b: a Day Pass for days no synced row has -- priced by the
     // server's quote for the cheapest row of that GB/day.
     Product? customBase;
     int? customDays;
+    double? customPerDay;
     AsyncValue<DayPassQuote>? customQuote;
     switch (effectiveShape) {
       case PlanShape.fixed:
@@ -265,18 +284,26 @@ class _Body extends ConsumerWidget {
         final dayOpts = planValidityDays(shapePlans);
         final gb = sizes.contains(fixedGb) ? fixedGb : null;
         final d = dayOpts.contains(fixedDays) ? fixedDays : null;
-        plans = filterFixedPlans(shapePlans, dataGb: gb, days: d, sort: sort);
-        controls = _FixedControls(
-          sizes: sizes,
-          days: dayOpts,
-          selectedGb: gb,
-          selectedDays: d,
+        plans = filterFixedPlans(shapePlans,
+            dataGb: gb, days: d, sort: sort, descending: sortDescending);
+        // Stable while filtering: the best of everything on offer, shown
+        // only when it is in view.
+        bestValueId = bestValuePlanId(shapePlans);
+        if (dayOpts.length > 1) {
+          controls.add(_TripLengthChips(
+              days: dayOpts, selected: d, onChanged: onFixedDays));
+        }
+        controls.add(_ListHeader(
+          count: plans.length,
           sort: sort,
-          showSort: shapePlans.length > 2,
-          onGb: onFixedGb,
-          onDays: onFixedDays,
+          descending: sortDescending,
+          sizes: sizes,
+          selectedGb: gb,
+          showSortButton: shapePlans.length > 2 || sizes.length > 1,
           onSort: onSort,
-        );
+          onDescending: onSortDescending,
+          onGb: onFixedGb,
+        ));
       case PlanShape.dayPass:
         final perDayOpts = dayPassPerDayOptions(shapePlans);
         final pd = perDayOpts.contains(perDay) ? perDay! : perDayOpts.first;
@@ -299,6 +326,7 @@ class _Body extends ConsumerWidget {
           customBase = rows.firstWhere((p) => p.id == dayPassBaseId,
               orElse: () => rows.first);
           customDays = d;
+          customPerDay = pd;
           // Asked only once the stepper has settled on this day count.
           customQuote = quotedDays == d
               ? ref.watch(
@@ -330,91 +358,83 @@ class _Body extends ConsumerWidget {
             );
       case PlanShape.unlimited:
         plans = shapePlans;
+        if (plans.length > 1) {
+          controls.add(_ListHeader(
+            count: plans.length,
+            sort: sort,
+            descending: sortDescending,
+            sizes: const [],
+            selectedGb: null,
+            showSortButton: false,
+            onSort: onSort,
+            onDescending: onSortDescending,
+            onGb: onFixedGb,
+          ));
+        }
     }
 
-    // The first card is selected until the user picks another, so "Buy Now"
+    // The first row is selected until the user picks another, so "Buy Now"
     // always names a real plan (p04 opens with one selected).
     final selected = plans.isEmpty
         ? null
         : plans.firstWhere((p) => p.id == selectedProductId,
             orElse: () => plans.first);
-    controls ??= dayPassControls?.call(selected);
+    if (dayPassControls != null) controls.add(dayPassControls(selected));
 
     final country = destination.country;
+    final from = lowestPrice(active);
+    // FR-F01: the badge shows the pick on its own row; when it is on
+    // another tab or filtered out, one line links to it instead.
     final featured = featuredPlans(active);
+    final hiddenPick =
+        featured.isEmpty || featured.any((p) => plans.any((q) => q.id == p.id))
+            ? null
+            : featured.first;
+    final detailsProduct = selected ?? customBase;
     return Column(
       children: [
         Expanded(
           child: CustomScrollView(
             slivers: [
-              _HeroAppBar(country: country),
+              _HeroAppBar(
+                country: country,
+                fromText: from == null ? '' : money(from),
+              ),
               SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.gutter, 18, AppSpacing.gutter, 0),
-                      child: Row(
-                        children: [
-                          FlagAvatar(flagUrl: country.flagUrl, size: 32),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text('${country.nameEn} eSIM',
-                                key: const ValueKey('plans-title'),
-                                style: AppTypography.headline()),
-                          ),
-                          if (selected != null)
-                            Text(price(selected),
-                                key: const ValueKey('plans-selected-price'),
-                                style: AppTypography.headline(
-                                    color: AppColors.primary))
-                          else if (customQuote case AsyncData(:final value))
-                            Text(money(value.retailPrice),
-                                key: const ValueKey('plans-selected-price'),
-                                style: AppTypography.headline(
-                                    color: AppColors.primary)),
-                        ],
-                      ),
-                    ),
-                    if (selected != null)
+                    if (shapes.length > 1)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.gutter, 6, AppSpacing.gutter, 0),
-                        // The supplier's own title: the one field that tells
-                        // otherwise-identical plans apart.
-                        child: Text(selected.titleEn,
-                            key: const ValueKey('plans-selected-title'),
-                            style: AppTypography.caption(
-                                color: AppColors.inkMuted)),
+                            AppSpacing.gutter, 18, AppSpacing.gutter, 0),
+                        child: SegmentedPill(
+                          key: const ValueKey('plan-shape-switch'),
+                          expand: true,
+                          options: [for (final s in shapes) _shapeLabels[s]!],
+                          selectedIndex: shapes.indexOf(effectiveShape),
+                          onChanged: (i) => onShapeChanged(shapes[i]),
+                        ),
                       ),
-                    if (featured.isNotEmpty)
-                      _RecommendedSection(
-                        products: featured,
-                        selectedId: selected?.id,
-                        priceOf: price,
-                        onTap: onRecommended,
+                    if (hiddenPick != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.gutter, 12, AppSpacing.gutter, 0),
+                        child: _RecommendedLink(
+                          product: hiddenPick,
+                          priceText: price(hiddenPick),
+                          onTap: () => onRecommended(hiddenPick),
+                        ),
                       ),
-                    if (shapes.length > 1) ...[
-                      const SizedBox(height: 16),
-                      FilterChips(
-                        key: const ValueKey('plan-shape-chips'),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.gutter),
-                        options: [for (final s in shapes) _shapeLabels[s]!],
-                        selectedIndex: shapes.indexOf(effectiveShape),
-                        onChanged: (i) => onShapeChanged(shapes[i]),
-                      ),
+                    for (final c in controls) ...[
+                      const SizedBox(height: 14),
+                      c,
                     ],
-                    if (controls != null) ...[
-                      const SizedBox(height: 12),
-                      controls,
-                    ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     if (customBase != null)
                       _CustomDayPassCard(
                         quote: customQuote!,
-                        perDayGb: dayPassPerDayGb(customBase),
+                        perDayGb: customPerDay!,
                         days: customDays!,
                         money: money,
                         onRetry: () => ref.invalidate(dayPassQuoteProvider(
@@ -432,23 +452,36 @@ class _Body extends ConsumerWidget {
                         ),
                       )
                     else
-                      _PlanCarousel(
+                      _PlanList(
                         plans: plans,
                         selectedId: selected?.id,
-                        priceOf: price,
+                        bestValueId: bestValueId,
+                        revealId: revealId,
+                        money: money,
                         countryName: country.nameEn,
                         onSelected: onProductSelected,
                       ),
-                    if (selected != null || customBase != null)
+                    if (detailsProduct != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.gutter, 20, AppSpacing.gutter, 24),
-                        child: _InfoRows(
-                          product: selected ?? customBase!,
-                          country: country,
-                          validityDays: customDays,
+                            AppSpacing.gutter, 16, AppSpacing.gutter, 24),
+                        child: IconTileGroup(
+                          children: [
+                            IconTileRow(
+                              key: const ValueKey('plan-details-link'),
+                              icon: Icons.info_outline,
+                              title: 'Plan details',
+                              subtitle: 'Coverage, validity & plan type',
+                              onTap: () => showPlanDetailSheet(context,
+                                  product: detailsProduct,
+                                  countryName: country.nameEn,
+                                  validityDays: customDays),
+                            ),
+                          ],
                         ),
-                      ),
+                      )
+                    else
+                      const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -456,6 +489,13 @@ class _Body extends ConsumerWidget {
           ),
         ),
         StickyTotalBar(
+          summaryText: selected != null
+              ? '${planDataLabel(selected)} · '
+                  '${dayCountLabel(selected.validityDays)}'
+              : customBase != null && customQuote is! AsyncError
+                  ? '${perDayLabel(customPerDay!)} · '
+                      '${dayCountLabel(customDays!)}'
+                  : null,
           totalText: selected != null
               ? price(selected)
               : switch (customQuote) {
@@ -476,23 +516,26 @@ class _Body extends ConsumerWidget {
   }
 }
 
-/// F04: the gradient hero as a pinned app bar -- Back, Share and the
-/// currency switcher stay at the top (on the purple bar) once the flag
-/// scrolls away.
+/// F04/F19: a short photo hero as a pinned app bar -- Back, Share and the
+/// currency switcher stay at the top, and the destination's name fades
+/// into the toolbar once the hero has scrolled away.
 class _HeroAppBar extends StatelessWidget {
-  const _HeroAppBar({required this.country});
+  const _HeroAppBar({required this.country, required this.fromText});
 
   final Country country;
+  final String fromText;
 
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
       key: const ValueKey('plans-app-bar'),
       pinned: true,
-      expandedHeight: 210,
+      expandedHeight: 176,
       backgroundColor: AppColors.primaryDeep,
       surfaceTintColor: Colors.transparent,
       foregroundColor: AppColors.surface,
+      titleSpacing: 0,
+      title: _CollapsedTitle(country: country),
       leading: IconButton(
         tooltip: 'Back',
         onPressed: () => Navigator.of(context).maybePop(),
@@ -511,40 +554,71 @@ class _HeroAppBar extends StatelessWidget {
           icon: const Icon(Icons.share, color: AppColors.surface),
         ),
         const Padding(
-          padding: EdgeInsets.only(right: AppSpacing.gutter),
+          padding: EdgeInsetsDirectional.only(end: AppSpacing.gutter),
           child: Center(child: CurrencyPillSwitcher()),
         ),
       ],
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
-        background: _HeroBackground(country: country),
+        background: _HeroBackground(country: country, fromText: fromText),
       ),
     );
   }
 }
 
-/// FR-F03: the destination's photo (admin-set `image_url`) under a night
-/// scrim, so Back/Share/currency stay readable; the flag moves to the
-/// corner. No photo -- or one that fails to load -- keeps the purple
-/// gradient header (it is always painted underneath).
-class _HeroBackground extends StatelessWidget {
-  const _HeroBackground({required this.country});
+/// FR-F19: the toolbar title -- absent while the hero shows the name,
+/// fading in over the last quarter of the collapse.
+class _CollapsedTitle extends StatelessWidget {
+  const _CollapsedTitle({required this.country});
 
   final Country country;
 
   @override
   Widget build(BuildContext context) {
-    final photo = country.imageUrl;
-    final flag = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border:
-            Border.all(color: AppColors.surface, width: photo == null ? 4 : 3),
-        boxShadow: const [appCardShadow],
+    final s =
+        context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final range = s == null ? 0.0 : s.maxExtent - s.minExtent;
+    final t = (s == null || range <= 0)
+        ? 1.0
+        : ((s.maxExtent - s.currentExtent) / range).clamp(0.0, 1.0);
+    final opacity = ((t - 0.75) / 0.25).clamp(0.0, 1.0);
+    // Gone (not just transparent) while the hero shows the name: one
+    // name for screen readers and finders.
+    if (opacity == 0) return const SizedBox.shrink();
+    return Opacity(
+      opacity: opacity,
+      child: Row(
+        key: const ValueKey('plans-collapsed-title'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FlagAvatar(flagUrl: country.flagUrl, size: 24),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(country.nameEn,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.headline(color: AppColors.surface)),
+          ),
+        ],
       ),
-      child:
-          FlagAvatar(flagUrl: country.flagUrl, size: photo == null ? 96 : 56),
     );
+  }
+}
+
+/// FR-F03/F19: the destination's photo (admin-set `image_url`) under a
+/// night scrim, with the flag, name and "from" price on it. No photo -- or
+/// one that fails to load -- keeps the purple gradient (always painted
+/// underneath).
+class _HeroBackground extends StatelessWidget {
+  const _HeroBackground({required this.country, required this.fromText});
+
+  final Country country;
+  final String fromText;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = country.imageUrl;
+    final onHero = AppColors.surface;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -574,26 +648,57 @@ class _HeroBackground extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                // >= 0.5 night through the toolbar band (top ~35%): white
-                // Back/Share keep >= 3:1 even over snow or sky (WCAG 1.4.11).
+                // >= 0.5 night through the toolbar band (top ~40% of this
+                // short hero): white Back/Share keep >= 3:1 even over snow
+                // or sky (WCAG 1.4.11). Dark again at the bottom, under the
+                // white name and price.
                 colors: [
                   AppColors.night.withValues(alpha: 0.6),
                   AppColors.night.withValues(alpha: 0.5),
-                  AppColors.night.withValues(alpha: 0.05),
-                  AppColors.night.withValues(alpha: 0.45),
+                  AppColors.night.withValues(alpha: 0.15),
+                  AppColors.night.withValues(alpha: 0.75),
                 ],
-                stops: const [0, 0.35, 0.6, 1],
+                stops: const [0, 0.4, 0.62, 1],
               ),
             ),
           ),
         ],
-        SafeArea(
-          bottom: false,
-          child: Align(
-            alignment: photo == null
-                ? const Alignment(0, 0.55)
-                : const AlignmentDirectional(-0.88, 0.8),
-            child: flag,
+        PositionedDirectional(
+          start: AppSpacing.gutter,
+          end: AppSpacing.gutter,
+          bottom: 18,
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: onHero, width: 2),
+                  boxShadow: const [appCardShadow],
+                ),
+                child: FlagAvatar(flagUrl: country.flagUrl, size: 44),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(country.nameEn,
+                        key: const ValueKey('plans-title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.title(color: onHero)),
+                    if (fromText.isNotEmpty)
+                      Text('eSIM plans from $fromText',
+                          key: const ValueKey('plans-from-price'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.label(
+                              color: onHero.withValues(alpha: 0.92))),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -601,188 +706,405 @@ class _HeroBackground extends StatelessWidget {
   }
 }
 
-/// F01: "Recommended for you" -- the destination's admin-featured pick(s).
-class _RecommendedSection extends StatelessWidget {
-  const _RecommendedSection({
-    required this.products,
-    required this.selectedId,
-    required this.priceOf,
-    required this.onTap,
-  });
+/// FR-F01/F19: one line pointing at the recommended pick when it is not in
+/// the list on screen (another tab, or filtered out).
+class _RecommendedLink extends StatelessWidget {
+  const _RecommendedLink(
+      {required this.product, required this.priceText, required this.onTap});
 
-  final List<Product> products;
-  final String? selectedId;
-  final String Function(Product) priceOf;
-  final ValueChanged<Product> onTap;
+  final Product product;
+  final String priceText;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      key: const ValueKey('recommended-section'),
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.gutter, 18, AppSpacing.gutter, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final what =
+        '${planDataLabel(product)} · ${dayCountLabel(product.validityDays)}';
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: const BorderSide(color: AppColors.line),
+      ),
+      child: InkWell(
+        key: ValueKey('recommended-link-${product.id}'),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 10),
+          child: Row(
             children: [
-              const Icon(Icons.auto_awesome, size: 18, color: AppColors.promo),
-              const SizedBox(width: 6),
-              Flexible(
-                child:
-                    Text('Recommended for you', style: AppTypography.label()),
+              const Icon(Icons.star_rounded, size: 20, color: AppColors.promo),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: 'Recommended: ',
+                        style: AppTypography.caption(color: AppColors.promo)),
+                    TextSpan(text: what, style: AppTypography.label()),
+                    if (priceText.isNotEmpty)
+                      TextSpan(
+                          text: '  $priceText',
+                          style: AppTypography.label(color: AppColors.primary)),
+                  ]),
+                ),
               ),
+              const Icon(Icons.chevron_right, color: AppColors.inkMuted),
             ],
           ),
-          const SizedBox(height: 8),
-          for (final p in products) ...[
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: ValueKey('recommended-card-${p.id}'),
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                onTap: () => onTap(p),
-                child: Ink(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    gradient: const LinearGradient(
-                      colors: [AppColors.primaryDeep, AppColors.primary],
-                    ),
-                    boxShadow: const [appCardShadow],
+        ),
+      ),
+    );
+  }
+}
+
+/// A section's small heading ("How long is your trip?").
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter, 0, AppSpacing.gutter, 8),
+        child: Text(text, style: AppTypography.label()),
+      );
+}
+
+/// F05/F19: Fixed Data's one filter row -- the trip length.
+class _TripLengthChips extends StatelessWidget {
+  const _TripLengthChips(
+      {required this.days, required this.selected, required this.onChanged});
+
+  final List<int> days;
+  final int? selected;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionLabel('How long is your trip?'),
+        FilterChips(
+          key: const ValueKey('fixed-days-filter'),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+          options: ['All', for (final d in days) dayCountLabel(d)],
+          selectedIndex: selected == null ? 0 : days.indexOf(selected!) + 1,
+          onChanged: (i) => onChanged(i == 0 ? null : days[i - 1]),
+        ),
+      ],
+    );
+  }
+}
+
+/// F05/F19: "N plans", the active data-size filter (tap to clear) and the
+/// Sort button, whose sheet holds the sort order and the data-size filter.
+class _ListHeader extends StatelessWidget {
+  const _ListHeader({
+    required this.count,
+    required this.sort,
+    required this.descending,
+    required this.sizes,
+    required this.selectedGb,
+    required this.showSortButton,
+    required this.onSort,
+    required this.onDescending,
+    required this.onGb,
+  });
+
+  final int count;
+  final PlanSort sort;
+  final bool descending;
+  final List<double> sizes;
+  final double? selectedGb;
+  final bool showSortButton;
+  final ValueChanged<PlanSort> onSort;
+  final ValueChanged<bool> onDescending;
+  final ValueChanged<double?> onGb;
+
+  Future<void> _openSheet(BuildContext context) => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _SortFilterSheet(
+          sort: sort,
+          descending: descending,
+          sizes: sizes,
+          selectedGb: selectedGb,
+          onSort: onSort,
+          onDescending: onDescending,
+          onGb: onGb,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final gb = selectedGb;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(planCountLabel(count),
+                      key: const ValueKey('plans-count'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.label(color: AppColors.inkMuted)),
+                ),
+                if (gb != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(child: _ActiveFilterPill(gb: gb, onClear: onGb)),
+                ],
+              ],
+            ),
+          ),
+          if (showSortButton)
+            Flexible(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  key: const ValueKey('plan-sort-button'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    shape: const StadiumBorder(
+                        side: BorderSide(color: AppColors.line)),
+                    backgroundColor: AppColors.surface,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  child: Row(
-                    children: [
-                      const TintedIcon(
-                          icon: Icons.star_rounded,
-                          accent: AppColors.surface,
-                          size: 40),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${planDataLabel(p)} · ${dayCountLabel(p.validityDays)}',
-                              style:
-                                  AppTypography.label(color: AppColors.surface),
-                            ),
-                            Text(p.titleEn,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption(
-                                    color: AppColors.surface
-                                        .withValues(alpha: 0.85))),
-                          ],
+                  onPressed: () => _openSheet(context),
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Semantics(
+                    label: 'Sort by ${sort.label}, '
+                        '${descending ? 'descending' : 'ascending'}',
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text('Sort: ${sort.label}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.label(
+                                  color: AppColors.primary)),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Capped + scaled down: a 5-figure converted price at
-                      // a large font must not push past the card edge.
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 120),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(priceOf(p),
-                                  key: ValueKey('recommended-price-${p.id}'),
-                                  style: AppTypography.headline(
-                                      color: AppColors.surface)),
-                            ),
-                            Text(
-                                p.id == selectedId ? 'Selected' : 'Tap to pick',
-                                style: AppTypography.caption(
-                                    color: AppColors.surface
-                                        .withValues(alpha: 0.85))),
-                          ],
+                        const SizedBox(width: 4),
+                        // FR-F19: arrow down = ascending, arrow up =
+                        // descending (the user's convention).
+                        Icon(
+                          descending
+                              ? Icons.arrow_upward_rounded
+                              : Icons.arrow_downward_rounded,
+                          key: ValueKey(
+                              'plan-sort-direction-${descending ? 'desc' : 'asc'}'),
+                          size: 18,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-          ],
         ],
       ),
     );
   }
 }
 
-/// F05: Fixed Data filters (data size, days) + sort.
-class _FixedControls extends StatelessWidget {
-  const _FixedControls({
-    required this.sizes,
-    required this.days,
-    required this.selectedGb,
-    required this.selectedDays,
-    required this.sort,
-    required this.showSort,
-    required this.onGb,
-    required this.onDays,
-    required this.onSort,
-  });
+/// F05/F19: the data-size filter set in the Sort sheet, shown beside the
+/// count; tapping it clears the filter.
+class _ActiveFilterPill extends StatelessWidget {
+  const _ActiveFilterPill({required this.gb, required this.onClear});
 
-  final List<double> sizes;
-  final List<int> days;
-  final double? selectedGb;
-  final int? selectedDays;
-  final PlanSort sort;
-  final bool showSort;
-  final ValueChanged<double?> onGb;
-  final ValueChanged<int?> onDays;
-  final ValueChanged<PlanSort> onSort;
+  final double gb;
+  final ValueChanged<double?> onClear;
 
   @override
   Widget build(BuildContext context) {
-    Widget label(IconData icon, String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 8, 0, 6),
-          child: Row(children: [
-            Icon(icon, size: 16, color: AppColors.inkMuted),
-            const SizedBox(width: 6),
-            Text(text, style: AppTypography.caption(color: AppColors.inkMuted)),
-          ]),
-        );
-    const pad = EdgeInsets.symmetric(horizontal: AppSpacing.gutter);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (sizes.length > 1) ...[
-          label(Icons.data_usage_rounded, 'Data'),
-          FilterChips(
-            key: const ValueKey('fixed-data-filter'),
-            padding: pad,
-            options: ['All', for (final s in sizes) fixedSizeLabel(s)],
-            selectedIndex:
-                selectedGb == null ? 0 : sizes.indexOf(selectedGb!) + 1,
-            onChanged: (i) => onGb(i == 0 ? null : sizes[i - 1]),
+    final label = fixedSizeLabel(gb);
+    void clear() => onClear(null);
+    // The Semantics node carries the tap itself: excludeSemantics would
+    // otherwise drop the InkWell's action for TalkBack/VoiceOver.
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: 'Showing $label plans. Tap to show all sizes',
+      onTap: clear,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('fixed-data-active'),
+          customBorder: const StadiumBorder(),
+          onTap: clear,
+          // A 48 dp hit area (NFR) around a compact visible pill.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              widthFactor: 1,
+              child: DecoratedBox(
+                decoration: const ShapeDecoration(
+                    color: AppColors.lilac100, shape: StadiumBorder()),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(
+                                color: AppColors.primary)),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.close,
+                          size: 16, color: AppColors.primary),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
-        if (days.length > 1) ...[
-          label(Icons.event_rounded, 'Days'),
-          FilterChips(
-            key: const ValueKey('fixed-days-filter'),
-            padding: pad,
-            options: ['All', for (final d in days) '$d days'],
-            selectedIndex:
-                selectedDays == null ? 0 : days.indexOf(selectedDays!) + 1,
-            onChanged: (i) => onDays(i == 0 ? null : days[i - 1]),
+        ),
+      ),
+    );
+  }
+}
+
+/// F05/F19: sort order + data-size filter, applied as they are tapped.
+class _SortFilterSheet extends StatefulWidget {
+  const _SortFilterSheet({
+    required this.sort,
+    required this.descending,
+    required this.sizes,
+    required this.selectedGb,
+    required this.onSort,
+    required this.onDescending,
+    required this.onGb,
+  });
+
+  final PlanSort sort;
+  final bool descending;
+  final List<double> sizes;
+  final double? selectedGb;
+  final ValueChanged<PlanSort> onSort;
+  final ValueChanged<bool> onDescending;
+  final ValueChanged<double?> onGb;
+
+  @override
+  State<_SortFilterSheet> createState() => _SortFilterSheetState();
+}
+
+class _SortFilterSheetState extends State<_SortFilterSheet> {
+  late PlanSort _sort = widget.sort;
+  late bool _descending = widget.descending;
+  late double? _gb = widget.selectedGb;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizes = widget.sizes;
+    return Container(
+      key: const ValueKey('plan-sort-sheet'),
+      decoration: const BoxDecoration(
+        color: AppColors.lilac50,
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.gutter, 0, 8, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('Sort & filter',
+                          style: AppTypography.headline()),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const _SectionLabel('Sort by'),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                child: SegmentedPill(
+                  key: const ValueKey('fixed-sort'),
+                  expand: true,
+                  options: [for (final s in PlanSort.values) s.label],
+                  selectedIndex: PlanSort.values.indexOf(_sort),
+                  onChanged: (i) {
+                    setState(() => _sort = PlanSort.values[i]);
+                    widget.onSort(_sort);
+                  },
+                ),
+              ),
+              const SizedBox(height: 18),
+              const _SectionLabel('Order'),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                // FR-F19: arrow down = ascending, arrow up = descending.
+                child: SegmentedPill(
+                  key: const ValueKey('fixed-sort-order'),
+                  expand: true,
+                  options: const ['Ascending', 'Descending'],
+                  icons: const [
+                    Icons.arrow_downward_rounded,
+                    Icons.arrow_upward_rounded,
+                  ],
+                  selectedIndex: _descending ? 1 : 0,
+                  onChanged: (i) {
+                    setState(() => _descending = i == 1);
+                    widget.onDescending(_descending);
+                  },
+                ),
+              ),
+              if (sizes.length > 1) ...[
+                const SizedBox(height: 18),
+                const _SectionLabel('Data'),
+                FilterChips(
+                  key: const ValueKey('fixed-data-filter'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                  options: ['All', for (final s in sizes) fixedSizeLabel(s)],
+                  selectedIndex: _gb == null ? 0 : sizes.indexOf(_gb!) + 1,
+                  onChanged: (i) {
+                    setState(() => _gb = i == 0 ? null : sizes[i - 1]);
+                    widget.onGb(_gb);
+                  },
+                ),
+              ],
+              const SizedBox(height: 20),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                child: PillButton(
+                  key: const ValueKey('plan-sort-done'),
+                  label: 'Show plans',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+            ],
           ),
-        ],
-        if (showSort) ...[
-          label(Icons.sort_rounded, 'Sort by'),
-          FilterChips(
-            key: const ValueKey('fixed-sort'),
-            padding: pad,
-            options: [for (final s in PlanSort.values) s.label],
-            selectedIndex: PlanSort.values.indexOf(sort),
-            onChanged: (i) => onSort(PlanSort.values[i]),
-          ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
@@ -825,7 +1147,8 @@ class _DayPassControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (perDayOptions.length > 1)
+        if (perDayOptions.length > 1) ...[
+          const _SectionLabel('Data per day'),
           FilterChips(
             key: const ValueKey('perday-filter'),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
@@ -833,9 +1156,11 @@ class _DayPassControls extends StatelessWidget {
             selectedIndex: perDayOptions.indexOf(perDay),
             onChanged: (k) => onPerDay(perDayOptions[k]),
           ),
+          const SizedBox(height: 14),
+        ],
+        const _SectionLabel('How many days?'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter, 12, AppSpacing.gutter, 0),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
           child: Container(
             key: const ValueKey('days-stepper'),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -953,10 +1278,11 @@ class _DaysDialogState extends State<_DaysDialog> {
   }
 }
 
-/// FR-F06b: the plan card for a Day Pass at a day count no synced row has.
-/// Everything on it is the server's quote; while it loads it says so, and
-/// a refusal shows the server's own reason (e.g. a supplier that only
-/// sells its listed days) with Buy disabled.
+/// FR-F06b: the plan row for a Day Pass at a day count no synced row has,
+/// styled as the selected row (FR-F19). Everything on it is the server's
+/// quote; while it loads it says so, and a refusal shows the server's own
+/// reason (e.g. a supplier that only sells its listed days) with Buy
+/// disabled.
 class _CustomDayPassCard extends StatelessWidget {
   const _CustomDayPassCard({
     required this.quote,
@@ -977,37 +1303,46 @@ class _CustomDayPassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onCard = AppColors.surface;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
       child: Container(
         key: const ValueKey('daypass-custom-card'),
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 14, 14),
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.primary, width: 2),
           boxShadow: const [appCardShadow],
         ),
         child: switch (quote) {
-          AsyncData(:final value) => Column(
+          AsyncData(:final value) => Row(
               children: [
-                Text(perDayLabel(perDayGb),
-                    style: AppTypography.title(color: onCard)),
-                const SizedBox(height: 4),
-                Text(dayCountLabel(days),
-                    style: AppTypography.body(color: onCard)),
-                Text(
-                  '${dayPassTotalGbLabelOf(value.totalDataGb)} over '
-                  '${dayCountLabel(days)}',
-                  key: const ValueKey('daypass-custom-total'),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.caption(
-                      color: onCard.withValues(alpha: 0.85)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _DataAndDays(
+                          data: perDayLabel(perDayGb),
+                          days: dayCountLabel(days)),
+                      Text(
+                        '${dayPassTotalGbLabelOf(value.totalDataGb)} over '
+                        '${dayCountLabel(days)}',
+                        key: const ValueKey('daypass-custom-total'),
+                        style: AppTypography.caption(color: AppColors.inkMuted),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Text(money(value.retailPrice),
-                    key: const ValueKey('daypass-custom-price'),
-                    style: AppTypography.headline(color: onCard)),
+                const SizedBox(width: 12),
+                _PriceColumn(
+                  price: Text(money(value.retailPrice),
+                      key: const ValueKey('daypass-custom-price'),
+                      maxLines: 1,
+                      style: AppTypography.headline(color: AppColors.primary)),
+                ),
+                const SizedBox(width: 10),
+                const Icon(Icons.check_circle_rounded,
+                    color: AppColors.primary, size: 24),
               ],
             ),
           AsyncError(:final error) => Column(
@@ -1020,15 +1355,12 @@ class _CustomDayPassCard extends StatelessWidget {
                       ? (error as ApiException).message
                       : "We couldn't price ${dayCountLabel(days)} right now.",
                   textAlign: TextAlign.center,
-                  style: AppTypography.body(color: onCard),
+                  style: AppTypography.body(),
                 ),
                 if (!_isRefusal(error)) ...[
                   const SizedBox(height: 10),
                   OutlinedButton(
                     key: const ValueKey('daypass-custom-retry'),
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: onCard,
-                        side: BorderSide(color: onCard)),
                     onPressed: onRetry,
                     child: const Text('Retry'),
                   ),
@@ -1039,17 +1371,16 @@ class _CustomDayPassCard extends StatelessWidget {
           // wrap, never overflow.
           _ => Column(
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 18,
                   height: 18,
-                  child:
-                      CircularProgressIndicator(strokeWidth: 2, color: onCard),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(height: 10),
                 Text('Pricing ${dayCountLabel(days)}…',
                     key: const ValueKey('daypass-custom-loading'),
                     textAlign: TextAlign.center,
-                    style: AppTypography.body(color: onCard)),
+                    style: AppTypography.body()),
               ],
             ),
         },
@@ -1058,193 +1389,260 @@ class _CustomDayPassCard extends StatelessWidget {
   }
 }
 
-/// F01/F02: when a card becomes selected (e.g. from "Recommended for you"
-/// while it sits off-screen in the carousel), scroll it into view.
-class _RevealWhenSelected extends StatefulWidget {
-  const _RevealWhenSelected({required this.selected, required this.child});
-
-  final bool selected;
-  final Widget child;
-
-  @override
-  State<_RevealWhenSelected> createState() => _RevealWhenSelectedState();
-}
-
-class _RevealWhenSelectedState extends State<_RevealWhenSelected> {
-  @override
-  void didUpdateWidget(_RevealWhenSelected oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.selected && !oldWidget.selected) {
-      // After the width animation has started from the new layout.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        // Only the carousel scrolls (Scrollable.ensureVisible would also
-        // move the page vertically on every card tap).
-        final box = context.findRenderObject();
-        if (box == null) return;
-        Scrollable.of(context, axis: Axis.horizontal).position.ensureVisible(
-            box,
-            alignment: 0.5,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
-
-/// F02: the plan cards as a horizontal carousel; the selected card is wider
-/// and deep (primary fill, light text) so it stands apart.
-class _PlanCarousel extends StatelessWidget {
-  const _PlanCarousel({
+/// FR-F19: the plans as a vertical list -- five or six visible at once, no
+/// sideways scrolling.
+class _PlanList extends StatelessWidget {
+  const _PlanList({
     required this.plans,
     required this.selectedId,
-    required this.priceOf,
+    required this.bestValueId,
+    required this.revealId,
+    required this.money,
     required this.countryName,
     required this.onSelected,
   });
 
   final List<Product> plans;
   final String? selectedId;
-  final String Function(Product) priceOf;
+  final String? bestValueId;
+  final String? revealId;
+  final String Function(Money) money;
   final String countryName;
   final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    // As tall as the tallest card (notes, Recommended chip, large fonts);
-    // a destination has a few dozen plans at most, so build them all.
-    return SingleChildScrollView(
+    return Padding(
       key: const ValueKey('plan-cards'),
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < plans.length; i++) ...[
-              if (i > 0) const SizedBox(width: 12),
-              _RevealWhenSelected(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < plans.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _RevealOnce(
+              reveal: plans[i].id == revealId,
+              child: _PlanRow(
+                product: plans[i],
+                priceText: money(plans[i].retailPrice),
+                perGbText: switch (pricePerGb(plans[i])) {
+                  final m? when money(m).isNotEmpty => '${money(m)}/GB',
+                  _ => null,
+                },
+                note: planCardNote(plans[i], plans, countryName: countryName),
+                bestValue: plans[i].id == bestValueId,
                 selected: plans[i].id == selectedId,
-                child: _PlanCard(
-                  product: plans[i],
-                  priceText: priceOf(plans[i]),
-                  note: planCardNote(plans[i], plans, countryName: countryName),
-                  selected: plans[i].id == selectedId,
-                  onTap: () => onSelected(plans[i].id),
-                ),
+                onTap: () => onSelected(plans[i].id),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({
+/// FR-F01/F19: scrolls its row into view when it becomes the one the
+/// recommended link selected (on first build or on the change), never on
+/// ordinary rebuilds.
+class _RevealOnce extends StatefulWidget {
+  const _RevealOnce({required this.reveal, required this.child});
+
+  final bool reveal;
+  final Widget child;
+
+  @override
+  State<_RevealOnce> createState() => _RevealOnceState();
+}
+
+class _RevealOnceState extends State<_RevealOnce> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.reveal) _schedule();
+  }
+
+  @override
+  void didUpdateWidget(_RevealOnce old) {
+    super.didUpdateWidget(old);
+    if (widget.reveal && !old.reveal) _schedule();
+  }
+
+  void _schedule() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Scrollable.ensureVisible(context,
+            alignment: 0.4,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut);
+      });
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// "1 GB · 7 days": the plan's size big, its days beside it (wrapping under
+/// it at large text sizes).
+class _DataAndDays extends StatelessWidget {
+  const _DataAndDays({required this.data, required this.days});
+
+  final String data;
+  final String days;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(children: [
+          TextSpan(text: data, style: AppTypography.headline()),
+          // Non-breaking: "· 15 days" wraps as one piece -- never "15 / days"
+          // or a dot left dangling at the end of the line.
+          TextSpan(
+              text: '  ·\u00A0${days.replaceAll(' ', '\u00A0')}',
+              style: AppTypography.body(color: AppColors.inkMuted)),
+        ]),
+      );
+}
+
+/// The price (scaled down, never overflowing) and an optional hint under it.
+class _PriceColumn extends StatelessWidget {
+  const _PriceColumn({required this.price, this.hint});
+
+  final Widget price;
+  final Widget? hint;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 130),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(fit: BoxFit.scaleDown, child: price),
+            if (hint != null) hint!,
+          ],
+        ),
+      );
+}
+
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({
     required this.product,
     required this.priceText,
     required this.selected,
+    required this.bestValue,
     required this.onTap,
+    this.perGbText,
     this.note,
   });
 
   final Product product;
   final String priceText;
+  final String? perGbText;
   final String? note;
   final bool selected;
+  final bool bestValue;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.surface : AppColors.ink;
-    final soft = selected
-        ? AppColors.surface.withValues(alpha: 0.85)
-        : AppColors.inkMuted;
+    final id = product.id;
+    final radius = BorderRadius.circular(AppRadius.card);
     return Semantics(
       selected: selected,
       button: true,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        width: selected ? 168 : 128,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [appCardShadow],
+          borderRadius: radius,
+          boxShadow: selected ? const [appCardShadow] : null,
         ),
         child: Material(
-          color: selected ? AppColors.primary : AppColors.surface,
+          color: AppColors.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: radius,
             side: BorderSide(
-              color: selected ? AppColors.primaryDeep : AppColors.line,
+              color: selected ? AppColors.primary : AppColors.line,
               width: selected ? 2 : 1,
             ),
           ),
           child: InkWell(
-            key: ValueKey('plan-card-${product.id}'),
+            key: ValueKey('plan-card-$id'),
             onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 14, 14),
+              child: Row(
                 children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(planDataLabel(product),
-                        maxLines: 1, style: AppTypography.headline(color: fg)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(dayCountLabel(product.validityDays),
-                      style: AppTypography.caption(color: soft)),
-                  if (planShape(product) == PlanShape.dayPass)
-                    Text(dayPassTotalLabel(product),
-                        key: ValueKey('daypass-total-${product.id}'),
-                        textAlign: TextAlign.center,
-                        style: AppTypography.caption(color: soft)),
-                  if (note != null) ...[
-                    const SizedBox(height: 4),
-                    Text(note!,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption(color: fg)),
-                  ],
-                  const SizedBox(height: 8),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(priceText,
-                        maxLines: 1,
-                        style: AppTypography.label(
-                            color: selected
-                                ? AppColors.surface
-                                : AppColors.primary)),
-                  ),
-                  if (product.isFeatured) ...[
-                    const SizedBox(height: 6),
-                    // FR-204's real `is_featured` pick, as a filled promo
-                    // chip (white on promo is 4.7:1; Design_System §1).
-                    DecoratedBox(
-                      key: ValueKey('plan-recommended-${product.id}'),
-                      decoration: BoxDecoration(
-                        color: AppColors.promo,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        child: Text('Recommended',
-                            style: AppTypography.caption(
-                                color: AppColors.surface)),
-                      ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _DataAndDays(
+                            data: planDataLabel(product),
+                            days: dayCountLabel(product.validityDays)),
+                        if (planShape(product) == PlanShape.dayPass)
+                          Text(dayPassTotalLabel(product),
+                              key: ValueKey('daypass-total-$id'),
+                              style: AppTypography.caption(
+                                  color: AppColors.inkMuted)),
+                        if (note != null)
+                          Text(note!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption()),
+                        if (product.isFeatured || bestValue) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              // FR-F01: the admin-featured pick, as a filled
+                              // promo chip (white on promo 4.7:1).
+                              if (product.isFeatured)
+                                _Badge(
+                                  key: ValueKey('plan-recommended-$id'),
+                                  icon: Icons.star_rounded,
+                                  text: 'Recommended',
+                                  color: AppColors.promo,
+                                ),
+                              if (bestValue)
+                                _Badge(
+                                  key: ValueKey('plan-best-value-$id'),
+                                  icon: Icons.local_offer_rounded,
+                                  text: 'Best value',
+                                  color: AppColors.successInk,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 12),
+                  _PriceColumn(
+                    price: Text(priceText,
+                        maxLines: 1,
+                        style:
+                            AppTypography.headline(color: AppColors.primary)),
+                    hint: perGbText == null
+                        ? null
+                        : Text(perGbText!,
+                            key: ValueKey('plan-per-gb-$id'),
+                            maxLines: 1,
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted)),
+                  ),
+                  const SizedBox(width: 10),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      key: ValueKey('plan-tick-$id-$selected'),
+                      color: selected ? AppColors.primary : AppColors.inkMuted,
+                      size: 24,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1255,58 +1653,38 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-class _InfoRows extends StatelessWidget {
-  const _InfoRows(
-      {required this.product, required this.country, this.validityDays});
+/// A small filled badge on a plan row ("Recommended", "Best value").
+class _Badge extends StatelessWidget {
+  const _Badge({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
 
-  final Product product;
-  final Country country;
-
-  /// FR-F06b: the custom day count bought (the row's own when null).
-  final int? validityDays;
+  final IconData icon;
+  final String text;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    final coverage = product.coverageCountries;
-    final multi = coverage != null && coverage.isNotEmpty;
-    return IconTileGroup(
-      children: [
-        IconTileRow(
-          key: const ValueKey('plan-info-coverage'),
-          icon: Icons.place_outlined,
-          title: 'Coverage',
-          subtitle: multi ? '${coverage.length} countries' : country.nameEn,
-          showChevron: multi,
-          onTap: multi
-              ? () => showCoverageSheet(context,
-                  iso2: country.iso2, name: country.nameEn)
-              : null,
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
-        IconTileRow(
-          key: const ValueKey('plan-info-validity'),
-          icon: Icons.event_available_outlined,
-          accent: AppColors.sky,
-          title: 'Validity',
-          subtitle: dayCountLabel(validityDays ?? product.validityDays),
-          showChevron: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: AppColors.surface),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(text,
+                    style: AppTypography.caption(color: AppColors.surface)),
+              ),
+            ],
+          ),
         ),
-        IconTileRow(
-          key: const ValueKey('plan-info-type'),
-          icon: Icons.data_usage_rounded,
-          accent: AppColors.promo,
-          title: 'Plan type',
-          subtitle: planTypeLabel(product),
-          showChevron: false,
-        ),
-        IconTileRow(
-          key: ValueKey('plan-details-${product.id}'),
-          icon: Icons.info_outline,
-          accent: AppColors.success,
-          title: 'Plan details',
-          onTap: () => showPlanDetailSheet(context,
-              product: product, countryName: country.nameEn),
-        ),
-      ],
-    );
-  }
+      );
 }

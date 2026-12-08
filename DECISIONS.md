@@ -1,6 +1,36 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-09 — FR-F19 plans page: what moved where, and three calls
+- **Asked for:** "too much on the page, make it user friendly and modern",
+  then "yes, all of them" to a 7-point proposal, then ascending/descending
+  sort with arrow-down / arrow-up icons.
+- **Recommended pick kept discoverable.** On Bangladesh the featured pick
+  is a Day Pass, so a badge alone would hide it on the default Data tab. A
+  one-line "Recommended: ..." link shows only while the pick is not in the
+  list on screen. It is far lighter than the old card.
+- **Best value is computed, not claimed.** It is the lowest EUR price per
+  GB among Fixed plans in the shape (not just the filtered view, so it
+  doesn't jump around while filtering). It never compares Day Pass or
+  Unlimited. With fewer than two sizes, or all equal per GB, there is no
+  badge.
+- **Sort direction icons follow the user's convention**: arrow down =
+  ascending, arrow up = descending. Descending flips only the chosen key;
+  ties stay cheapest first.
+- **Data-size filter** moved into the Sort sheet rather than being dropped,
+  so FR-F05's capability survives.
+- Revisit if analytics or the user say the per-GB hint is noise: it is one
+  `pricePerGb` call to drop.
+- **Design_System deviations (reviewer, recorded on purpose):**
+  - "Best value" is `successInk`, not `promo`: it sits beside the promo
+    "Recommended" badge, and two same-coloured badges couldn't be told
+    apart. White on #166534 is about 7:1.
+  - The selected row is white with a 2 px primary border and a tick, not
+    a `lilac100` fill with a 1.5 px border. The user asked for "purple
+    border + tick", and a lilac fill reads as disabled on the lilac page.
+  - The rows are a private `_PlanRow`, not `PlanOptionTile`, which has no
+    room for badges, the per-GB hint or a Day Pass total line.
+
 ## 2026-12-08 — eSIMs cancelled in the supplier console showed "Upcoming"
 - **The problem.** Cancelling an unused eSIM in the eSIM Access console
   ("Cancel and refund unused eSIM") never updates Triptel's

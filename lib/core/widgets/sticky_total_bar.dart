@@ -4,17 +4,21 @@ import '../theme/typography.dart';
 import 'pill_button.dart';
 
 /// Bottom-anchored bar: total + optional savings note + pill CTA (checkout).
+/// [summaryText] names what the total buys ("1 GB · 7 days", FR-F19), above
+/// the total.
 class StickyTotalBar extends StatelessWidget {
   const StickyTotalBar({
     super.key,
     required this.totalText,
     required this.ctaLabel,
+    this.summaryText,
     this.savingsText,
     this.onPressed,
     this.ctaKey,
   });
 
   final String totalText;
+  final String? summaryText;
   final String ctaLabel;
   final String? savingsText;
   final VoidCallback? onPressed;
@@ -39,7 +43,21 @@ class StickyTotalBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(totalText, style: AppTypography.headline()),
+                  if (summaryText != null)
+                    Text(summaryText!,
+                        key: const ValueKey('sticky-total-summary'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            AppTypography.caption(color: AppColors.inkMuted)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(totalText,
+                        key: const ValueKey('sticky-total-text'),
+                        maxLines: 1,
+                        style: AppTypography.headline()),
+                  ),
                   if (savingsText != null)
                     Text(savingsText!,
                         style: AppTypography.caption(color: AppColors.success)),
