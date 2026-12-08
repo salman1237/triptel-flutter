@@ -235,6 +235,11 @@ Real example (beta, `Global139 10GB 30Days` flagged as the highlight):
 
 #### `CountryResponse.image_url` — NEW, live on beta 2026-12-08 (backend FR-M01, `7aafe3a`)
 - `"image_url": "<https URL>" | null` — the destination's photo for the header (FR-F03).
+- **Upload: NEW 2026-12-08 (backend `63e2c73`).** Admins can now upload a photo
+  instead of pasting a URL. The server compresses it (max 1600px, WebP, metadata
+  stripped) and stores a full https URL on the site's own domain, e.g.
+  `https://beta.triptel.co/api/v1/uploads/destinations/bd-<hex>.webp`. Same field,
+  same shape. Flutter's `Image.network` reads WebP.
   On every `CountryResponse`: `GET /catalog/countries` items **and** the `country` object
   of `GET /catalog/destinations/{slug}`.
 - Set only by an admin, per destination (admin console → Destination photos). Always a
@@ -463,6 +468,27 @@ snapshot + error).
 - `history[]` (VivaPe only) items may contain `eid`; `daily_breakdown[]` VivaPe only.
 - `telemetry.error` non-null → show "Live usage temporarily unavailable" + `fetched_at`.
 - `share_url` points to the **web** tracking page.
+- **eSIM Access status labels: CHANGED, live on beta 2026-12-08 (backend `10c8b05`).**
+  `status.label` uses eSIM Access's own terms. `is_installed` means "on the phone";
+  `is_activated` means "the plan's validity clock is running" (first network use):
+
+  | `label` | `is_installed` | `is_activated` | Meaning |
+  |---|---|---|---|
+  | `Not installed yet` | false | false | ready to install |
+  | `Onboard` | **true** | false | installed, no data used yet (validity hasn't started) |
+  | `In use` | true | true | plan running |
+  | `Data used up` | true | true | all data used |
+  | `Expired` | true/false | true/false | past validity |
+  | `Cancelled` / `Revoked` / `Suspended` | usually false | false | no longer usable |
+  | `Removed from phone` | false | false | deleted from the handset before use |
+
+  Before this, `Onboard` came back as `Not installed yet` / `is_installed:false`.
+  For Onboard, `validity.note` = `"Installed. Validity starts when it first connects to a
+  mobile network — N days from then."` and `expires_at` stays `null`. New fields
+  `status.supplier_status` / `status.supplier_smdp_status` (raw eSIM Access
+  esimStatus/smdpStatus, e.g. `"GOT_RESOURCE"`/`"ENABLED"`; `null` for VivaPe) are for
+  support. Show `label`, not these. Checked against beta's real eSIM Access data: 3 of
+  20 eSIMs are Onboard.
 
 ### `POST /esims/{esim_id}/refresh` (auth, 20/min) — same shape, forces a re-fetch
 Server also enforces a per-eSIM cooldown; disable the button for ~30 s after use.
@@ -725,6 +751,7 @@ backend-side design; this is the client-facing contract.
 - 2026-12-08: new public `GET /support/faq` (§12, backend FR-M04) — unblocks FR-R23.
 - 2026-12-08: KYC `document_type` on `POST /kyc/submit` and `GET /kyc/me` (§11, backend FR-M03) — unblocks FR-F15b.
 - 2026-12-08: `CountryResponse.image_url` (§3, backend FR-M01) — unblocks FR-F03.
+- 2026-12-08: `/esims/{id}/status` labels follow eSIM Access (`Onboard` = installed, not yet used; `is_installed` now true for it) + `supplier_status`/`supplier_smdp_status` (§7); destination photos can be admin-uploaded, served as WebP from this site (§3).
 - 2026-12-08: Day Pass for any days: `GET /catalog/products/{id}/day-pass-quote` (§3) + `days` on checkout (§6) (backend FR-M02) — unblocks FR-F06b.
 - 2026-11-19: real-time chat WS (§12) went from "planned" to confirmed live;
   `GET /orders/my-esims` gained `order_id`; the support message shape gained
