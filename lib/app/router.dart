@@ -34,6 +34,7 @@ import '../features/support/presentation/new_ticket_screen.dart';
 import '../features/support/presentation/report_problem_screen.dart';
 import '../features/support/presentation/support_home_screen.dart';
 import '../features/support/presentation/contact_support_screen.dart';
+import '../features/support/presentation/faq_screen.dart';
 import '../features/support/presentation/support_ticket_list_screen.dart';
 import '../features/support/presentation/ticket_thread_screen.dart';
 import '../features/tracking/presentation/tracking_screen.dart';
@@ -248,6 +249,12 @@ final appRouter = GoRouter(
       builder: (context, state) => HomeFallbackBackGuard(
           child: TicketThreadScreen(
               isGuest: true, initialDraft: state.uri.queryParameters['draft'])),
+    ),
+    // FR-R23: FAQs (p21); before '/support/:id' like the others.
+    GoRoute(
+      path: '/support/faq',
+      builder: (context, state) =>
+          const HomeFallbackBackGuard(child: FaqScreen()),
     ),
     // FR-R20: Contact Support (p22); before '/support/:id' like the others.
     GoRoute(

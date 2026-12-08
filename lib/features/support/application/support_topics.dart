@@ -7,6 +7,7 @@ enum SupportTopic {
   install('Install eSIM', 'Step-by-step', 'setup activate qr code guide add'),
   troubleshoot('Troubleshoot', 'Quick fixes',
       'problem issue fix not working internet roaming help'),
+  faq('FAQs', 'Quick answers', 'questions answers help refund validity'),
   compatibility('Device compatibility', 'Check your phone',
       'phone supported check works'),
   checkData('Check data', 'Usage and validity',

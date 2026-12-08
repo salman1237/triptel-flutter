@@ -24,10 +24,13 @@ import '../auth/secure_storage_test_mock.dart';
 
 class _FixedAuthNotifier extends AuthNotifier {
   _FixedAuthNotifier(this._state);
-  final AuthState _state;
+  final AuthState? _state;
 
+  /// Null = auth fails, like `/auth/me` with the network down at launch.
   @override
-  Future<AuthState> build() async => _state;
+  Future<AuthState> build() async =>
+      _state ??
+      (throw const ApiException(statusCode: null, message: 'offline'));
 }
 
 const _token = AuthToken(
@@ -139,7 +142,7 @@ class _FakeSupportApi implements SupportApi {
       throw UnimplementedError();
 }
 
-Widget _app(AuthState auth, {SupportApi? supportApi}) {
+Widget _app(AuthState? auth, {SupportApi? supportApi}) {
   final router = GoRouter(
     initialLocation: '/support-home',
     routes: [
@@ -160,6 +163,9 @@ Widget _app(AuthState auth, {SupportApi? supportApi}) {
         builder: (context, state) => Text(
             'support-guest-thread-placeholder-${state.pathParameters['id']}'),
       ),
+      GoRoute(
+          path: '/support/faq',
+          builder: (context, state) => const Text('faq-placeholder')),
       GoRoute(
           path: '/support/contact',
           builder: (context, state) =>
@@ -255,6 +261,7 @@ void main() {
     expect(labels, [
       'Install eSIM',
       'Troubleshoot',
+      'FAQs',
       'Device compatibility',
       'Check data',
       'My conversations',
@@ -301,7 +308,8 @@ void main() {
 
     await tester.enterText(field, '');
     await tester.pump();
-    expect(find.byType(CategoryTile), findsNWidgets(5)); // guest: 5 tiles
+    expect(find.byType(CategoryTile),
+        findsNWidgets(6)); // guest: 6 tiles (FR-R23 added FAQs)
   });
 
   testWidgets('FR-R17: Install eSIM opens the install guide', (tester) async {
@@ -341,6 +349,25 @@ void main() {
     await tester.pumpAndSettle();
     await _tapRow(tester, 'support-ai-card');
     expect(find.text('guest-chat-placeholder'), findsOneWidget);
+  });
+
+  testWidgets(
+      'auth failed at launch (network down): the tab renders as signed out, '
+      'never crashes', (tester) async {
+    await tester.pumpWidget(_app(null));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('support-chat-button')), findsOneWidget);
+    // Signed-out view: no "My conversations" tile.
+    expect(find.byKey(const ValueKey('support-topic-conversations')),
+        findsNothing);
+  });
+
+  testWidgets('FR-R23: the FAQs tile opens the FAQ screen', (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'support-topic-faq');
+    expect(find.text('faq-placeholder'), findsOneWidget);
   });
 
   testWidgets('FR-F11: no Contact us tile (it repeated Chat with Support)',

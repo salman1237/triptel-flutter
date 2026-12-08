@@ -48,6 +48,12 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
             accent: AppColors.danger,
             onTap: () => context.push('/troubleshooting'),
           ),
+        // FR-R23: the staff-written FAQ (GET /support/faq).
+        SupportTopic.faq => (
+            icon: Icons.quiz_outlined,
+            accent: AppColors.sky,
+            onTap: () => context.push('/support/faq'),
+          ),
         SupportTopic.compatibility => (
             icon: Icons.phone_iphone_outlined,
             accent: AppColors.sky,
@@ -72,7 +78,10 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = ref.watch(authNotifierProvider).value is AuthAuthenticated;
+    // valueOrNull: an auth error (network down at launch) reads as signed
+    // out, never a crash (AuthNotifier's own contract).
+    final signedIn =
+        ref.watch(authNotifierProvider).valueOrNull is AuthAuthenticated;
     final opening = ref.watch(openingSupportChatProvider);
     void openChat() => openSupportChat(context, ref);
 
