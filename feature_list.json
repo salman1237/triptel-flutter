@@ -1821,9 +1821,19 @@
       "id": "FR-F06b",
       "behavior": "Day Pass builder: days stepper over any 1-365 days, totals and price from GET /catalog/products/{id}/day-pass-quote (debounced; never computed client-side, price is not monotonic at band edges); checkout sends days on wallet and ShurjoPay; My eSIMs shows the bought days/GB",
       "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F06b",
-      "state": "active",
+      "state": "passing",
       "blocked_reason": "Unblocked: backend FR-M02 live on beta (0131647)",
-      "evidence": null
+      "evidence": {
+        "commit": "fe49ad3 + 58238a1",
+        "screens": [
+          "artifacts/FR-F06b.png",
+          "artifacts/FR-F06b-checkout.png",
+          "artifacts/FR-F06b-1day.png",
+          "artifacts/FR-F06b-1day-checkout.png",
+          "artifacts/FR-F06b-order-refunded.png"
+        ],
+        "notes": "Live on beta (user-approved real order 2026-12-08): Japan 0.49 GB/day x 1 day quoted EUR 1.44 (BDT 203.04); wallet checkout sent days=1, the server charged exactly that and stored the order as 'Japan 0.49GB 1Days' (ORD-20261208-742202). Supplier provisioning then FAILED and the backend auto-refunded +203.04 -- a backend/supplier issue for D:\\eSim FR-M02 (custom periodNum accepted by the quote but not provisioned). App side verified; two review rounds, all fixes mutation-checked."
+      }
     },
     {
       "id": "FR-F07",

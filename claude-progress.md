@@ -1,6 +1,29 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-08 (late) — FR-F06b shipped (fe49ad3 + 58238a1); one real order placed
+- **The Day Pass stepper covers 1–365 days.**
+  - It uses the synced row when one matches; otherwise the server quote
+    (debounced, Retry on error, quoted from the customer's own package).
+  - Checkout shows and sends the days on both payment paths; the guest
+    resume re-quotes.
+  - Two review rounds; every fix is mutation-checked.
+- **Real order (approved by the user):** Japan 0.49 GB/day × 1 day,
+  ৳203.04 (€1.44), paid from the wallet.
+  - The server charged exactly the quote and stored "Japan 0.49GB 1Days"
+    (ORD-20261208-742202).
+  - Supplier **provisioning FAILED**, and the backend auto-refunded
+    +৳203.04 the same minute.
+  - The app behaved correctly: no double charge, and it returned to
+    checkout.
+  - **Backend follow-up for D:\eSim FR-M02:** a custom `period_num` is
+    quoted but not provisioned (check the eSIM Access order error for
+    that order). Not retried: more real money needs the user's OK.
+- **Next step:** all app features are passing except the rested adapter
+  items (L917–L922).
+  - Ask the user to upload a destination photo for an F03 live shot.
+  - The backend session should look at the FR-M02 provisioning failure.
+
 ## 2026-12-08 (night) — Backend-unblocked: R23, F03, F15b shipped; F06b in progress
 - **Backend FR-M01..M04 are live on beta** (the D:\eSim session); docs/API.md
   was synced by that session.
