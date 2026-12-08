@@ -52,6 +52,30 @@ class MyEsim {
   /// bought for them by someone else) rather than the buyer themselves.
   final bool isBeneficiary;
 
+  /// FR-405: the same eSIM with [status] replaced -- used when the live
+  /// status knows a terminal state the list endpoint doesn't.
+  MyEsim withStatus(String status) => status == this.status
+      ? this
+      : MyEsim(
+          id: id,
+          orderId: orderId,
+          orderNo: orderNo,
+          productTitle: productTitle,
+          dataAmountGb: dataAmountGb,
+          isUnlimited: isUnlimited,
+          validityDays: validityDays,
+          iccid: iccid,
+          lpaString: lpaString,
+          qrCodeData: qrCodeData,
+          smdpAddress: smdpAddress,
+          status: status,
+          isMockFallback: isMockFallback,
+          createdAt: createdAt,
+          activatedAt: activatedAt,
+          expiresAt: expiresAt,
+          isBeneficiary: isBeneficiary,
+        );
+
   factory MyEsim.fromJson(Map<String, dynamic> json) => MyEsim(
         id: json['id'] as String,
         orderId: json['order_id'] as String?,

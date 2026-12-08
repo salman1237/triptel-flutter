@@ -332,6 +332,37 @@ void main() {
       expect(find.byKey(const ValueKey('esim-card-data-left-9')), findsNothing);
     });
 
+    testWidgets(
+        'cancelled in the supplier console: not Upcoming -- "Cancelled", '
+        'in Expired, no data row', (tester) async {
+      final json =
+          jsonDecode(File('test/fixtures/esim_status.json').readAsStringSync())
+              as Map<String, dynamic>;
+      (json['status'] as Map<String, dynamic>)['supplier_status'] = 'CANCEL';
+      (json['status'] as Map<String, dynamic>)['label'] = 'Cancelled';
+      await tester
+          .pumpWidget(_app([_esim('1')], status: EsimStatus.fromJson(json)));
+      await tester.pumpAndSettle();
+
+      final cardFinder = find.byKey(const ValueKey('esim-card-1'));
+      expect(find.descendant(of: cardFinder, matching: find.text('Cancelled')),
+          findsWidgets);
+      expect(find.descendant(of: cardFinder, matching: find.text('Upcoming')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('esim-card-data-left-1')), findsNothing);
+
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('my-esims-filter')),
+          matching: find.text('Upcoming')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('esim-card-1')), findsNothing);
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('my-esims-filter')),
+          matching: find.text('Expired')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('esim-card-1')), findsOneWidget);
+    });
+
     testWidgets('a 1-day Day Pass reads "1 day", never "1 days"',
         (tester) async {
       final one = MyEsim(

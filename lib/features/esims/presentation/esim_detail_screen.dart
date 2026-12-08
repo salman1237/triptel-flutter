@@ -418,15 +418,15 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     final canRefresh = !refreshing && cooldownRemaining == Duration.zero;
     final c = country;
-    final lifecycleMessage = lifecycleBannerMessage(status.esimStatus);
-    final canTopup =
-        topupOptions.isNotEmpty && !installAndTopupDisabled(status.esimStatus);
+    final lifecycleMessage = lifecycleBannerMessage(status.effectiveEsimStatus);
+    final canTopup = topupOptions.isNotEmpty &&
+        !installAndTopupDisabled(status.effectiveEsimStatus);
     final ring = usageRingLabels(status.usage);
     final side = usageSideLabels(status.usage);
     final range = validityRangeLabel(status.validity);
     final countdown = validityCountdownLabel(status.validity, DateTime.now());
     final chip = esimDetailChip(
-      esimStatus: status.esimStatus,
+      esimStatus: status.effectiveEsimStatus,
       isActivated: status.status.isActivated,
       expiresAt: status.validity.expiresAt,
       now: DateTime.now(),
@@ -581,7 +581,8 @@ class _Body extends StatelessWidget {
           const Divider(color: AppColors.line),
           const SizedBox(height: 20),
           KeyedSubtree(key: installKey, child: const SizedBox.shrink()),
-          if (lifecycleBannerMessage(status.esimStatus) case final message?)
+          if (lifecycleBannerMessage(status.effectiveEsimStatus)
+              case final message?)
             _LifecycleBanner(
                 key: const ValueKey('esim-lifecycle-banner'), message: message)
           else ...[

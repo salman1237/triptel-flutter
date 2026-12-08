@@ -1,6 +1,32 @@
 # DECISIONS.md
 Judgment calls, newest first. Each: what, why, revisit-if.
 
+## 2026-12-08 — eSIMs cancelled in the supplier console showed "Upcoming"
+- **The problem.** Cancelling an unused eSIM in the eSIM Access console
+  ("Cancel and refund unused eSIM") never updates Triptel's
+  `esim_profiles.status`, which stays RELEASED. Only the admin buttons set
+  CANCELLED/REVOKED/SUSPENDED. The `ESIM_STATUS` webhook refreshes telemetry
+  but not the status. So `/orders/my-esims` said RELEASED, and the app showed
+  "Upcoming", "Ready to install" and a working Install button.
+- **The app fix.**
+  - `/esims/{id}/status` already carries the supplier's raw state
+    (`status.supplier_status`, e.g. `CANCEL`), refetched after 5 minutes.
+  - `effectiveEsimStatus` maps `CANCEL`, `REVOKED`, `SUSPENDED` and
+    `USED_EXPIRED`/`UNUSED_EXPIRED` to the app's terminal statuses.
+    Triptel's own terminal status still wins when it has one.
+  - My eSIMs (tab, chip, footer, data row) and eSIM detail (banner, no
+    QR/install/top-up) use it. Live-checked: Bangladesh eSIMs cancelled in
+    the console now read "Cancelled" under Expired.
+- **Backend follow-up (D:\eSim).**
+  - Persist the supplier's terminal state into `esim_profiles.status` when
+    telemetry or the webhook sees it, so the list, the web and admin agree
+    without a per-eSIM status call.
+  - Decide whether a console cancel should also refund the customer's
+    wallet. Per admin.py, it refunds Triptel's eSIM Access account, not
+    the customer.
+- Revisit once the backend persists it: the app mapping then becomes a
+  no-op.
+
 ## 2026-12-08 — FR-F06b Day Pass for any number of days
 - **The stepper.** It covers 1–365 days, in steps of 1, and you can tap the
   number to type a day count.

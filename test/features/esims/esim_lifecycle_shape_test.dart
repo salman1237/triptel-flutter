@@ -46,4 +46,22 @@ void main() {
       }
     });
   });
+
+  test("the supplier's terminal states map to the app's", () {
+    expect(supplierTerminalStatus('CANCEL'), 'CANCELLED');
+    expect(supplierTerminalStatus('REVOKED'), 'REVOKED');
+    expect(supplierTerminalStatus('SUSPENDED'), 'SUSPENDED');
+    expect(supplierTerminalStatus('USED_EXPIRED'), 'EXPIRED');
+    expect(supplierTerminalStatus('UNUSED_EXPIRED'), 'EXPIRED');
+    for (final live in ['GOT_RESOURCE', 'IN_USE', 'USED_UP', null]) {
+      expect(supplierTerminalStatus(live), isNull, reason: '$live');
+    }
+  });
+
+  test("Triptel's own terminal status wins; else the supplier's; else own", () {
+    expect(effectiveEsimStatus('RELEASED', 'CANCEL'), 'CANCELLED');
+    expect(effectiveEsimStatus('REVOKED', 'CANCEL'), 'REVOKED');
+    expect(effectiveEsimStatus('ACTIVE', 'IN_USE'), 'ACTIVE');
+    expect(effectiveEsimStatus('RELEASED', null), 'RELEASED');
+  });
 }

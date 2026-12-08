@@ -43,6 +43,7 @@ EsimStatus _status({
   String smdpAddress = 'smdp.example.invalid',
   String? matchingId = 'ACTIVATION-CODE',
   String esimStatus = 'RELEASED',
+  String? supplierStatus,
   String? shareUrl,
   String iccid = '',
   bool isActivated = false,
@@ -74,6 +75,7 @@ EsimStatus _status({
         isInstalled: false,
         isActivated: isActivated,
         deviceModel: null,
+        supplierStatus: supplierStatus,
       ),
       usage: EsimUsageInfo(
         usedFormatted: '0.00 MB',
@@ -572,6 +574,29 @@ void main() {
             find.byKey(const ValueKey('esim-setup-guide-link')), findsNothing);
       });
     }
+
+    testWidgets(
+        'cancelled at the supplier (Triptel still says RELEASED): the '
+        'cancelled banner, no QR, no install, chip "Cancelled"',
+        (tester) async {
+      await tester.pumpWidget(_app(_FakeEsimStatusApi(_status(
+          esimStatus: 'RELEASED',
+          label: 'Cancelled',
+          supplierStatus: 'CANCEL'))));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('This order was cancelled -- install and top-up are '
+              'unavailable.'),
+          findsOneWidget);
+      expect(find.byType(EsimQr), findsNothing);
+      expect(find.byKey(const ValueKey('esim-one-tap-install-button')),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('esim-header-chip')),
+              matching: find.text('Cancelled')),
+          findsOneWidget);
+    });
 
     for (final status in ['ALLOCATED', 'RELEASED', 'INSTALLED', 'ACTIVE']) {
       testWidgets('$status shows no lifecycle banner, install section intact',

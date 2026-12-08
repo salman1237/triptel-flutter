@@ -1,3 +1,5 @@
+import '../../application/esim_lifecycle_shape.dart' as lifecycle;
+
 /// `GET /esims/{esim_id}/status` response (API.md section 7). Cached 5 min
 /// server-side; never fails because the supplier is down (returns the last
 /// snapshot + `telemetry.error` instead). Use `usage.allowance_mb` and
@@ -36,6 +38,12 @@ class EsimStatus {
   /// -- drives actions (FR-405): SUSPENDED/REVOKED/CANCELLED/EXPIRED hide
   /// install and top-up and show a lifecycle banner instead.
   final String esimStatus;
+
+  /// FR-405: what to act on -- [esimStatus], or the supplier's terminal
+  /// state (cancelled/revoked/suspended/expired) when Triptel's own status
+  /// hasn't caught up (e.g. cancelled in the supplier console).
+  String get effectiveEsimStatus =>
+      lifecycle.effectiveEsimStatus(esimStatus, status.supplierStatus);
   final EsimStatusInfo status;
   final EsimUsageInfo usage;
   final EsimValidityInfo validity;
@@ -114,9 +122,14 @@ class EsimStatusInfo {
     required this.isInstalled,
     required this.isActivated,
     required this.deviceModel,
+    this.supplierStatus,
   });
 
   final String label;
+
+  /// The supplier's raw plan state (eSIM Access `esimStatus`, e.g.
+  /// `CANCEL`), for terminal states Triptel's own `esim_status` misses.
+  final String? supplierStatus;
   final int code;
   final bool isInstalled;
   final bool isActivated;
@@ -128,6 +141,7 @@ class EsimStatusInfo {
         isInstalled: json['is_installed'] as bool? ?? false,
         isActivated: json['is_activated'] as bool? ?? false,
         deviceModel: json['device_model'] as String?,
+        supplierStatus: json['supplier_status'] as String?,
       );
 }
 

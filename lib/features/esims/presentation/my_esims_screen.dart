@@ -14,6 +14,7 @@ import '../../catalog/data/models/country.dart';
 import '../../guides/presentation/new_to_esim_sheet.dart';
 import '../application/esim_card_details.dart';
 import '../application/esim_card_shape.dart';
+import '../application/esim_lifecycle_shape.dart';
 import '../application/esim_status_providers.dart';
 import '../application/esim_usage_shape.dart';
 import '../application/my_esims_providers.dart';
@@ -151,7 +152,7 @@ class _MyEsimsScreenState extends ConsumerState<MyEsimsScreen> {
   }
 }
 
-class _List extends StatelessWidget {
+class _List extends ConsumerWidget {
   const _List({
     required this.esims,
     required this.bucket,
@@ -169,10 +170,26 @@ class _List extends StatelessWidget {
   final Future<void> Function() onRefresh;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // FR-405: an eSIM cancelled/revoked/expired at the supplier keeps
+    // RELEASED in the list endpoint; the live status (already fetched for
+    // running/upcoming cards, FR-F13) moves it to its real tab and chip.
+    final effective = [
+      for (final e in esims)
+        if (esimCardShowsDataLeft(e, now))
+          e.withStatus(effectiveEsimStatus(
+              e.status,
+              ref
+                  .watch(esimStatusProvider(e.id))
+                  .valueOrNull
+                  ?.status
+                  .supplierStatus))
+        else
+          e,
+    ];
     final shown = bucket == null
-        ? esims
-        : esims.where((e) => esimBucket(e, now) == bucket).toList();
+        ? effective
+        : effective.where((e) => esimBucket(e, now) == bucket).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

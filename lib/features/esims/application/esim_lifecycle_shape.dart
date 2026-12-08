@@ -17,3 +17,26 @@ String? lifecycleBannerMessage(String esimStatus) => switch (esimStatus) {
 /// FR-405: "disable install and top-up" for those same four statuses.
 bool installAndTopupDisabled(String esimStatus) =>
     lifecycleBannerMessage(esimStatus) != null;
+
+const _terminal = {'SUSPENDED', 'REVOKED', 'CANCELLED', 'EXPIRED'};
+
+/// The supplier's own terminal states (eSIM Access `esimStatus`, carried
+/// as `/esims/{id}/status`'s `status.supplier_status`) in this app's
+/// vocabulary. An eSIM cancelled/refunded in the supplier's console never
+/// updates Triptel's own `esim_status` (it stays RELEASED), so without this
+/// it would show "Upcoming" with a working Install button forever.
+String? supplierTerminalStatus(String? supplierStatus) =>
+    switch (supplierStatus) {
+      'CANCEL' => 'CANCELLED',
+      'REVOKED' => 'REVOKED',
+      'SUSPENDED' => 'SUSPENDED',
+      'USED_EXPIRED' || 'UNUSED_EXPIRED' => 'EXPIRED',
+      _ => null,
+    };
+
+/// The status to act on: Triptel's own when it is already terminal, else
+/// the supplier's terminal state when there is one, else Triptel's.
+String effectiveEsimStatus(String esimStatus, String? supplierStatus) =>
+    _terminal.contains(esimStatus)
+        ? esimStatus
+        : (supplierTerminalStatus(supplierStatus) ?? esimStatus);
