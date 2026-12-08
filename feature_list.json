@@ -2011,6 +2011,23 @@
         "notes": "Flexible around the label FittedBox; test failed before (216/235 px overflow), passes after; reviewer PASS, caller layout byte-identical."
       },
       "note": "Reviewer advisory on FR-F07: pill_button.dart puts FittedBox in a Row without Flexible, so scale-down never applies."
+    },
+    {
+      "id": "FR-F19",
+      "behavior": "Plans page decluttered: short photo hero with name + from-price (name collapses into the toolbar), segmented shape switch, one trip-length chip row, N plans + Sort sheet (sort by price/days/data, ascending arrow-down / descending arrow-up, data-size filter), vertical plan list with Recommended / Best value badges and per-GB price, recommended link when the pick is off-screen, one Plan details row, sticky bar naming the plan",
+      "verification": "flutter test test/features/catalog && bash harness.sh shot FR-F19",
+      "state": "passing",
+      "evidence": {
+        "commit": "1100923",
+        "screens": [
+          "artifacts/FR-F19.png",
+          "artifacts/FR-F19-daypass.png",
+          "artifacts/FR-F19-sort-sheet.png",
+          "artifacts/FR-F19-price-desc.png",
+          "artifacts/FR-F19-details.png"
+        ],
+        "notes": "Device-checked on Bangladesh (beta): plans visible on the first screen; recommended link opens Day Pass with the pick selected; Sort: Price descending (arrow up) lists highest first. 23 mutations each caught by a test. Reviewer FAIL (pill a11y/48dp, '15 / days' wrap, segmented mid-word wrap at 1.3) fixed; re-review PASS. harness verify green (1358 tests)."
+      }
     }
   ]
 }

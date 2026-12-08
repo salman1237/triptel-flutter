@@ -1,6 +1,35 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-09 — FR-F19 plans page decluttered (+ sort direction)
+- **Asked:** the user said the plans page had too much on it. They approved
+  a 7-point redesign ("yes, all of them"), then asked for ascending (arrow
+  down) and descending (arrow up) sorting.
+- **Shipped:**
+  - A short photo hero with the name and "eSIM plans from ..."; the name
+    fades into the toolbar on scroll.
+  - A Data / Day Pass switch, then one "How long is your trip?" row.
+  - "N plans" and a Sort button. The Sort sheet holds sort by, order
+    (arrows) and the data size.
+  - A vertical list with a border and tick on the selected row, plus
+    Recommended / Best value badges and a per-GB price.
+  - A Recommended link when the pick is off-screen; it scrolls to the pick.
+  - One "Plan details" row, and a bar naming the plan.
+- **Evidence:**
+  - Phone screenshots (Bangladesh, real beta data): FR-F19.png,
+    FR-F19-daypass.png, FR-F19-sort-sheet.png, FR-F19-price-desc.png,
+    FR-F19-details.png.
+  - 23 mutation checks, each caught by a failing test.
+  - First reviewer pass: FAIL. The size pill had no screen-reader tap and
+    was under 48 dp; the days line wrapped as "15 / days"; segmented labels
+    broke mid-word at 1.3. All fixed and tested; second review PASS.
+- **Gotchas:**
+  - Python text mode on Windows writes CRLF, and heredoc escapes mangle unicode
+    escapes. Build backslashes with chr(92) in script files.
+  - The Edit tool also rewrites unicode escapes.
+- **Next step:** nothing queued. All F/R items pass; the adapter items
+  FR-L917–L922 stay rested.
+
 ## 2026-12-08 (night) — Supplier-cancelled eSIMs fixed in the app
 - **The report:** the user said packages they had cancelled still showed
   "Upcoming". They were cancelled in the eSIM Access console, which never
