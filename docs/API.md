@@ -664,6 +664,7 @@ backend-side design; this is the client-facing contract.
   `Product.is_storefront_highlight` admin flag, not `is_featured`.
 - 2026-12-08: new public `GET /support/faq` (§12, backend FR-M04) — unblocks FR-R23.
 - 2026-12-08: KYC `document_type` on `POST /kyc/submit` and `GET /kyc/me` (§11, backend FR-M03) — unblocks FR-F15b.
+- 2026-12-08: `CountryResponse.image_url` (§3, backend FR-M01) — unblocks FR-F03.
 - 2026-11-19: real-time chat WS (§12) went from "planned" to confirmed live;
   `GET /orders/my-esims` gained `order_id`; the support message shape gained
   `author_avatar_url`/`message_type`/`shared_order`/`shared_product`;

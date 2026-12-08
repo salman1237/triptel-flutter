@@ -1759,9 +1759,9 @@
       "id": "FR-F03",
       "behavior": "Destination photo header with purple fallback",
       "verification": "flutter test test/features/catalog",
-      "state": "blocked",
+      "state": "not_started",
       "evidence": null,
-      "blocked_reason": "CountryResponse has no image field (D:\\eSim\\backend Country model); needs a destination image_url before the app can show a photo. The purple header remains the (spec'd) fallback. Queued in the backend harness as D:\\eSim FR-M01 (2026-12-08)."
+      "blocked_reason": "Unblocked: backend FR-M01 live on beta (7aafe3a)"
     },
     {
       "id": "FR-F04",
