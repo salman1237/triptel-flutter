@@ -1,6 +1,6 @@
 name: Build and publish APK
 
-# Builds a release APK against the beta API on every push to main and
+# Builds a release APK against the production API on every push to main and
 # publishes it to a rolling "latest" GitHub Release -- the binary never
 # lives in git history (GitHub hard-blocks files over 100MB, and a growing
 # APK in every commit would bloat this public repo's clone size forever).
@@ -33,10 +33,10 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Build release APK (beta API)
+      - name: Build release APK (production API)
         run: >
           flutter build apk --release
-          --dart-define=API_BASE_URL=https://beta.triptel.co/api/v1
+          --dart-define=API_BASE_URL=https://triptel.co/api/v1
 
       - name: Rename APK
         run: |
@@ -50,6 +50,6 @@ jobs:
           name: Latest build (${{ github.sha }})
           body: |
             Automatically built from commit ${{ github.sha }} on `main`.
-            Debug-signed beta build (`API_BASE_URL=https://beta.triptel.co/api/v1`) --
+            Debug-signed production build (`API_BASE_URL=https://triptel.co/api/v1`) --
             not a store release.
           files: dist/triptel-latest.apk

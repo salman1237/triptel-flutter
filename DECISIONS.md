@@ -1983,3 +1983,12 @@ contact-sheet frames (cv2), saved under `assets/videos/`:
 - **Adapter orders have no price** in the app: the backend has no adapter
   product or price, so the team confirms price and delivery after the order
   (the user's flow: "order place via website, email, WhatsApp, call").
+
+## 2026-12-18 — FR-G10: the app talks to production
+The user asked to "point app to triptel.co". `Env.apiBaseUrl` now defaults to
+`https://triptel.co/api/v1`; the harness, `init.sh` and the release-APK
+workflow follow, so the rolling "latest" APK is a production build. Beta is
+one `--dart-define` away. Consequences recorded in Rules/CLAUDE.md: device
+checks on production browse only (real customers, real money). The adapter
+order endpoint (backend FR-A01) is on beta first; it needs the eSim repo's
+development → main merge before "Place order" works on production.

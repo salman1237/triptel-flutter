@@ -11,7 +11,7 @@ command -v "$ADB" >/dev/null 2>&1 || ADB="/c/Users/salman/AppData/Local/Android/
 echo "== Flutter"; "$FLUTTER" --version | head -1
 echo "== pub get"; "$FLUTTER" pub get
 echo "== Beta API health"
-curl -fsS --max-time 10 https://beta.triptel.co/health && echo || echo "WARN: beta API not reachable"
+curl -fsS --max-time 10 -o /dev/null https://triptel.co/api/v1/settings/public && echo || echo "WARN: production API not reachable"
 echo "== Devices"; "$ADB" devices -l || true
 echo "== Analyze"; "$FLUTTER" analyze
 echo "== Tests"; "$FLUTTER" test

@@ -6,7 +6,7 @@ FLUTTER="${FLUTTER:-/c/Users/salman/flutter/bin/flutter}"
 command -v flutter >/dev/null 2>&1 && FLUTTER="${FLUTTER_OVERRIDE:-flutter}"
 ADB="${ADB:-/c/Users/salman/AppData/Local/Android/Sdk/platform-tools/adb.exe}"
 DEVICE="${DEVICE:-10EF1302BJ000R5}"
-API="${API_BASE_URL:-https://beta.triptel.co/api/v1}"
+API="${API_BASE_URL:-https://triptel.co/api/v1}"
 DEFINES="--dart-define=API_BASE_URL=$API"
 
 case "${1:-}" in

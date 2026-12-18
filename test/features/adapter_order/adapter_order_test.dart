@@ -156,7 +156,7 @@ void main() {
     await _tap(tester, 'contact-button-call');
     await _tap(tester, 'contact-button-email');
     expect(launched.map((u) => '${u.scheme}:${u.host}${u.path}'), [
-      'https:beta.triptel.co/adapter',
+      'https:triptel.co/adapter',
       'https:wa.me/8801979891996',
       'tel:+8801979891996',
       'mailto:support@triptel.co',

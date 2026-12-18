@@ -2100,6 +2100,20 @@
       "verification": "flutter test test/features/adapter_order && bash harness.sh shot FR-G07",
       "state": "not_started",
       "evidence": {}
+    },
+    {
+      "id": "FR-G10",
+      "behavior": "Default API is production (https://triptel.co/api/v1); beta via --dart-define; harness + release workflow follow",
+      "verification": "flutter test test/core/config && bash harness.sh shot FR-G10",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G11",
+      "behavior": "Bottom navbar uses curved_navigation_bar (pub.dev): same 5 tabs/routes, Triptel colours, selected tab raised in the curve",
+      "verification": "flutter test test/app && bash harness.sh shot FR-G11",
+      "state": "not_started",
+      "evidence": {}
     }
   ]
 }

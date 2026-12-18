@@ -50,7 +50,7 @@ Also present: `web_socket_channel` (FR-C901), dev `flutter_launcher_icons`.
 | Command | Does |
 |---|---|
 | `bash harness.sh setup` / `./init.sh` | pub get, doctor summary, device check |
-| `bash harness.sh run` | `flutter run -d 10EF1302BJ000R5 --dart-define=API_BASE_URL=https://beta.triptel.co/api/v1` |
+| `bash harness.sh run` | `flutter run -d 10EF1302BJ000R5 --dart-define=API_BASE_URL=https://triptel.co/api/v1 (production, FR-G10; set `API_BASE_URL` for beta)` |
 | `bash harness.sh test` | `flutter test` |
 | `bash harness.sh verify` | analyze (no issues) + format check + unit/widget tests + debug APK build |
 | `bash harness.sh device-check` | install on the phone, launch, screenshot to `artifacts/` |
@@ -63,7 +63,7 @@ Override the device with `DEVICE=<serial> bash harness.sh ...` (default is the v
 1. Static: `flutter analyze`, `dart format --set-exit-if-changed`.
 2. Runtime: unit + widget tests (`test/`), plus pure-logic tests for money,
    plan shapes, poll schedule, compatibility verdict, redirect parsing.
-3. End-to-end: `integration_test/` journeys on the vivo device against beta, and
+3. End-to-end: `integration_test/` journeys on the vivo device against production (browse only, FR-G10), and
    adb screenshots checked by the reviewer agent.
 4. FR §P (native): Kotlin JVM unit tests over **recorded byte transcripts**
    (CCID frames, ATRs, APDU exchanges) prove the protocol logic without

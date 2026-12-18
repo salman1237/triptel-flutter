@@ -7,7 +7,8 @@ agent can keep building across short sessions without re-deriving context.
 ## Project Overview
 **Triptel** — travel-eSIM marketplace. This repo is the **customer (USER) mobile app**
 in Flutter 3.27 / Dart 3.6 (Android + iOS), talking to the existing FastAPI backend's
-**beta** environment: `https://beta.triptel.co/api/v1`. Pure client: no backend code
+**production** environment: `https://triptel.co/api/v1` (since FR-G10, 2026-12-18;
+beta `https://beta.triptel.co/api/v1` via `--dart-define=API_BASE_URL=...`). Pure client: no backend code
 here. Backend lives in `D:\eSim\backend`, web storefront in `D:\eSim\frontend`, an
 older React Native attempt in `D:\eSim\Triptel-MobileApp` (reference only).
 UX follows the Eskimo eSIM app's patterns, re-skinned in Triptel purple/white.
@@ -80,7 +81,10 @@ Context: when the context is getting long, finish the current feature, commit, u
 
 ## Hard Constraints
 - **Customer app only.** No admin/merchant/agent/partner screens or endpoints.
-- **Beta API only**, via `--dart-define=API_BASE_URL` (default beta).
+- **Production API by default** (FR-G10, the user's call 2026-12-18), via
+  `--dart-define=API_BASE_URL` (beta for experiments). Production has real
+  customers and real money: on-device checks browse only — never place an order,
+  top up, withdraw or open tickets on production without the user's explicit OK.
 - Every amount from the API is **EUR** — even products labelled `"USD"` (docs/API.md §0.2).
 - `PROCESSING`/timeout is never a failure; only `FAILED` is.
 - JWT only in `flutter_secure_storage`; only `ApiClient` adds the auth header.

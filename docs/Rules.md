@@ -6,7 +6,10 @@ app, the RN app, or a backend guarantee. Don't relax one without reading why.
 - Customer app only. Never call `/admin/*`, `/merchant/*`, `/agent/*`, `/partner/*`,
   `/finance/*`, `/orders/reseller-orders`, `/auth/apply-merchant`, support staff
   endpoints, or send `is_buy_for_user`/`beneficiary_*`/`auto_create_user`.
-- Beta API only (`API_BASE_URL`, default beta). Never point a dev build at production.
+- Production API by default (`API_BASE_URL`, FR-G10). Real customers and real
+  money: device checks browse only; never buy, top up, withdraw or open a
+  ticket on production without the user's explicit OK. Use
+  `--dart-define=API_BASE_URL=https://beta.triptel.co/api/v1` to experiment.
 
 ## Auth
 - JWT and `must_change_password` live in `flutter_secure_storage` only. Never in

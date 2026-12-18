@@ -855,6 +855,18 @@ update list. Same rules as §Q/§R: real data only; nothing invented.
   a stalled connection: it ends in the retry screen instead. (The cause of
   the "release APK stuck on the splash" report.)
 
+- **FR-G10 Point the app at production.** Added 2026-12-18 by the user
+  ("point app to triptel.co"). The default `API_BASE_URL` becomes
+  `https://triptel.co/api/v1` (beta stays available via
+  `--dart-define=API_BASE_URL=https://beta.triptel.co/api/v1`); the harness
+  run/verify commands and the release-APK workflow follow. Supersedes the
+  "beta API only" constraint. Real customers and real money: on-device
+  checks browse only, never buy.
+- **FR-G11 Curved navigation bar.** Added 2026-12-18 by the user: the bottom
+  navbar uses the `curved_navigation_bar` package (pub.dev), replacing
+  FR-F16's floating bar. Same five tabs and routes, Triptel colours, the
+  selected tab raised in the curve, labels kept for clarity, 48 dp targets.
+
 ---
 
 ## Traceability: web customer routes → FRs (nothing left out)

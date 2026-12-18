@@ -111,5 +111,6 @@ converted amount back except where the endpoint takes `currency` explicitly
 (wallet top-up, manual deposit).
 
 ## Environments
-Only **beta** (`https://beta.triptel.co/api/v1`). Frontend host for redirect
+**Production** (`https://triptel.co/api/v1`) by default since FR-G10;
+**beta** (`https://beta.triptel.co/api/v1`) via `--dart-define`. Frontend host for redirect
 matching: `https://beta.triptel.co` **and** `https://triptel.co`.
