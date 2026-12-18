@@ -21,6 +21,7 @@ import 'package:triptel/core/widgets/widgets.dart';
 import 'package:triptel/features/support/presentation/support_home_screen.dart';
 
 import '../auth/secure_storage_test_mock.dart';
+import 'package:triptel/core/install/url_launcher_provider.dart';
 
 class _FixedAuthNotifier extends AuthNotifier {
   _FixedAuthNotifier(this._state);
@@ -142,7 +143,19 @@ class _FakeSupportApi implements SupportApi {
       throw UnimplementedError();
 }
 
-Widget _app(AuthState? auth, {SupportApi? supportApi}) {
+const _settings = PublicSettings(
+  platformName: 'Triptel',
+  maintenanceMode: false,
+  defaultCurrency: 'EUR',
+  supportWhatsapp: '+8801979891996',
+  supportPhone: '+8801979891996',
+  supportEmail: 'support@triptel.co',
+);
+
+Widget _app(AuthState? auth,
+    {SupportApi? supportApi,
+    List<Uri>? launched,
+    PublicSettings settings = _settings}) {
   final router = GoRouter(
     initialLocation: '/support-home',
     routes: [
@@ -199,19 +212,17 @@ Widget _app(AuthState? auth, {SupportApi? supportApi}) {
     overrides: [
       authNotifierProvider.overrideWith(() => _FixedAuthNotifier(auth)),
       if (supportApi != null) supportApiProvider.overrideWithValue(supportApi),
-      bootstrapProvider.overrideWith((ref) async => const BootstrapData(
-            settings: PublicSettings(
-              platformName: 'Triptel',
-              maintenanceMode: false,
-              defaultCurrency: 'EUR',
-              supportWhatsapp: '+8801979891996',
-              supportPhone: '+8801979891996',
-              supportEmail: 'support@triptel.co',
-            ),
-            rates: [],
-            languages: [],
+      bootstrapProvider.overrideWith((ref) async => BootstrapData(
+            settings: settings,
+            rates: const [],
+            languages: const [],
             fromCache: false,
           )),
+      if (launched != null)
+        urlLauncherProvider.overrideWithValue((uri) async {
+          launched.add(uri);
+          return true;
+        }),
     ],
     child: MaterialApp.router(routerConfig: router),
   );
@@ -227,6 +238,56 @@ Future<void> _tapRow(WidgetTester tester, String key) async {
 
 void main() {
   setUp(installFakeSecureStorage);
+
+  testWidgets('FR-G05: WhatsApp, Call and Email buttons reach the support team',
+      (tester) async {
+    final launched = <Uri>[];
+    await tester
+        .pumpWidget(_app(const AuthUnauthenticated(), launched: launched));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('contact-buttons')), findsOneWidget);
+    await _tapRow(tester, 'contact-button-whatsapp');
+    await _tapRow(tester, 'contact-button-call');
+    await _tapRow(tester, 'contact-button-email');
+    expect(launched.map((u) => u.toString()), [
+      'https://wa.me/8801979891996',
+      'tel:+8801979891996',
+      'mailto:support@triptel.co',
+    ]);
+    // They sit right under Chat with Support.
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('contact-buttons'))).dy,
+        greaterThan(tester
+            .getBottomLeft(find.byKey(const ValueKey('support-chat-button')))
+            .dy));
+  });
+
+  testWidgets('FR-G05: a missing contact field hides only its button',
+      (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated(),
+        settings: const PublicSettings(
+          platformName: 'Triptel',
+          maintenanceMode: false,
+          defaultCurrency: 'EUR',
+          supportEmail: 'support@triptel.co',
+        )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('contact-button-email')), findsOneWidget);
+    expect(find.byKey(const ValueKey('contact-button-whatsapp')), findsNothing);
+    expect(find.byKey(const ValueKey('contact-button-call')), findsNothing);
+  });
+
+  testWidgets('FR-G05: no contact details at all: no empty row',
+      (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated(),
+        settings: const PublicSettings(
+            platformName: 'Triptel',
+            maintenanceMode: false,
+            defaultCurrency: 'EUR')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('contact-buttons')), findsNothing);
+  });
 
   testWidgets('signed out: chat opens guest compose; no "My conversations"',
       (tester) async {
