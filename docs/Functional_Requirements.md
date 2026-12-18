@@ -819,12 +819,14 @@ update list. Same rules as §Q/§R: real data only; nothing invented.
   EUR underneath (Rules: Money).
 - **FR-G04 First support message gets its reply.** The first message of a
   new chat (signed in or guest) shows the AI's (or an agent's) reply without
-  leaving and reopening the chat. Today the reply can land between the
-  ticket being created and the socket connecting, so it's never shown.
-  Fix: re-read the ticket when the socket first connects, show "Triptel AI
-  is typing" while a reply is due, and re-read on a short fallback schedule
-  (3, 8, 15, 30 s) until a non-customer message arrives, in case the socket
-  can't connect.
+  leaving and reopening the chat. Root cause (found 2026-12-18): after the
+  first message created the ticket, the screen subscribed to a socket that
+  Riverpod's autoDispose threw away a frame later, then kept listening to
+  the dead one, so no live message reached a brand-new chat. Fix: subscribe
+  with `listenManual` (keeps the socket alive, follows a new instance); show
+  "Triptel AI is typing" while a reply is due; and re-read the ticket at 3,
+  8, 15 and 30 s after a send until a reply arrives, in case a broadcast is
+  missed (the socket says "connected" before its handshake finishes).
 - **FR-G05 Contact buttons on Support.** The Support tab shows WhatsApp, Call
   and Email buttons for the support team, from `GET /settings/public`'s
   `support_whatsapp` / `support_phone` / `support_email` (a missing field

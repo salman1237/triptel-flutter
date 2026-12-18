@@ -19,6 +19,7 @@ import '../../checkout/presentation/checkout_review_screen.dart';
 import '../../support_chat/application/support_chat_providers.dart';
 import '../../support_chat/data/support_socket.dart';
 import '../../support_chat/presentation/share_picker_sheet.dart';
+import '../application/reply_watch.dart';
 import '../application/support_attachment_opener.dart';
 import '../application/support_image_picker.dart';
 import '../application/support_providers.dart';
@@ -99,6 +100,11 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   DateTime? _lastTypingSentAt;
   StreamSubscription<SupportSocketEvent>? _socketSub;
 
+  /// FR-G04: set after a send until a reply (AI or staff) shows up or the
+  /// fallback schedule runs out -- the reply ids already known at the send.
+  Set<String>? _awaitingReplyKnown;
+  final List<Timer> _replyTimers = [];
+
   /// `null` until FR-C905's compose-first first send creates the real
   /// ticket -- everything below falls back to [widget.ticketId] via this
   /// getter so the rest of the class never has to branch on which one.
@@ -161,12 +167,29 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     }
   }
 
+  /// Keeps this ticket's socket alive for as long as the screen listens,
+  /// and follows it if the provider ever hands out a new instance.
+  ProviderSubscription<SupportSocket>? _socketKeepAlive;
+
+  /// FR-G04: listen through `listenManual`, never a bare `ref.read`. The
+  /// socket provider is autoDispose: after a new chat's first message
+  /// created the ticket, a `read` here built a socket nothing was watching
+  /// yet, Riverpod disposed it at the end of the frame, and the build's
+  /// `watch` made a second one -- while this screen stayed subscribed to the
+  /// dead first one. Every live reply in a brand-new chat was lost until
+  /// the customer reopened it.
   void _connectSocket(String ticketId) {
-    final socket = widget.isGuest
-        ? ref.read(guestSupportSocketProvider(ticketId))
-        : ref.read(supportSocketProvider(ticketId));
-    _socketSub?.cancel();
-    _socketSub = socket.events.listen(_onSocketEvent);
+    _socketKeepAlive?.close();
+    _socketKeepAlive = ref.listenManual<SupportSocket>(
+      widget.isGuest
+          ? guestSupportSocketProvider(ticketId)
+          : supportSocketProvider(ticketId),
+      (previous, socket) {
+        _socketSub?.cancel();
+        _socketSub = socket.events.listen(_onSocketEvent);
+      },
+      fireImmediately: true,
+    );
   }
 
   void _onSocketEvent(SupportSocketEvent event) {
@@ -220,6 +243,52 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
         }
       case SupportSocketStatusChanged():
         break; // no connection-status UI for this FR
+    }
+  }
+
+  /// Everything this screen currently shows for [ticketId]: the REST list
+  /// plus anything the socket delivered since.
+  List<SupportMessage> _knownMessages(String ticketId) {
+    final ticket = (widget.isGuest
+            ? ref.read(supportGuestTicketProvider(ticketId))
+            : ref.read(supportTicketProvider(ticketId)))
+        .valueOrNull;
+    return [...?ticket?.messages, ..._liveMessages];
+  }
+
+  void _refetchTicket(String ticketId) {
+    if (widget.isGuest) {
+      ref.invalidate(supportGuestTicketProvider(ticketId));
+    } else {
+      ref.invalidate(supportTicketProvider(ticketId));
+    }
+  }
+
+  /// FR-G04: a send was accepted -- show the reply as "on its way" and
+  /// re-read the ticket on [replyRefetchSchedule] in case its socket
+  /// broadcast never reaches this device.
+  void _startAwaitingReply(String ticketId, Set<String> knownAtSend) {
+    _stopAwaitingReply(rebuild: false);
+    setState(() => _awaitingReplyKnown = knownAtSend);
+    for (final (i, delay) in replyRefetchSchedule.indexed) {
+      _replyTimers.add(Timer(delay, () {
+        if (!mounted || _awaitingReplyKnown == null) return;
+        _refetchTicket(ticketId);
+        if (i == replyRefetchSchedule.length - 1) _stopAwaitingReply();
+      }));
+    }
+  }
+
+  void _stopAwaitingReply({bool rebuild = true}) {
+    for (final t in _replyTimers) {
+      t.cancel();
+    }
+    _replyTimers.clear();
+    if (_awaitingReplyKnown == null) return;
+    if (rebuild && mounted) {
+      setState(() => _awaitingReplyKnown = null);
+    } else {
+      _awaitingReplyKnown = null;
     }
   }
 
@@ -298,7 +367,9 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
   @override
   void dispose() {
     _socketSub?.cancel();
+    _socketKeepAlive?.close();
     _typingClearTimer?.cancel();
+    _stopAwaitingReply(rebuild: false);
     _replyController.removeListener(_onReplyTextChanged);
     _scrollController.removeListener(_trackStickToBottom);
     _replyController.dispose();
@@ -341,6 +412,8 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     final ticketId = _currentTicketId;
     final files = withExtras ? List.of(_attachmentPaths) : <String>[];
     final share = withExtras ? _pendingShare : null;
+    final knownReplies =
+        ticketId == null ? <String>{} : replyIds(_knownMessages(ticketId));
     setState(() {
       _sending = true;
       _error = null;
@@ -374,6 +447,8 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
         ref.invalidate(supportTicketsProvider);
         ref.invalidate(supportTicketProvider(ticketId));
       }
+      final sentTo = _currentTicketId;
+      if (sentTo != null && mounted) _startAwaitingReply(sentTo, knownReplies);
       return true;
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -573,6 +648,15 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
     }
 
     final aiEnabled = _effectiveAiEnabled(ticketAsync.valueOrNull);
+    final known = _awaitingReplyKnown;
+    if (known != null &&
+        replyArrived(
+            [...?ticketAsync.valueOrNull?.messages, ..._liveMessages], known)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _stopAwaitingReply());
+    }
+    // FR-G04: while a reply is due, say who is answering: the AI (when it
+    // has the chat) is the one that answers within seconds.
+    final aiReplyDue = known != null && aiEnabled != false;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     _keepBottomOnKeyboard(keyboardInset);
 
@@ -594,7 +678,9 @@ class _TicketThreadScreenState extends ConsumerState<TicketThreadScreen> {
             keyboardOpen: keyboardInset > 0,
             onListMetricsChanged: _onListMetricsChanged,
             liveMessages: _liveMessages,
-            staffTyping: _staffTyping,
+            staffTyping: _staffTyping || aiReplyDue,
+            typingLabel:
+                aiReplyDue && !_staffTyping ? 'Triptel AI is typing' : null,
             scrollController: _scrollController,
             replyController: _replyController,
             attachmentPaths: _attachmentPaths,
@@ -723,6 +809,7 @@ class _Thread extends StatelessWidget {
     this.onListMetricsChanged,
     required this.liveMessages,
     required this.staffTyping,
+    this.typingLabel,
     required this.scrollController,
     required this.replyController,
     required this.attachmentPaths,
@@ -749,6 +836,10 @@ class _Thread extends StatelessWidget {
   final ValueChanged<ScrollMetrics>? onListMetricsChanged;
   final List<SupportMessage> liveMessages;
   final bool staffTyping;
+
+  /// FR-G04: e.g. "Triptel AI is typing" while the AI's reply is due;
+  /// null shows the default "Support is typing".
+  final String? typingLabel;
   final ScrollController scrollController;
   final TextEditingController replyController;
   final List<String> attachmentPaths;
@@ -863,7 +954,7 @@ class _Thread extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Support is typing',
+                Text(typingLabel ?? 'Support is typing',
                     style: AppTypography.caption(color: AppColors.inkMuted)),
                 const SizedBox(width: 4),
                 const _TypingDots(),
