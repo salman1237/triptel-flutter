@@ -49,6 +49,7 @@ import '../features/withdrawals/presentation/payout_accounts_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_history_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_receipt_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_request_screen.dart';
+import '../features/adapter_order/presentation/adapter_order_screen.dart';
 import 'app_shell.dart';
 import 'back_guards.dart';
 
@@ -107,6 +108,11 @@ final appRouter = GoRouter(
         builder: (context, state) =>
             const HomeFallbackBackGuard(child: SuspendedScreen())),
     // FR-R19: the intro (p20); "Check My Device" opens FR-951's result.
+    // FR-G07: order the Triptel eSIM adapter (from Home's FR-G06 card).
+    GoRoute(
+        path: '/adapter-order',
+        builder: (context, state) =>
+            const HomeFallbackBackGuard(child: AdapterOrderScreen())),
     GoRoute(
         path: '/compatibility',
         builder: (context, state) =>

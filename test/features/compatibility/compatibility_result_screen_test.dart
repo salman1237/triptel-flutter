@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:triptel/core/platform/platform_providers.dart';
 import 'package:triptel/features/compatibility/application/compatibility_providers.dart';
 import 'package:triptel/features/compatibility/application/esim_verdict.dart';
 import 'package:triptel/features/compatibility/presentation/compatibility_result_screen.dart';
@@ -115,4 +116,43 @@ void main() {
 
     expect(find.text('devices-placeholder'), findsOneWidget);
   });
+
+  for (final android in [true, false]) {
+    testWidgets(
+        'FR-G07: not supported ${android ? 'on Android offers' : 'on iOS has no'} '
+        'the eSIM adapter', (tester) async {
+      String? pushed;
+      final router = GoRouter(initialLocation: '/r', routes: [
+        GoRoute(
+            path: '/r', builder: (c, s) => const CompatibilityResultScreen()),
+        GoRoute(
+            path: '/adapter-order',
+            builder: (c, s) {
+              pushed = '/adapter-order';
+              return const Text('adapter');
+            }),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ..._overrides(const AsyncData(EsimVerdict(
+            kind: EsimVerdictKind.notSupported,
+            deviceLabel: 'vivo V2344',
+            reason: 'No eUICC.',
+          ))),
+          isAndroidProvider.overrideWithValue(android),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('compatibility-get-adapter'));
+      if (!android) {
+        expect(button, findsNothing);
+        return;
+      }
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(pushed, '/adapter-order');
+    });
+  }
 }

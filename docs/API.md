@@ -758,3 +758,20 @@ backend-side design; this is the client-facing contract.
   `author_avatar_url`/`message_type`/`shared_order`/`shared_product`;
   `shared_order_id`/`shared_product_id` are new optional fields on both
   ticket-write endpoints.
+
+## 15. eSIM adapter orders (backend FR-A01, added 2026-12-18)
+`POST /adapter-orders` — public. With a valid user `Authorization` the order
+is linked to the account (and a confirmation goes to the account email); a
+missing or bad token is simply a guest order, never a 401.
+
+Body: `{full_name (2-120), phone (>= 6 digits), email?, address (8-1000),
+quantity (1-10), note?, source: "APP" | "WEB"}`. The app always sends `APP`.
+
+`201` → `{id, order_no: "ADP-XXXXXX", status: "NEW", full_name, phone, email,
+address, quantity, note, source, staff_note, user_id, created_at, updated_at}`.
+`422` invalid field; `429` more than 5 orders an hour from one client.
+
+No price or payment exists for the adapter: the team is emailed and calls the
+customer to confirm price and delivery. Staff work the orders in the web
+admin console (`/admin/adapter-orders`, staff-only, never called by the app).
+The website's order form is `https://<host>/adapter`.

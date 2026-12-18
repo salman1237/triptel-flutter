@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../core/platform/platform_providers.dart';
 import '../application/compatibility_providers.dart';
 import '../application/esim_verdict.dart';
 
@@ -23,7 +24,11 @@ class CompatibilityResultScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: switch (verdictAsync) {
-          AsyncData(:final value) => _ResultBody(verdict: value),
+          AsyncData(:final value) => _ResultBody(
+              verdict: value,
+              // FR-G07: the adapter is Android-only (Rules: eSIM adapter).
+              offerAdapter: value.kind == EsimVerdictKind.notSupported &&
+                  ref.watch(isAndroidProvider)),
           AsyncError() => Padding(
               padding: const EdgeInsets.all(AppSpacing.gutter),
               child: ErrorState(
@@ -39,9 +44,10 @@ class CompatibilityResultScreen extends ConsumerWidget {
 }
 
 class _ResultBody extends StatelessWidget {
-  const _ResultBody({required this.verdict});
+  const _ResultBody({required this.verdict, required this.offerAdapter});
 
   final EsimVerdict verdict;
+  final bool offerAdapter;
 
   Color get _tint => switch (verdict.kind) {
         EsimVerdictKind.supported => AppColors.success,
@@ -119,6 +125,14 @@ class _ResultBody extends StatelessWidget {
                       "can't install your eSIM.",
                 ),
                 const SizedBox(height: 20),
+                if (offerAdapter) ...[
+                  PillButton(
+                    key: const ValueKey('compatibility-get-adapter'),
+                    label: 'Get the Triptel eSIM adapter',
+                    onPressed: () => context.push('/adapter-order'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 PillButton(
                   label: 'View supported devices',
                   variant: PillButtonVariant.secondary,
