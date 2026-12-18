@@ -1,3 +1,4 @@
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../core/theme/tokens.dart';
@@ -51,6 +52,8 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final current = navigationShell.currentIndex;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -58,129 +61,99 @@ class AppShell extends StatelessWidget {
       },
       child: Scaffold(
         key: const ValueKey('app-shell'),
+        backgroundColor: AppColors.lilac50,
         body: navigationShell,
-        // FR-F16: a floating, rounded bar with an animated selected pill.
-        bottomNavigationBar: ColoredBox(
-          color: AppColors.lilac50,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.gutter - 4, 4, AppSpacing.gutter - 4, 10),
-              child: Container(
-                key: const ValueKey('floating-navbar'),
-                height: 68,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.sheet),
-                  boxShadow: const [appCardShadow],
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final slot = constraints.maxWidth / _tabs.length;
-                    return Stack(
-                      children: [
-                        // Directional: in RTL the Row puts Home at the right,
-                        // so the pill counts from the start edge too.
-                        AnimatedPositionedDirectional(
-                          key: const ValueKey('navbar-indicator'),
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          start: navigationShell.currentIndex * slot + 6,
-                          top: 8,
-                          bottom: 8,
-                          width: slot - 12,
-                          child: const DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.lilac100,
-                              borderRadius: BorderRadius.all(
-                                  Radius.circular(AppRadius.sheet - 8)),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < _tabs.length; i++)
-                              Expanded(
-                                child: _TabButton(
-                                  key: ValueKey('tab-${_tabs[i].label}'),
-                                  icon: _tabs[i].icon,
-                                  selectedIcon: _tabs[i].selectedIcon,
-                                  label: _tabs[i].label,
-                                  selected: navigationShell.currentIndex == i,
-                                  onTap: () => navigationShell.goBranch(
-                                    i,
-                                    initialLocation:
-                                        i == navigationShell.currentIndex,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
+        // FR-G11 (the user's pick, 2026-12-18): `curved_navigation_bar`.
+        // The selected tab rises into the curve as a purple circle; the
+        // others show icon + label. The package draws its own bottom
+        // padding-free bar, so the system inset is added below it.
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CurvedNavigationBar(
+              key: const ValueKey('curved-navbar'),
+              index: current,
+              height: 68,
+              color: AppColors.surface,
+              buttonBackgroundColor: AppColors.primary,
+              backgroundColor: AppColors.lilac50,
+              animationCurve: Curves.easeOutCubic,
+              animationDuration: const Duration(milliseconds: 380),
+              items: [
+                for (var i = 0; i < _tabs.length; i++)
+                  _TabItem(
+                    key: ValueKey('tab-${_tabs[i].label}'),
+                    icon: _tabs[i].icon,
+                    selectedIcon: _tabs[i].selectedIcon,
+                    label: _tabs[i].label,
+                    selected: current == i,
+                  ),
+              ],
+              onTap: (i) => navigationShell.goBranch(
+                i,
+                initialLocation: i == navigationShell.currentIndex,
               ),
             ),
-          ),
+            ColoredBox(
+              color: AppColors.surface,
+              child: SizedBox(width: double.infinity, height: bottomInset),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _TabButton extends StatelessWidget {
-  const _TabButton({
+/// One curved-navbar item. The package shows the selected item twice --
+/// faded out in the row, and raised inside the purple circle -- so the
+/// selected one is a white icon (it lives in the circle) and the rest are
+/// icon + label.
+class _TabItem extends StatelessWidget {
+  const _TabItem({
     super.key,
     required this.icon,
     required this.selectedIcon,
     required this.label,
     required this.selected,
-    required this.onTap,
   });
 
   final IconData icon;
   final IconData selectedIcon;
   final String label;
   final bool selected;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.inkMuted;
     return Semantics(
-      selected: selected,
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sheet - 8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.12 : 1,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(selected ? selectedIcon : icon,
-                    color: color, size: 24),
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: selected
+          ? Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(selectedIcon, color: AppColors.surface, size: 26),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: AppColors.inkMuted, size: 24),
+                  const SizedBox(height: 2),
+                  // Five tabs on a 360 dp phone at a large font: shrink,
+                  // never overflow or wrap.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label,
+                        maxLines: 1,
+                        style: AppTypography.caption(color: AppColors.inkMuted)
+                            .copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              // Five tabs on a 360 dp phone at a large font: shrink, never
-              // overflow or wrap.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label,
-                    maxLines: 1,
-                    style: AppTypography.caption(color: color).copyWith(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500)),
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

@@ -1992,3 +1992,11 @@ one `--dart-define` away. Consequences recorded in Rules/CLAUDE.md: device
 checks on production browse only (real customers, real money). The adapter
 order endpoint (backend FR-A01) is on beta first; it needs the eSim repo's
 development → main merge before "Place order" works on production.
+
+## 2026-12-18 — FR-G11: curved_navigation_bar
+New dependency `curved_navigation_bar` 1.0.6 (pure Dart, no platform code,
+supports Flutter 3.27 / Dart 3.6) at the user's request. The package renders
+the selected item twice (faded in the row and raised in its circle), so the
+selected tab is a white icon in the purple circle and the other four keep
+icon + label. It has no safe-area handling: the shell adds the system bottom
+inset under it. It ignores taps while its animation runs (package behaviour).

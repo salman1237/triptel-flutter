@@ -28,6 +28,7 @@ Dev: flutter_test · flutter_lints · mocktail · integration_test · zxing2 + i
 (FR-F14's QR damage test decodes the rendered QR; dev-only, DECISIONS 2026-12-08).
 Adding a dependency: must support Dart 3.6, Android + iOS; record why in DECISIONS.md.
 Also present: `web_socket_channel` (FR-C901), dev `flutter_launcher_icons`.
+`curved_navigation_bar` ^1.0.6 (FR-G11, the user's pick; pure Dart, Flutter >= 3.10).
 
 ### Planned for FR §P (eSIM adapter), not added yet
 | Piece | Plan | Constraint |

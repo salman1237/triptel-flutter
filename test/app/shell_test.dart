@@ -1,3 +1,4 @@
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,7 @@ import 'package:triptel/core/i18n/language_providers.dart';
 import '../features/auth/secure_storage_test_mock.dart';
 
 import '../helpers/welcome_overrides.dart';
+import 'package:triptel/core/theme/tokens.dart';
 
 class _FakeMyEsimsApi implements MyEsimsApi {
   @override
@@ -98,83 +100,81 @@ void main() {
 
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byKey(const ValueKey('tab-Home')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tab-My eSIMs')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tab-Wallet')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tab-Support')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tab-Account')), findsOneWidget);
+    for (final t in ['Home', 'My eSIMs', 'Wallet', 'Support', 'Account']) {
+      expect(find.byKey(ValueKey('tab-$t')), findsWidgets);
+    }
 
-    await tester.tap(find.byKey(const ValueKey('tab-My eSIMs')));
+    await tester.tap(_tab('My eSIMs'));
     await tester.pumpAndSettle();
     expect(find.byType(MyEsimsScreen), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('tab-Wallet')));
+    await tester.tap(_tab('Wallet'));
     await tester.pumpAndSettle();
     expect(find.byType(WalletScreen), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('tab-Support')));
+    await tester.tap(_tab('Support'));
     await tester.pumpAndSettle();
     expect(find.byType(SupportHomeScreen), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.tap(_tab('Account'));
     await tester.pumpAndSettle();
     expect(find.byType(AccountScreen), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('tab-Home')));
+    await tester.tap(_tab('Home'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
   });
-  group('FR-F16 floating navbar', () {
+  group('FR-G11 curved navbar', () {
     testWidgets(
-        'a rounded bar inset from the edges, with a selected pill '
-        'that moves to the tapped tab', (tester) async {
+        'the curved_navigation_bar package; the selected tab rises as a '
+        'white icon in the purple circle, the others show their labels',
+        (tester) async {
       await _pumpApp(tester);
-      final bar = find.byKey(const ValueKey('floating-navbar'));
-      final deco = tester.widget<Container>(bar).decoration! as BoxDecoration;
-      expect(deco.borderRadius, isNotNull);
-      expect(deco.boxShadow, isNotEmpty);
-      final screen = tester.getSize(find.byType(AppShell));
-      final rect = tester.getRect(bar);
-      expect(rect.left, greaterThan(0));
-      expect(rect.right, lessThan(screen.width));
-
-      final indicator = find.byKey(const ValueKey('navbar-indicator'));
-      final homeX = tester.getRect(indicator).center.dx;
-      expect(
-          homeX,
-          closeTo(
-              tester.getCenter(find.byKey(const ValueKey('tab-Home'))).dx, 1));
-
-      await tester.tap(find.byKey(const ValueKey('tab-Wallet')));
-      // Mid-slide: the pill is between Home and Wallet (it animates).
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      final walletX =
-          tester.getCenter(find.byKey(const ValueKey('tab-Wallet'))).dx;
-      final midX = tester.getRect(indicator).center.dx;
-      expect(midX, greaterThan(homeX + 1));
-      expect(midX, lessThan(walletX - 1));
+      await tester.tap(_tab('Home'));
       await tester.pumpAndSettle();
-      expect(tester.getRect(indicator).center.dx, closeTo(walletX, 1));
+      final bar = tester.widget<CurvedNavigationBar>(
+          find.byKey(const ValueKey('curved-navbar')));
+      expect(bar.items, hasLength(5));
+      expect(bar.index, 0);
+      expect(bar.buttonBackgroundColor, AppColors.primary);
+      // Home is selected: no "Home" label in the bar, the others labelled.
+      final inBar = find.descendant(
+          of: find.byKey(const ValueKey('curved-navbar')),
+          matching: find.byType(Text));
+      final labels = tester.widgetList<Text>(inBar).map((t) => t.data).toSet();
+      expect(labels, {'My eSIMs', 'Wallet', 'Support', 'Account'});
+
+      await tester.tap(_tab('Wallet'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<CurvedNavigationBar>(
+                  find.byKey(const ValueKey('curved-navbar')))
+              .index,
+          2);
+      final after = tester.widgetList<Text>(inBar).map((t) => t.data).toSet();
+      expect(after, {'Home', 'My eSIMs', 'Support', 'Account'});
     });
 
-    testWidgets('RTL: the pill follows the tab (Home is on the right)',
+    testWidgets('each tab is a labelled, pressable button for screen readers',
         (tester) async {
-      await _pumpApp(tester, rtl: true);
-      // appRouter is app-global: start from Home whatever ran before.
-      await tester.tap(find.byKey(const ValueKey('tab-Home')));
-      await tester.pumpAndSettle();
-      final indicator = find.byKey(const ValueKey('navbar-indicator'));
-      final home = tester.getCenter(find.byKey(const ValueKey('tab-Home')));
-      expect(home.dx, greaterThan(400)); // really laid out right-to-left
-      expect(tester.getRect(indicator).center.dx, closeTo(home.dx, 1));
-
-      await tester.tap(find.byKey(const ValueKey('tab-Wallet')));
+      final handle = tester.ensureSemantics();
+      await _pumpApp(tester);
+      await tester.tap(_tab('Home'));
       await tester.pumpAndSettle();
       expect(
-          tester.getRect(indicator).center.dx,
-          closeTo(tester.getCenter(find.byKey(const ValueKey('tab-Wallet'))).dx,
-              1));
+          tester.getSemantics(_tab('Support')),
+          matchesSemantics(
+              label: 'Support', isButton: true, hasTapAction: true));
+      handle.dispose();
+    });
+
+    testWidgets('RTL: Home sits on the right', (tester) async {
+      await _pumpApp(tester, rtl: true);
+      await tester.tap(_tab('Home'));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(_tab('Home')).dx,
+          greaterThan(tester.getCenter(_tab('Account')).dx));
     });
 
     testWidgets('fits five tabs on a 360 dp phone at text scale 1.3',
@@ -186,7 +186,11 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await _pumpApp(tester);
       expect(tester.takeException(), isNull);
-      expect(find.text('My eSIMs'), findsOneWidget);
+      expect(find.text('My eSIMs'), findsWidgets);
     });
   });
 }
+
+/// The tappable row item for [label]. The package also draws the selected
+/// one inside its raised circle (no tap there), so the row's is the last.
+Finder _tab(String label) => find.byKey(ValueKey('tab-$label')).last;

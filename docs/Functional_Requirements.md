@@ -746,7 +746,7 @@ backend has no field, build the honest part and mark the rest `blocked`.
 - **FR-F15 KYC upload preview & document type.** Thumbnails of the chosen
   front and back photos, with replace and remove. The document-type choice
   shipped as **FR-F15b** once backend FR-M03 added `document_type`.
-- **FR-F16 Floating navbar.** A modern floating, rounded bottom navbar with
+- **FR-F16 Floating navbar.** *(Superseded by FR-G11's curved navbar, 2026-12-18.)* A modern floating, rounded bottom navbar with
   an animated selected-tab indicator.
 - **FR-F06b Day Pass for any number of days.** Unblocked by backend FR-M02.
   The Day Pass days stepper goes over any 1–365 days. Totals and price come

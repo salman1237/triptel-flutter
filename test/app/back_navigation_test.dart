@@ -125,7 +125,7 @@ void main() {
   testWidgets('back on another tab goes to Home, not out of the app',
       (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Wallet')));
+    await tester.tap(find.byKey(const ValueKey('tab-Wallet')).last);
     await tester.pumpAndSettle();
     expect(find.byType(WalletScreen), findsOneWidget);
 
@@ -168,7 +168,7 @@ void main() {
 
   testWidgets('a pushed page pops back to where it came from', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Wallet')));
+    await tester.tap(find.byKey(const ValueKey('tab-Wallet')).last);
     await tester.pumpAndSettle();
     appRouter.push('/troubleshooting');
     await tester.pumpAndSettle();
@@ -181,7 +181,7 @@ void main() {
   testWidgets('Account (signed out) -> Sign in -> back returns to Account',
       (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.tap(find.byKey(const ValueKey('tab-Account')).last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign in'));
     await tester.pumpAndSettle();
@@ -197,7 +197,7 @@ void main() {
       'Sign in -> Create an account -> back returns to Account, not to '
       'Sign in or out of the app', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.tap(find.byKey(const ValueKey('tab-Account')).last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign in'));
     await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
       'Create account -> Sign in -> back returns to Account, not to Create '
       'account', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.tap(find.byKey(const ValueKey('tab-Account')).last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Create account'));
     await tester.pumpAndSettle();
@@ -250,7 +250,7 @@ void main() {
 
   testWidgets('Forgot password -> back returns to Sign in', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.tap(find.byKey(const ValueKey('tab-Account')).last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign in'));
     await tester.pumpAndSettle();
