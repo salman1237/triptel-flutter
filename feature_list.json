@@ -8,7 +8,8 @@
     "2026-11-18: FR-C9xx (real-time support chat) are intentionally blocked, not not_started - the autonomous loop stops when it runs out of not_started/active items rather than waiting on these. Unblock only once D:\\eSim/claude-progress.md confirms the web chat backend is live on beta.",
     "2026-11-19: FR-L9xx (eSIM adapter, docs/Functional_Requirements.md section P) are intentionally blocked. Gate 1 (all items): the user's explicit go-ahead in conversation. Gate 2 (FR-L914 onward): the user confirms the lpac license plan (LGPL euicc/ only, see DECISIONS.md 2026-11-19 'eSIM adapter'). Gate 3 (FR-L910 onward, for device evidence): reader + removable eUICC + USB-host phone available. Gate 4 (FR-L917): a test activation code, or explicit OK to consume a real one. When unblocking, flip only the items whose gates are actually cleared.",
     "2026-12-06: FR-C905-C909 (support chat v2) queued not_started after the web backend shipped the AI assistant, PRODUCT_LIST cards and guest chat live on beta (D:\\eSim\\claude-progress.md 2026-11-29). FR-C905 is a live bug (confirmed 400 on beta) - build it first among these. Contract: docs/API.md section 12.",
-    "2026-12-07: FR-R01-FR-R23 = screenbook redesign (docs/Functional_Requirements.md section Q; source docs/design-reference/Triptel_UI_UX_Screenbook.pdf + assets/branding/splash_screen.mp4). Real API data only; mockup facts the API doesn't back are omitted. Adapter/SIM-manager screens rested by the user. FR-R23 blocked on a public FAQ endpoint in D:\\eSim\backend."
+    "2026-12-07: FR-R01-FR-R23 = screenbook redesign (docs/Functional_Requirements.md section Q; source docs/design-reference/Triptel_UI_UX_Screenbook.pdf + assets/branding/splash_screen.mp4). Real API data only; mockup facts the API doesn't back are omitted. Adapter/SIM-manager screens rested by the user. FR-R23 blocked on a public FAQ endpoint in D:\\eSim\backend.",
+    "2026-12-18: FR-G01-G09 (Functional_Requirements.md section S, feedback round 2) queued not_started in build order G09, G01, G02, G03, G04, G05, G06, G08, G07 (G07 needs backend FR-A01 in D:\\eSim first)."
   ],
   "features": [
     {
@@ -2028,6 +2029,69 @@
         ],
         "notes": "Device-checked on Bangladesh (beta): plans visible on the first screen; recommended link opens Day Pass with the pick selected; Sort: Price descending (arrow up) lists highest first. 23 mutations each caught by a test. Reviewer FAIL (pill a11y/48dp, '15 / days' wrap, segmented mid-word wrap at 1.3) fixed; re-review PASS. harness verify green (1358 tests)."
       }
+    },
+    {
+      "id": "FR-G09",
+      "behavior": "ApiClient sets connect 10 s / receive 30 s timeouts; a stalled bootstrap ends in the retry screen, never an endless splash",
+      "verification": "flutter test test/core/network",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G01",
+      "behavior": "Splash plays the client's new 5 s clip (assets/videos/splash.mp4) full-screen (cover), muted, once, with FR-R01's end/failure/guard rules",
+      "verification": "flutter test test/features/bootstrap && bash harness.sh shot FR-G01",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G02",
+      "behavior": "Video welcome after the splash whenever signed out (once per cold start; deep links and signed-in skip it): looping traveller clip, logo, Create account / Log in / Continue as guest; the signed-out Account tab uses the same clip as its header",
+      "verification": "flutter test test/features/onboarding test/features/account test/app && bash harness.sh shot FR-G02",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G03",
+      "behavior": "Default display currency is BDT when the backend publishes a BDT rate and nothing is stored; a stored choice wins",
+      "verification": "flutter test test/core/money",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G04",
+      "behavior": "A new chat's first message shows the AI/agent reply without reopening: refetch on first socket connect, typing indicator while due, fallback refetch at 3/8/15/30 s",
+      "verification": "flutter test test/features/support && bash harness.sh shot FR-G04",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G05",
+      "behavior": "Support tab shows WhatsApp / Call / Email buttons from /settings/public (missing field hides its button)",
+      "verification": "flutter test test/features/support && bash harness.sh shot FR-G05",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G06",
+      "behavior": "Home shows whether this phone supports eSIM (supported / not supported -> adapter / couldn't confirm -> check), never blocking a purchase",
+      "verification": "flutter test test/features/catalog test/features/compatibility && bash harness.sh shot FR-G06",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G08",
+      "behavior": "Support tab 'Video tutorials': bundled tutorials with title, length and poster; tap plays full screen with play/pause and seek",
+      "verification": "flutter test test/features/guides test/features/support && bash harness.sh shot FR-G08",
+      "state": "not_started",
+      "evidence": {}
+    },
+    {
+      "id": "FR-G07",
+      "behavior": "Order an eSIM adapter: explainer + in-app order form -> POST /adapter-orders (backend FR-A01: stored, in web admin, team emailed), plus Order on website / WhatsApp / Call / Email; no price invented",
+      "verification": "flutter test test/features/adapter_order && bash harness.sh shot FR-G07",
+      "state": "not_started",
+      "evidence": {}
     }
   ]
 }

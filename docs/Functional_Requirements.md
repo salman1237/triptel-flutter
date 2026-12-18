@@ -793,6 +793,66 @@ backend has no field, build the honest part and mark the rest `blocked`.
   - The sticky bar names what Buy Now buys ("1 GB · 7 days") above the
     total.
 
+## S. Feedback round 2 (added 2026-12-18)
+Source: the user's message of 2026-12-18 with five videos (saved under
+`assets/videos/`, which video is which in DECISIONS.md 2026-12-18) and an
+update list. Same rules as §Q/§R: real data only; nothing invented.
+
+- **FR-G01 New splash video.** The splash plays `assets/videos/splash.mp4`
+  (the client's 5 s "Triptel_Splash_Light_5s_v2": plane, confetti, "triptel
+  / Anytime. Anywhere."), muted, once, filling the screen (cover, no
+  letterbox bars), on a background matching the clip's light sky. FR-R01's
+  rules stay: it ends on the clip's end, a failed player hands straight to
+  the static splash, and an 8 s guard stops a stalled player.
+- **FR-G02 Video welcome (Eskimo style).** After the splash, a customer who
+  is not signed in sees a full-screen welcome: the traveller clip
+  (`assets/videos/welcome.mp4`) loops muted behind a dark gradient, with the
+  Triptel logo, a headline, "Create account", "Log in" and "Continue as
+  guest". It shows on every cold start while signed out (not only the first
+  launch), once per launch: after "Continue as guest" it doesn't come back
+  until the next cold start. A deep link opens straight through, and a
+  signed-in customer never sees it. The signed-out Account tab uses the same
+  looping clip as its header above the Create account / Sign in buttons.
+- **FR-G03 Default currency BDT.** With no stored choice, prices show in BDT
+  when the backend publishes a BDT rate (else the backend's
+  `default_currency`). A stored choice still wins. Display only: amounts stay
+  EUR underneath (Rules: Money).
+- **FR-G04 First support message gets its reply.** The first message of a
+  new chat (signed in or guest) shows the AI's (or an agent's) reply without
+  leaving and reopening the chat. Today the reply can land between the
+  ticket being created and the socket connecting, so it's never shown.
+  Fix: re-read the ticket when the socket first connects, show "Triptel AI
+  is typing" while a reply is due, and re-read on a short fallback schedule
+  (3, 8, 15, 30 s) until a non-customer message arrives, in case the socket
+  can't connect.
+- **FR-G05 Contact buttons on Support.** The Support tab shows WhatsApp, Call
+  and Email buttons for the support team, from `GET /settings/public`'s
+  `support_whatsapp` / `support_phone` / `support_email` (a missing field
+  hides its button; never an invented number).
+- **FR-G06 eSIM support on Home.** Home shows, near the top, whether this
+  phone supports eSIM, from the on-device verdict (§J): supported (green
+  tick, device name), not supported (with "Get the Triptel eSIM adapter"),
+  or "We couldn't confirm" (opens the compatibility check). Never blocks a
+  purchase (Rules: Compatibility).
+- **FR-G07 Order an eSIM adapter.** A phone without eSIM is offered the
+  Triptel eSIM adapter. The adapter screen explains it and offers: an
+  in-app order form (name, phone, email, delivery address, quantity, note),
+  "Order on website" (the web storefront's `/adapter` page), WhatsApp, Call
+  and Email. A submitted order goes to backend `POST /adapter-orders`
+  (backend FR-A01 in `D:\eSim`), which stores it, shows it in the web admin
+  console, and emails the team. No price is shown or charged in the app:
+  the team confirms price and delivery (none is set in the backend).
+- **FR-G08 Video tutorials in Support.** A "Video tutorials" section on the
+  Support tab lists the tutorials with title, length and a poster frame;
+  tapping one plays it full screen with play/pause and a seek bar. Bundled
+  (they work offline, when a traveller most needs them): "How to buy and
+  install your eSIM", "Install with the Triptel eSIM adapter", "Troubleshooting:
+  no data abroad". The list is data, so more videos are one entry each.
+- **FR-G09 Network timeouts.** The shared `ApiClient` sets the NFR timeouts
+  (connect 10 s, receive 30 s), so the splash/bootstrap can't wait forever on
+  a stalled connection: it ends in the retry screen instead. (The cause of
+  the "release APK stuck on the splash" report.)
+
 ---
 
 ## Traceability: web customer routes → FRs (nothing left out)

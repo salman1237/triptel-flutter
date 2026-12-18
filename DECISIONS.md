@@ -1955,3 +1955,31 @@ while turning 34 concept pages into FRs:
 - **New dependency `video_player`** (flutter.dev's own plugin, Android + iOS)
   for FR-R01 -- the only way to play the client's MP4 splash; no other plugin
   added for the redesign.
+
+## 2026-12-18 — Feedback round 2 (FR-G01..G09): the five videos
+The user sent five MP4s with no labels beyond file names. Identified from
+contact-sheet frames (cv2), saved under `assets/videos/`:
+
+| Saved as | Upload | Length | Content | Used by |
+|---|---|---|---|---|
+| `splash.mp4` | Triptel_Splash_Light_5s_v2 | 5.0 s, 1080x1920 | plane, confetti, "triptel / Anytime. Anywhere." | FR-G01 splash |
+| `welcome.mp4` | Untitled_video_1 | 10.1 s, 1080x1920 | traveller on a train using her phone, no text | FR-G02 welcome + signed-out Account header |
+| `tutorial_buy_install.mp4` | VIDEO-2026-12-18-16-16-59 | 43.5 s, 576x1024 | open app → pick plan → Setup → mobile data → data left | FR-G08 |
+| `tutorial_adapter.mp4` | Triptel_eSIM_adapter_how_to | 55.7 s, 1080x1920 | ShurjoPay → My eSIMs → SIM manager "+" → roaming on | FR-G08 |
+| `tutorial_troubleshooting.mp4` | Triptel_eSIM_travel_troubleshooting | 49.4 s, 1080x1920 | check plan → roaming → airplane mode → chat with support | FR-G08 |
+
+- **Bundled, not streamed.** ~19 MB added to the APK. Tutorials are most
+  needed abroad without data (troubleshooting), so they must play offline.
+  The user asked for "4-5" tutorials and sent three; the list is data, so a
+  fourth/fifth is one file + one entry.
+- The old `assets/branding/splash_screen.mp4` (FR-R01, 4.5 s) is removed;
+  FR-G01 replaces it.
+- **"Follow Eskimo"** for the welcome = Eskimo's video-background entry
+  screen with sign-up / log-in / continue-as-guest, read as "shown every
+  cold start while signed out" (the user: "appear after splash screen also
+  if the user is not logged in"), once per launch.
+- **BDT default** applies only with no stored choice and only if the backend
+  publishes a BDT rate: existing customers who picked a currency keep it.
+- **Adapter orders have no price** in the app: the backend has no adapter
+  product or price, so the team confirms price and delivery after the order
+  (the user's flow: "order place via website, email, WhatsApp, call").
