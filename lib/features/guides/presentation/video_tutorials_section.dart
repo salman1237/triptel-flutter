@@ -66,7 +66,11 @@ class _TutorialCard extends StatelessWidget {
                 Stack(
                   children: [
                     Image.asset(tutorial.poster,
-                        width: 150, height: 180, fit: BoxFit.cover),
+                        width: 150,
+                        height: 180,
+                        fit: BoxFit.cover,
+                        // The top holds the clip's own title caption.
+                        alignment: Alignment.topCenter),
                     const Positioned.fill(
                       child: Center(
                         child: CircleAvatar(
