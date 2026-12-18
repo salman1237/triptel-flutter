@@ -29,6 +29,7 @@ import 'package:triptel/features/wallet/data/wallets_api.dart';
 import 'package:triptel/features/wallet/data/models/ledger_entry.dart';
 import 'package:triptel/features/wallet/data/models/manual_deposit.dart';
 import 'package:triptel/features/wallet/data/models/topup_checkout.dart';
+import 'package:triptel/features/onboarding/presentation/welcome_screen.dart';
 
 class _FixedCurrency extends CurrencyPreferenceNotifier {
   @override
@@ -513,6 +514,9 @@ void main() {
     expect(find.text('Create account'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Account', skipOffstage: false), findsNothing);
+    // FR-G02: the welcome's traveller clip heads the signed-out page.
+    expect(find.byKey(const ValueKey('account-video-header')), findsOneWidget);
+    expect(find.byType(WelcomeVideoBackdrop), findsOneWidget);
   });
 
   testWidgets(

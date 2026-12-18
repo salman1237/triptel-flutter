@@ -11,6 +11,8 @@ import 'package:triptel/features/bootstrap/presentation/bootstrap_gate.dart';
 import 'package:triptel/features/bootstrap/presentation/maintenance_screen.dart';
 import 'package:triptel/features/bootstrap/presentation/splash_screen.dart';
 
+import '../../helpers/welcome_overrides.dart';
+
 const _child = Text('home-content', key: ValueKey('home-content'));
 
 BootstrapData _data({required bool maintenance}) => BootstrapData(
@@ -46,6 +48,7 @@ Future<_FakeSplash> _pumpGate(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        ...skipWelcome,
         splashBuilderProvider.overrideWithValue(splash.build),
         bootstrapProvider.overrideWith((ref) {
           onBootstrapStart?.call();

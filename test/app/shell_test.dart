@@ -25,6 +25,8 @@ import 'package:triptel/main.dart';
 import 'package:triptel/core/i18n/language_providers.dart';
 import '../features/auth/secure_storage_test_mock.dart';
 
+import '../helpers/welcome_overrides.dart';
+
 class _FakeMyEsimsApi implements MyEsimsApi {
   @override
   Future<List<MyEsim>> getMyEsims() async => const [];
@@ -57,6 +59,7 @@ Future<void> _pumpApp(WidgetTester tester, {bool rtl = false}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        ...skipWelcome,
         if (rtl) isRtlProvider.overrideWith((ref) async => true),
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(

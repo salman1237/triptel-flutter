@@ -14,6 +14,7 @@ import '../../auth/application/auth_state.dart';
 import '../../auth/data/models/auth_token.dart';
 import '../../kyc/application/kyc_providers.dart';
 import '../../kyc/application/kyc_status_label.dart';
+import '../../onboarding/presentation/welcome_screen.dart';
 import '../application/app_version_provider.dart';
 
 /// FR-1001 / FR-R15 (screenbook p13): "My Account" -- avatar (`avatar_url`,
@@ -56,12 +57,8 @@ class AccountScreen extends ConsumerWidget {
                         child: LanguagePillSwitcher(),
                       ),
                       const SizedBox(height: 16),
-                      const EmptyState(
-                        icon: Icons.person_outline,
-                        message: 'Sign in to manage your account, wallet, and '
-                            'eSIMs.',
-                      ),
-                      const SizedBox(height: 16),
+                      const _SignedOutVideoHeader(),
+                      const SizedBox(height: 20),
                       PillButton(
                         label: 'Create account',
                         onPressed: () => context.push('/register'),
@@ -76,6 +73,50 @@ class AccountScreen extends ConsumerWidget {
                   ),
                 ),
             },
+    );
+  }
+}
+
+/// FR-G02: the signed-out Account tab opens on the welcome's traveller
+/// clip (looping, muted) with the logo and why to sign in, above the
+/// Create account / Sign in buttons.
+class _SignedOutVideoHeader extends StatelessWidget {
+  const _SignedOutVideoHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      key: const ValueKey('account-video-header'),
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      // Sized by its content (at least 300): large text grows the card
+      // instead of overflowing it.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 300),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: WelcomeVideoBackdrop()),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const WelcomeLogo(width: 110),
+                  const SizedBox(height: 150),
+                  Text('Your trips, your eSIMs',
+                      style: AppTypography.title(color: AppColors.surface)),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Sign in to manage your account, wallet, and eSIMs.',
+                    style: AppTypography.body(
+                        color: AppColors.surface.withValues(alpha: 0.9)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

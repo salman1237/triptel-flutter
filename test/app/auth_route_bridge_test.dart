@@ -12,6 +12,8 @@ import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/main.dart';
 import 'package:triptel/app/router.dart';
 
+import '../helpers/welcome_overrides.dart';
+
 class _ControllableAuthNotifier extends AuthNotifier {
   @override
   Future<AuthState> build() async => const AuthUnauthenticated();
@@ -31,6 +33,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'onboarding.seen': true});
     final container = ProviderContainer(
       overrides: [
+        ...skipWelcome,
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(
             settings: PublicSettings(
@@ -72,6 +75,7 @@ void main() {
     appRouter.go('/home');
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        ...skipWelcome,
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(
             settings: PublicSettings(

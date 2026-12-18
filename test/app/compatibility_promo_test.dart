@@ -13,6 +13,8 @@ import 'package:triptel/features/compatibility/presentation/compatibility_intro_
 import 'package:triptel/features/compatibility/presentation/compatibility_result_screen.dart';
 import 'package:triptel/main.dart';
 
+import '../helpers/welcome_overrides.dart';
+
 Future<void> _pumpApp(WidgetTester tester) async {
   // `appRouter` is a module-level singleton (lib/app/router.dart), so its
   // navigation state otherwise leaks between tests in this file.
@@ -21,6 +23,7 @@ Future<void> _pumpApp(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        ...skipWelcome,
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(
             settings: PublicSettings(

@@ -28,6 +28,10 @@ import 'package:triptel/features/auth/presentation/register_screen.dart';
 import 'package:triptel/features/guides/presentation/troubleshooting_screen.dart';
 import '../features/auth/secure_storage_test_mock.dart';
 
+import 'package:triptel/features/onboarding/application/welcome_providers.dart';
+
+import '../helpers/welcome_overrides.dart';
+
 class _FakeMyEsimsApi implements MyEsimsApi {
   @override
   Future<List<MyEsim>> getMyEsims() async => const [];
@@ -56,10 +60,14 @@ class _FakeWalletsApi implements WalletsApi {
       throw UnimplementedError();
 }
 
-Future<void> _pumpApp(WidgetTester tester) async {
+Future<void> _pumpApp(WidgetTester tester, {bool welcome = false}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (welcome)
+          storedSessionAtLaunchProvider.overrideWith((ref) async => false)
+        else
+          ...skipWelcome,
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(
             settings: PublicSettings(
@@ -93,7 +101,7 @@ void main() {
     platformCalls = [];
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {bool welcome = false}) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
       platformCalls.add(call.method);
@@ -104,7 +112,7 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null));
     // appRouter is app-global: start every test from Home.
     appRouter.go('/home');
-    await _pumpApp(tester);
+    await _pumpApp(tester, welcome: welcome);
   }
 
   Future<void> back(WidgetTester tester) async {
@@ -175,6 +183,8 @@ void main() {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tab-Account')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
@@ -188,6 +198,8 @@ void main() {
       'Sign in or out of the app', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign in'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
@@ -207,10 +219,14 @@ void main() {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tab-Account')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create account'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(find.byType(RegisterScreen), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('register-sign-in')));
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
@@ -219,10 +235,9 @@ void main() {
     expect(find.byType(AccountScreen), findsOneWidget);
   });
 
-  testWidgets('first launch: back on the welcome asks before exiting',
+  testWidgets('signed out: back on the welcome asks before exiting',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'onboarding.seen': false});
-    await pump(tester);
+    await pump(tester, welcome: true);
     expect(find.byKey(const ValueKey('welcome-screen')), findsOneWidget);
 
     await back(tester);
@@ -236,6 +251,8 @@ void main() {
   testWidgets('Forgot password -> back returns to Sign in', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('tab-Account')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign in'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();

@@ -26,7 +26,9 @@ import '../features/esims/presentation/my_esims_screen.dart';
 import '../features/guides/presentation/esim_setup_guide_screen.dart';
 import '../features/guides/presentation/troubleshooting_screen.dart';
 import '../features/kyc/presentation/kyc_screen.dart';
-import '../features/onboarding/application/onboarding_providers.dart';
+import '../features/auth/application/auth_providers.dart';
+import '../features/auth/application/auth_state.dart';
+import '../features/onboarding/application/welcome_providers.dart';
 import '../features/onboarding/presentation/welcome_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/legal/presentation/legal_documents_screen.dart';
@@ -55,16 +57,23 @@ import 'back_guards.dart';
 /// `/track/:token` route is FR-007's deep-link target.
 final appRouter = GoRouter(
   initialLocation: '/home',
-  // FR-R04: a first launch that lands on Home sees the welcome first. Only
-  // '/home' is redirected, so a deep link (e.g. /track/<token>) opens
-  // straight through; the flag is loaded before the router is shown
-  // (BootstrapGate waits for it).
+  // FR-R04 / FR-G02: a launch that lands on Home while signed out sees the
+  // video welcome first, once per cold start. Only '/home' is redirected, so
+  // a deep link (e.g. /track/<token>) opens straight through; the stored-
+  // session flag is loaded before the router is shown (BootstrapGate waits
+  // for it).
   redirect: (context, state) {
     if (state.matchedLocation != '/home') return null;
-    final seen = ProviderScope.containerOf(context, listen: false)
-        .read(onboardingSeenProvider)
-        .valueOrNull;
-    return seen == false ? '/welcome' : null;
+    final container = ProviderScope.containerOf(context, listen: false);
+    return shouldShowWelcome(
+      storedSessionAtLaunch:
+          container.read(storedSessionAtLaunchProvider).valueOrNull,
+      signedInNow:
+          container.read(authNotifierProvider).valueOrNull is AuthAuthenticated,
+      dismissed: container.read(welcomeDismissedProvider),
+    )
+        ? '/welcome'
+        : null;
   },
   routes: [
     GoRoute(

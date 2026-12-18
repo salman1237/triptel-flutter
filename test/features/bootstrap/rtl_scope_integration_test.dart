@@ -10,6 +10,8 @@ import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
 import 'package:triptel/features/bootstrap/presentation/bootstrap_gate.dart';
 import 'package:triptel/features/bootstrap/presentation/maintenance_screen.dart';
 
+import '../../helpers/welcome_overrides.dart';
+
 const _child = Text('home-content', key: ValueKey('home-content'));
 
 final _languages = [
@@ -47,6 +49,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...skipWelcome,
           bootstrapProvider
               .overrideWith((ref) async => _data(maintenance: true)),
         ],
@@ -71,6 +74,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...skipWelcome,
           bootstrapProvider
               .overrideWith((ref) async => _data(maintenance: true)),
         ],
@@ -95,6 +99,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...skipWelcome,
           bootstrapProvider
               .overrideWith((ref) async => _data(maintenance: false)),
         ],

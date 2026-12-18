@@ -9,6 +9,8 @@ import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
 import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/main.dart';
 
+import 'helpers/welcome_overrides.dart';
+
 void main() {
   // FR-R04: these tests aren't about the first-launch welcome.
   setUp(
@@ -19,6 +21,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...skipWelcome,
           bootstrapProvider.overrideWith(
             (ref) async => const BootstrapData(
               settings: PublicSettings(

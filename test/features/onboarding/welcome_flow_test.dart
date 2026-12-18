@@ -10,6 +10,9 @@ import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
 import 'package:triptel/features/catalog/application/catalog_providers.dart';
 import 'package:triptel/features/catalog/presentation/home_screen.dart';
 import 'package:triptel/features/esims/data/models/esim_status.dart';
+import 'package:triptel/features/auth/presentation/login_screen.dart';
+import 'package:triptel/features/auth/presentation/register_screen.dart';
+import 'package:triptel/features/onboarding/application/welcome_providers.dart';
 import 'package:triptel/features/onboarding/presentation/welcome_screen.dart';
 import 'package:triptel/features/tracking/application/tracking_providers.dart';
 import 'package:triptel/features/tracking/data/tracking_api.dart';
@@ -22,8 +25,11 @@ class _FakeTrackingApi implements TrackingApi {
       throw Exception('not used here');
 }
 
-ProviderContainer _container() => ProviderContainer(
+ProviderContainer _container({required bool storedSession}) =>
+    ProviderContainer(
       overrides: [
+        storedSessionAtLaunchProvider
+            .overrideWith((ref) async => storedSession),
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(
             settings: PublicSettings(
@@ -42,10 +48,11 @@ ProviderContainer _container() => ProviderContainer(
       ],
     );
 
-Future<ProviderContainer> _launch(WidgetTester tester) async {
+Future<ProviderContainer> _launch(WidgetTester tester,
+    {bool storedSession = false}) async {
   // appRouter is a global: start every launch from a cold '/home'.
   appRouter.go('/home');
-  final container = _container();
+  final container = _container(storedSession: storedSession);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
       container: container, child: const TriptelApp()));
@@ -54,57 +61,93 @@ Future<ProviderContainer> _launch(WidgetTester tester) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('FR-G02: the welcome rule', () {
+    // Signed out at launch, nobody signed in since, not left yet: show it.
+    expect(
+        shouldShowWelcome(
+            storedSessionAtLaunch: false, signedInNow: false, dismissed: false),
+        isTrue);
+    // A stored session, a sign-in since, a dismissal, or "still loading"
+    // each keep it away.
+    expect(
+        shouldShowWelcome(
+            storedSessionAtLaunch: true, signedInNow: false, dismissed: false),
+        isFalse);
+    expect(
+        shouldShowWelcome(
+            storedSessionAtLaunch: false, signedInNow: true, dismissed: false),
+        isFalse);
+    expect(
+        shouldShowWelcome(
+            storedSessionAtLaunch: false, signedInNow: false, dismissed: true),
+        isFalse);
+    expect(
+        shouldShowWelcome(
+            storedSessionAtLaunch: null, signedInNow: false, dismissed: false),
+        isFalse);
+  });
+
   testWidgets(
-      'FR-R04: first launch shows the welcome; Get Started opens Home and '
-      'remembers it', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+      'FR-G02: signed out, every launch opens on the video welcome -- even '
+      'after an earlier launch saw it', (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarding.seen': true});
     await _launch(tester);
 
     expect(find.byType(WelcomeScreen), findsOneWidget);
-    expect(find.byKey(const ValueKey('welcome-title-0')), findsOneWidget);
-    expect(find.text('Travel Anywhere.\nStay Connected.'), findsOneWidget);
+    expect(find.text('Travel anywhere.\nStay connected.'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('welcome-create-account')), findsOneWidget);
+    expect(find.byKey(const ValueKey('welcome-log-in')), findsOneWidget);
+    expect(find.byKey(const ValueKey('welcome-guest')), findsOneWidget);
+    // Without the plugin the clip can't play: the brand gradient stands in.
+    expect(
+        find.byKey(const ValueKey('welcome-video-fallback')), findsOneWidget);
+  });
 
-    await tester.tap(find.byKey(const ValueKey('welcome-get-started')));
+  testWidgets(
+      'FR-G02: Continue as guest opens Home, and Home stays Home for the '
+      'rest of this launch', (tester) async {
+    final container = await _launch(tester);
+
+    await tester.tap(find.byKey(const ValueKey('welcome-guest')));
     await tester.pumpAndSettle();
-
     expect(find.byType(HomeScreen), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('onboarding.seen'), isTrue);
+    expect(container.read(welcomeDismissedProvider), isTrue);
+
+    appRouter.go('/home');
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
-  testWidgets('FR-R04: swiping moves through the 3 slides and their dots',
+  testWidgets('FR-G02: Create account opens Register over Home',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
     await _launch(tester);
-
-    double dotWidth(int i) =>
-        tester.getSize(find.byKey(ValueKey('welcome-dot-$i'))).width;
-    expect(dotWidth(0), greaterThan(dotWidth(1)));
-
-    await tester.drag(
-        find.byKey(const ValueKey('welcome-pages')), const Offset(-600, 0));
+    await tester.tap(find.byKey(const ValueKey('welcome-create-account')));
     await tester.pumpAndSettle();
-    expect(find.text('Instant activation.\nGreat prices.'), findsOneWidget);
-    expect(dotWidth(1), greaterThan(dotWidth(0)));
-
-    await tester.drag(
-        find.byKey(const ValueKey('welcome-pages')), const Offset(-600, 0));
-    await tester.pumpAndSettle();
-    expect(find.text("Need help?\nWe're here 24/7"), findsOneWidget);
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(find.byType(WelcomeScreen), findsNothing);
   });
 
-  testWidgets('FR-R04: a returning user goes straight to Home', (tester) async {
-    SharedPreferences.setMockInitialValues({'onboarding.seen': true});
+  testWidgets('FR-G02: Log in opens Sign in over Home', (tester) async {
     await _launch(tester);
+    await tester.tap(find.byKey(const ValueKey('welcome-log-in')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('FR-G02: a stored session goes straight to Home', (tester) async {
+    await _launch(tester, storedSession: true);
 
     expect(find.byType(WelcomeScreen), findsNothing);
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets(
-      'FR-R04: a deep link still opens its screen on first launch (the '
+      'FR-G02: a deep link still opens its screen while signed out (the '
       'welcome never blocks it)', (tester) async {
-    SharedPreferences.setMockInitialValues({});
     final container = await _launch(tester);
 
     container.read(pendingTrackingTokenProvider.notifier).state = 'TOK1';

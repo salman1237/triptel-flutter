@@ -12,6 +12,8 @@ import 'package:triptel/features/tracking/data/tracking_api.dart';
 import 'package:triptel/features/tracking/presentation/tracking_screen.dart';
 import 'package:triptel/main.dart';
 
+import '../helpers/welcome_overrides.dart';
+
 class _FakeTrackingApi implements TrackingApi {
   @override
   Future<EsimStatus> getPublicStatus(String token) async =>
@@ -24,6 +26,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'onboarding.seen': true});
     final container = ProviderContainer(
       overrides: [
+        ...skipWelcome,
         bootstrapProvider.overrideWith(
           (ref) async => const BootstrapData(
             settings: PublicSettings(

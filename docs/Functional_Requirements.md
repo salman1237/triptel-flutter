@@ -567,7 +567,7 @@ Page refs (pNN) are screenbook pages. Build in this order:
   Account** (p15/p25 — the screenbook's support pages add Support as a tab;
   the earlier pages show four because they predate it). The Support tab hosts
   FR-R17; Support/help rows leave Account.
-- **FR-R04 Welcome (p01).** First launch only: 3 swipeable slides (logo,
+- **FR-R04 Welcome (p01).** *(Superseded by FR-G02, 2026-12-18: a video welcome on every signed-out launch.)* First launch only: 3 swipeable slides (logo,
   headline, subtitle, illustration, page dots) with "Get Started" on every
   slide (as on p01, so no separate Skip) → Home. Copy is the screenbook's own
   (p01, p17, p25). Persisted locally, never shown twice; only a cold start

@@ -4,150 +4,167 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/widgets/looping_video.dart';
 import '../../../core/widgets/widgets.dart';
-import '../application/onboarding_providers.dart';
+import '../application/welcome_providers.dart';
 
-/// One welcome slide. Headlines and body copy are the screenbook's own
-/// (p01, p17, p25) -- marketing lines, no facts that need an API behind them.
-typedef WelcomeSlide = ({
-  IconData icon,
-  IconData secondaryIcon,
-  Color accent,
-  String title,
-  String body,
-});
+/// The traveller clip under a dark gradient, so white text on it stays
+/// readable whatever frame is playing. Shared by the welcome and the
+/// signed-out Account header (FR-G02). Without the clip (still loading,
+/// or it can't play) the deep brand gradient stands in.
+class WelcomeVideoBackdrop extends StatelessWidget {
+  const WelcomeVideoBackdrop({super.key, this.createVideo});
 
-const List<WelcomeSlide> welcomeSlides = [
-  (
-    icon: Icons.luggage_rounded,
-    secondaryIcon: Icons.flight_rounded,
-    accent: AppColors.primary,
-    title: 'Travel Anywhere.\nStay Connected.',
-    body: 'Global eSIMs, affordable data and smarter travel connectivity '
-        'in one app.',
-  ),
-  (
-    icon: Icons.sim_card_rounded,
-    secondaryIcon: Icons.bolt_rounded,
-    accent: AppColors.sky,
-    title: 'Instant activation.\nGreat prices.',
-    body: 'Buy a data package, install the eSIM, connect & enjoy.',
-  ),
-  (
-    icon: Icons.support_agent_rounded,
-    secondaryIcon: Icons.chat_bubble_rounded,
-    accent: AppColors.promo,
-    title: "Need help?\nWe're here 24/7",
-    body: 'Get instant answers from our AI assistant or chat with a human '
-        'agent.',
-  ),
-];
-
-/// FR-R04 (screenbook p01): first-launch welcome. Swipe through the
-/// slides; "Get Started" on any of them marks onboarding seen and opens
-/// Home. Shown once per install, never on a deep link (router redirect).
-class WelcomeScreen extends ConsumerStatefulWidget {
-  const WelcomeScreen({super.key});
-
-  @override
-  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
-}
-
-class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
-  final _controller = PageController();
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _start() async {
-    await ref.read(onboardingSeenProvider.notifier).markSeen();
-    if (mounted) context.go('/home');
-  }
+  /// Test seam passed to [LoopingVideo].
+  final LoopingVideo Function(Widget fallback)? createVideo;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: const ValueKey('welcome-screen'),
-      backgroundColor: AppColors.lilac50,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-              Image.asset(
-                'assets/branding/logo_light.png',
-                key: const ValueKey('welcome-logo'),
-                width: 150,
-                semanticLabel: 'Triptel',
-              ),
-              Expanded(
-                child: PageView.builder(
-                  key: const ValueKey('welcome-pages'),
-                  controller: _controller,
-                  itemCount: welcomeSlides.length,
-                  onPageChanged: (i) => setState(() => _page = i),
-                  itemBuilder: (context, i) {
-                    final slide = welcomeSlides[i];
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          slide.title,
-                          key: ValueKey('welcome-title-$i'),
-                          textAlign: TextAlign.center,
-                          style: AppTypography.display(),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          slide.body,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.body(color: AppColors.inkMuted),
-                        ),
-                        const SizedBox(height: 32),
-                        SpotIllustration(
-                          icon: slide.icon,
-                          secondaryIcon: slide.secondaryIcon,
-                          accent: slide.accent,
-                          size: 190,
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < welcomeSlides.length; i++)
-                    AnimatedContainer(
-                      key: ValueKey('welcome-dot-$i'),
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: i == _page ? 20 : 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color:
-                            i == _page ? AppColors.primary : AppColors.lilac200,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              PillButton(
-                key: const ValueKey('welcome-get-started'),
-                label: 'Get Started  →',
-                onPressed: _start,
-              ),
-              const SizedBox(height: 24),
-            ],
+    const fallback = DecoratedBox(
+      key: ValueKey('welcome-video-fallback'),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.primary, AppColors.night],
+        ),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        createVideo?.call(fallback) ??
+            const LoopingVideo(asset: welcomeVideoAsset, fallback: fallback),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, 0.35, 1],
+              colors: [
+                AppColors.night.withValues(alpha: 0.35),
+                AppColors.night.withValues(alpha: 0.05),
+                AppColors.night.withValues(alpha: 0.92),
+              ],
+            ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The Triptel wordmark in white, for use over the video.
+class WelcomeLogo extends StatelessWidget {
+  const WelcomeLogo({super.key, this.width = 140});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => ColorFiltered(
+        colorFilter: const ColorFilter.mode(AppColors.surface, BlendMode.srcIn),
+        child: Image.asset(
+          'assets/branding/logo_light.png',
+          width: width,
+          semanticLabel: 'Triptel',
+        ),
+      );
+}
+
+/// FR-G02 (Eskimo's entry screen, in Triptel colours): shown after the
+/// splash on every cold start while signed out. The traveller clip loops
+/// behind the logo, a headline and three ways in: Create account, Log in,
+/// or Continue as guest. Any of them dismisses it for this launch; a deep
+/// link never lands here (router redirect).
+class WelcomeScreen extends ConsumerWidget {
+  const WelcomeScreen({super.key, this.createVideo});
+
+  /// Test seam for the background clip.
+  final LoopingVideo Function(Widget fallback)? createVideo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void leave(String? push) {
+      ref.read(welcomeDismissedProvider.notifier).state = true;
+      context.go('/home');
+      if (push != null) context.push(push);
+    }
+
+    return Scaffold(
+      key: const ValueKey('welcome-screen'),
+      backgroundColor: AppColors.night,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          WelcomeVideoBackdrop(createVideo: createVideo),
+          // Scrolls only if it must (a small phone at text scale 1.3).
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.gutter),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 20),
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: WelcomeLogo(key: ValueKey('welcome-logo')),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'Travel anywhere.\nStay connected.',
+                            key: const ValueKey('welcome-title'),
+                            style:
+                                AppTypography.display(color: AppColors.surface),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Global eSIMs, affordable data and smarter travel '
+                            'connectivity in one app.',
+                            style: AppTypography.body(
+                                color:
+                                    AppColors.surface.withValues(alpha: 0.9)),
+                          ),
+                          const SizedBox(height: 28),
+                          PillButton(
+                            key: const ValueKey('welcome-create-account'),
+                            label: 'Create account',
+                            onPressed: () => leave('/register'),
+                          ),
+                          const SizedBox(height: 12),
+                          PillButton(
+                            key: const ValueKey('welcome-log-in'),
+                            label: 'Log in',
+                            variant: PillButtonVariant.secondary,
+                            onPressed: () => leave('/login'),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            key: const ValueKey('welcome-guest'),
+                            onPressed: () => leave(null),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.surface,
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            child: Text('Continue as guest',
+                                style: AppTypography.label(
+                                    color: AppColors.surface)),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
