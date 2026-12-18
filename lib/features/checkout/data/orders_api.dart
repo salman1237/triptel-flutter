@@ -31,12 +31,17 @@ class OrdersApiImpl implements OrdersApi {
   @override
   Future<Order> checkout(
       {required String productId, String? discountCode, int? days}) async {
-    final response = await _client.post('/orders/checkout', data: {
-      'product_id': productId,
-      'payment_method': 'WALLET',
-      'discount_code': discountCode,
-      if (days != null) 'days': days,
-    });
+    final response = await _client.post(
+      '/orders/checkout',
+      data: {
+        'product_id': productId,
+        'payment_method': 'WALLET',
+        'discount_code': discountCode,
+        if (days != null) 'days': days,
+      },
+      // FR-G09: the wallet is debited before this answers.
+      receiveTimeout: apiMoneyReceiveTimeout,
+    );
     return Order.fromJson(response as Map<String, dynamic>);
   }
 

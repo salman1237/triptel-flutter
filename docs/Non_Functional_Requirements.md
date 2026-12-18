@@ -11,7 +11,8 @@ A feature is not `passing` until it clears the bars that apply to it.
 ## Reliability
 - No screen crashes on a 4xx/5xx/timeout: every async view has loading, error
   (with retry) and empty states.
-- Network timeouts: connect 10 s, receive 30 s (checkout/top-up 45 s).
+- Network timeouts: connect 10 s, receive 30 s; the wallet checkout
+  (`POST /orders/checkout`, money moves before it answers) 90 s (FR-G09).
 - Checkout poll survives app backgrounding: on resume, re-read the order.
 
 - eSIM adapter (FR §P): reader hot-plug reflected in the UI within 1 s; a
