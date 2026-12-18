@@ -30,6 +30,13 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authNotifierProvider);
 
+    // FR-G02: signed out, the tab is the welcome's full-screen video (the
+    // user's request, 2026-12-18: "make this page like" the welcome).
+    final signedOut = !(auth.hasError && !auth.hasValue) &&
+        auth.hasValue &&
+        auth.value is! AuthAuthenticated;
+    if (signedOut) return const _SignedOutAccount();
+
     return TriptelScaffold(
       key: const ValueKey('account-tab'),
       // An auth error (offline at launch) offers a retry, not "Sign in":
@@ -46,76 +53,39 @@ class AccountScreen extends ConsumerWidget {
           : switch (auth.valueOrNull) {
               AuthAuthenticated(token: final token) =>
                 _AuthedBody(token: token),
-              _ => Padding(
-                  padding: const EdgeInsets.all(AppSpacing.gutter),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: AppSpacing.gutter),
-                      const Align(
-                        alignment: Alignment.centerRight,
-                        child: LanguagePillSwitcher(),
-                      ),
-                      const SizedBox(height: 16),
-                      const _SignedOutVideoHeader(),
-                      const SizedBox(height: 20),
-                      PillButton(
-                        label: 'Create account',
-                        onPressed: () => context.push('/register'),
-                      ),
-                      const SizedBox(height: 12),
-                      PillButton(
-                        label: 'Sign in',
-                        variant: PillButtonVariant.secondary,
-                        onPressed: () => context.push('/login'),
-                      ),
-                    ],
-                  ),
-                ),
+              _ => const SizedBox.shrink(),
             },
     );
   }
 }
 
-/// FR-G02: the signed-out Account tab opens on the welcome's traveller
-/// clip (looping, muted) with the logo and why to sign in, above the
-/// Create account / Sign in buttons.
-class _SignedOutVideoHeader extends StatelessWidget {
-  const _SignedOutVideoHeader();
+/// FR-G02: the signed-out Account tab -- the welcome's full-screen
+/// traveller video with the logo, the language switcher, why to sign in,
+/// and Create account / Sign in.
+class _SignedOutAccount extends StatelessWidget {
+  const _SignedOutAccount();
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      key: const ValueKey('account-video-header'),
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      // Sized by its content (at least 300): large text grows the card
-      // instead of overflowing it.
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 300),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: WelcomeVideoBackdrop()),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const WelcomeLogo(width: 110),
-                  const SizedBox(height: 150),
-                  Text('Your trips, your eSIMs',
-                      style: AppTypography.title(color: AppColors.surface)),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Sign in to manage your account, wallet, and eSIMs.',
-                    style: AppTypography.body(
-                        color: AppColors.surface.withValues(alpha: 0.9)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return ColoredBox(
+      key: const ValueKey('account-tab'),
+      color: AppColors.night,
+      child: WelcomeVideoLayout(
+        key: const ValueKey('account-video-header'),
+        trailing: const LanguagePillSwitcher(),
+        title: 'Your trips,\nyour eSIMs',
+        subtitle: 'Sign in to manage your account, wallet, and eSIMs.',
+        actions: [
+          PillButton(
+            label: 'Create account',
+            onPressed: () => context.push('/register'),
+          ),
+          const SizedBox(height: 12),
+          WelcomeOutlineButton(
+            label: 'Sign in',
+            onPressed: () => context.push('/login'),
+          ),
+        ],
       ),
     );
   }

@@ -517,6 +517,13 @@ void main() {
     // FR-G02: the welcome's traveller clip heads the signed-out page.
     expect(find.byKey(const ValueKey('account-video-header')), findsOneWidget);
     expect(find.byType(WelcomeVideoBackdrop), findsOneWidget);
+    // Full screen like the welcome (not a card): the video spans the tab,
+    // with the language switcher beside the logo and an outline Sign in.
+    expect(tester.getSize(find.byType(WelcomeVideoBackdrop)).width,
+        tester.getSize(find.byType(MaterialApp)).width);
+    expect(find.byType(LanguagePillSwitcher), findsOneWidget);
+    expect(
+        find.widgetWithText(WelcomeOutlineButton, 'Sign in'), findsOneWidget);
   });
 
   testWidgets(
