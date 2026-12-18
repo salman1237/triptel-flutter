@@ -67,4 +67,4 @@ names, prices and numbers are illustrative — always show real API data.
 | 32 | Conversation history | FR-R22 |
 | 33, 34 | Support language, feedback | out of scope (no backend) |
 
-Splash: `../../assets/branding/splash_screen.mp4` (FR-R01).
+Splash: `../../assets/videos/splash.mp4` (FR-G01; FR-R01's older clip was replaced 2026-12-18).

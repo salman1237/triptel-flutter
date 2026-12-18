@@ -548,7 +548,7 @@ row. Existing adapter entry points stay where they are, unstyled.
 
 Page refs (pNN) are screenbook pages. Build in this order:
 
-- **FR-R01 Video splash.** `splash_screen.mp4` plays centred at its own aspect
+- **FR-R01 Video splash.** *(Clip and fit superseded by FR-G01, 2026-12-18.)* `splash_screen.mp4` plays centred at its own aspect
   ratio on a white surface (the clip's background is white, so nothing is
   cropped and there's no visible letterbox), muted, once, on cold start. The app moves on when **both** the video has
   finished **and** bootstrap (FR-002) has resolved — whichever is later. If the

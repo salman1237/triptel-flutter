@@ -5,11 +5,13 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/theme/tokens.dart';
 
-const splashVideoAsset = 'assets/branding/splash_screen.mp4';
+/// FR-G01: the client's "Triptel_Splash_Light_5s_v2" (DECISIONS 2026-12-18).
+const splashVideoAsset = 'assets/videos/splash.mp4';
 
-/// FR-R01: the client's branded splash clip (4.5 s, white background, logo
-/// animation ending on the "triptel / Connect Worldwide" lockup), played
-/// once, muted. [onFinished] fires exactly once: when the clip ends, when it
+/// FR-R01 / FR-G01: the client's branded splash clip (5 s, light sky, plane
+/// and confetti ending on the "triptel / Anytime. Anywhere." lockup), played
+/// once, muted, filling the screen (cover: a portrait clip on any phone
+/// shape, never letterboxed). [onFinished] fires exactly once: when the clip ends, when it
 /// can't initialise (no added delay -- the static logo splash takes over),
 /// or after [maxDuration] as a guard against a stalled player.
 class VideoSplash extends StatefulWidget {
@@ -97,12 +99,19 @@ class _VideoSplashState extends State<VideoSplash> {
     final controller = _controller;
     return ColoredBox(
       key: const ValueKey('video-splash'),
-      color: AppColors.surface,
+      // The clip's own first frame is a pale lilac-blue sky.
+      color: AppColors.lilac50,
       child: _ready && controller != null
-          ? Center(
-              child: AspectRatio(
-                aspectRatio: controller.value.aspectRatio,
-                child: VideoPlayer(controller),
+          ? SizedBox.expand(
+              child: FittedBox(
+                key: const ValueKey('video-splash-cover'),
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: controller.value.size.width,
+                  height: controller.value.size.height,
+                  child: VideoPlayer(controller),
+                ),
               ),
             )
           : const SizedBox.expand(),

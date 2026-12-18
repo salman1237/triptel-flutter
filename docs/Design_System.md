@@ -149,7 +149,7 @@ compatibility" row almost exactly).
 
 ## 7. 2026-12-07 screenbook redesign (supersedes §2/§5 where they conflict)
 Source: [`design-reference/Triptel_UI_UX_Screenbook.pdf`](./design-reference/Triptel_UI_UX_Screenbook.pdf)
-(34 pages) + `assets/branding/splash_screen.mp4`. FRs: `Functional_Requirements.md`
+(34 pages) + `assets/videos/splash.mp4` (FR-G01). FRs: `Functional_Requirements.md`
 §Q (FR-R01–FR-R23). Open the matching page before building a screen.
 
 **Visual language (what changed vs. the Eskimo pass):**

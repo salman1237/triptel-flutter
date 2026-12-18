@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,7 @@ class _FakeController extends VideoPlayerController {
     if (hangInit) return Completer<void>().future;
     value = const VideoPlayerValue(
       duration: Duration(milliseconds: 4500),
-      size: Size(720, 1560),
+      size: Size(1080, 1920),
       isInitialized: true,
     );
   }
@@ -51,6 +52,26 @@ Future<void> _pump(
 }
 
 void main() {
+  test('FR-G01: the splash is the new bundled clip', () {
+    expect(splashVideoAsset, 'assets/videos/splash.mp4');
+    expect(File(splashVideoAsset).existsSync(), isTrue);
+    expect(
+        File('pubspec.yaml').readAsStringSync(), contains('- assets/videos/'));
+  });
+
+  testWidgets('FR-G01: the clip fills the screen (cover), never letterboxed',
+      (tester) async {
+    final controller = _FakeController();
+    await _pump(tester, controller, () {});
+    final fitted = tester
+        .widget<FittedBox>(find.byKey(const ValueKey('video-splash-cover')));
+    expect(fitted.fit, BoxFit.cover);
+    expect(find.byType(AspectRatio), findsNothing);
+    // The cover box spans the whole test surface.
+    expect(tester.getSize(find.byKey(const ValueKey('video-splash-cover'))),
+        tester.getSize(find.byType(MaterialApp)));
+  });
+
   testWidgets('plays muted and finishes exactly once when the clip ends',
       (tester) async {
     final controller = _FakeController();
