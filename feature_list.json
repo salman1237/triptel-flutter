@@ -2059,8 +2059,12 @@
       "id": "FR-G03",
       "behavior": "Default display currency is BDT when the backend publishes a BDT rate and nothing is stored; a stored choice wins",
       "verification": "flutter test test/core/money",
-      "state": "not_started",
-      "evidence": {}
+      "state": "passing",
+      "evidence": {
+        "commit": "df39ba2",
+        "screens": [],
+        "notes": "test/core/money: 4 new/updated rule tests + provider and pill tests (BDT default, stored EUR wins, no BDT rate -> default); 2 fail with currency_preference.dart reverted. Full suite 1370 passed. Device check in the G01-G08 batch."
+      }
     },
     {
       "id": "FR-G04",
