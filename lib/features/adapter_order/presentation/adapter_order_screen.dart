@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/install/url_launcher_provider.dart';
 import '../../../core/network/api_exception.dart';
@@ -108,6 +109,16 @@ class _AdapterOrderScreenState extends ConsumerState<AdapterOrderScreen> {
         children: [
           const SizedBox(height: 8),
           const _Hero(),
+          const SizedBox(height: 12),
+          // FR-G08: the client's adapter how-to video.
+          PillButton(
+            key: const ValueKey('adapter-order-watch'),
+            label: 'Watch how it works',
+            variant: PillButtonVariant.secondary,
+            leading: const Icon(Icons.play_circle_outline_rounded,
+                size: 20, color: AppColors.primary),
+            onPressed: () => context.push('/support/tutorials/adapter'),
+          ),
           const SizedBox(height: 20),
           if (orderNo != null)
             _Placed(orderNo: orderNo, phone: _phone.text.trim())

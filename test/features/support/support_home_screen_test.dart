@@ -263,6 +263,17 @@ void main() {
             .dy));
   });
 
+  testWidgets('FR-G08: the Support tab has the video tutorials',
+      (tester) async {
+    await tester.pumpWidget(_app(const AuthUnauthenticated()));
+    await tester.pumpAndSettle();
+    final section = find.byKey(const ValueKey('video-tutorials'));
+    await tester.ensureVisible(section);
+    expect(section, findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('video-tutorial-adapter')), findsOneWidget);
+  });
+
   testWidgets('FR-G05: a missing contact field hides only its button',
       (tester) async {
     await tester.pumpWidget(_app(const AuthUnauthenticated(),

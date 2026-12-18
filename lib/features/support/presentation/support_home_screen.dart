@@ -10,6 +10,7 @@ import '../../auth/application/auth_state.dart';
 import '../../tracking/presentation/track_esim_dialog.dart';
 import '../application/open_support_chat.dart';
 import '../application/support_topics.dart';
+import '../../guides/presentation/video_tutorials_section.dart';
 import 'contact_buttons.dart';
 
 /// FR-R03 / FR-R17: the Support tab (screenbook p25 / p15).
@@ -168,6 +169,9 @@ class _SupportHomeScreenState extends ConsumerState<SupportHomeScreen> {
                 ],
               ],
             ),
+          // FR-G08: the client's how-to videos (they play offline).
+          const SizedBox(height: 20),
+          const VideoTutorialsSection(),
           const SizedBox(height: 16),
           GradientBanner(
             key: const ValueKey('support-ai-card'),

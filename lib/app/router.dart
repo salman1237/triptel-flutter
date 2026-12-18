@@ -50,6 +50,7 @@ import '../features/withdrawals/presentation/withdrawal_history_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_receipt_screen.dart';
 import '../features/withdrawals/presentation/withdrawal_request_screen.dart';
 import '../features/adapter_order/presentation/adapter_order_screen.dart';
+import '../features/guides/presentation/video_tutorial_screen.dart';
 import 'app_shell.dart';
 import 'back_guards.dart';
 
@@ -108,6 +109,12 @@ final appRouter = GoRouter(
         builder: (context, state) =>
             const HomeFallbackBackGuard(child: SuspendedScreen())),
     // FR-R19: the intro (p20); "Check My Device" opens FR-951's result.
+    // FR-G08: one bundled video tutorial, full screen.
+    GoRoute(
+        path: '/support/tutorials/:id',
+        builder: (context, state) => HomeFallbackBackGuard(
+            child:
+                VideoTutorialScreen(tutorialId: state.pathParameters['id']!))),
     // FR-G07: order the Triptel eSIM adapter (from Home's FR-G06 card).
     GoRoute(
         path: '/adapter-order',
