@@ -331,6 +331,16 @@ class _CheckoutReviewScreenState extends ConsumerState<CheckoutReviewScreen> {
       if (!mounted) return;
       setState(() => _placingOrder = false);
       if (_routeIfMustChangePassword(e)) return;
+      if (e.timedOut) {
+        // FR-G09 / Rules: a timeout is never a failure -- the wallet may be
+        // charged and the order still provisioning. No "try again" (a retry
+        // would buy twice); point to where the order will appear.
+        ref.invalidate(myWalletsProvider);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Your order is still processing. It will appear '
+                'in My eSIMs shortly -- please don\'t buy it again.')));
+        return;
+      }
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.message)));
     }

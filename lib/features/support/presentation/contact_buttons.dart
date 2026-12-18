@@ -102,6 +102,9 @@ class _ContactButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticLabel,
+      // excludeSemantics drops the InkWell's own action: re-expose it, or
+      // TalkBack/VoiceOver can't press the button.
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: AppColors.surface,

@@ -235,6 +235,15 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
               : 'Top-up successful.')));
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.timedOut) {
+        // FR-G09: the wallet may already be charged and the top-up still
+        // going through -- never "try again" (a retry would buy twice).
+        ref.invalidate(esimStatusProvider(widget.esimId));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Your top-up is still processing. Check this eSIM '
+                'and your wallet again in a minute.')));
+        return;
+      }
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.message)));
     }

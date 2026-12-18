@@ -98,6 +98,7 @@ class ApiClient {
                 ? 'Triptel is taking too long to respond. Check your '
                     'connection and try again.'
                 : e.message ?? 'Network error');
-    return ApiException(statusCode: status, message: message);
+    return ApiException(
+        statusCode: status, message: message, timedOut: timedOut);
   }
 }

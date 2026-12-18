@@ -97,8 +97,12 @@ class _AdapterOrderScreenState extends ConsumerState<AdapterOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(currentUserProvider, (_, __) => _prefillFromAccount());
-    _prefillFromAccount();
+    // Only a signed-in customer has an account to prefill from (a guest
+    // would just 401 on /auth/me).
+    if (ref.watch(authNotifierProvider).valueOrNull is AuthAuthenticated) {
+      ref.listen(currentUserProvider, (_, __) => _prefillFromAccount());
+      _prefillFromAccount();
+    }
     final orderNo = _orderNo;
 
     return TriptelScaffold(

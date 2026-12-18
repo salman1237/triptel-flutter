@@ -270,8 +270,25 @@ void main() {
     final section = find.byKey(const ValueKey('video-tutorials'));
     await tester.ensureVisible(section);
     expect(section, findsOneWidget);
+    expect(find.byKey(const ValueKey('video-tutorial-buy-install')),
+        findsOneWidget);
+    // The test host isn't Android: the adapter how-to stays hidden (the
+    // adapter is Android-only).
+    expect(find.byKey(const ValueKey('video-tutorial-adapter')), findsNothing);
+  });
+
+  testWidgets('FR-G05: screen readers can press the contact buttons',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_app(const AuthUnauthenticated(), launched: []));
+    await tester.pumpAndSettle();
     expect(
-        find.byKey(const ValueKey('video-tutorial-adapter')), findsOneWidget);
+        tester.getSemantics(find.byKey(const ValueKey('contact-button-call'))),
+        matchesSemantics(
+            isButton: true,
+            hasTapAction: true,
+            label: 'Call our support team'));
+    handle.dispose();
   });
 
   testWidgets('FR-G05: a missing contact field hides only its button',

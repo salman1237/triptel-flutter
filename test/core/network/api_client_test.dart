@@ -30,7 +30,8 @@ void main() {
     await expectLater(
       client.get('/settings/public'),
       throwsA(isA<ApiException>()
-          .having((e) => e.message, 'message', contains('taking too long'))),
+          .having((e) => e.message, 'message', contains('taking too long'))
+          .having((e) => e.timedOut, 'timedOut', isTrue)),
     );
   });
 

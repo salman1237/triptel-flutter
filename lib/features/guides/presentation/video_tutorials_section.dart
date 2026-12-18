@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/platform/platform_providers.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
@@ -8,13 +10,12 @@ import '../application/video_tutorials.dart';
 
 /// FR-G08: "Video tutorials" on the Support tab -- a horizontal row of
 /// poster cards (title, length); a tap plays the clip full screen.
-class VideoTutorialsSection extends StatelessWidget {
-  const VideoTutorialsSection({super.key, this.tutorials = videoTutorials});
-
-  final List<VideoTutorial> tutorials;
+class VideoTutorialsSection extends ConsumerWidget {
+  const VideoTutorialsSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tutorials = tutorialsFor(isAndroid: ref.watch(isAndroidProvider));
     if (tutorials.isEmpty) return const SizedBox.shrink();
     return Column(
       key: const ValueKey('video-tutorials'),
@@ -47,6 +48,8 @@ class _TutorialCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Play video: ${tutorial.title}, $length',
+      // excludeSemantics drops the InkWell's own action: re-expose it.
+      onTap: () => context.push('/support/tutorials/${tutorial.id}'),
       excludeSemantics: true,
       child: SizedBox(
         width: 150,

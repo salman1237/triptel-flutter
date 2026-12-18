@@ -54,8 +54,12 @@ class EsimStatusApiImpl implements EsimStatusApi {
 
   @override
   Future<EsimTopup> topupWithWallet(String esimId, String packageCode) async {
-    final response = await _client
-        .post('/esims/$esimId/topup', data: {'package_code': packageCode});
+    final response = await _client.post(
+      '/esims/$esimId/topup',
+      data: {'package_code': packageCode},
+      // FR-G09: the wallet is debited before this answers.
+      receiveTimeout: apiMoneyReceiveTimeout,
+    );
     return EsimTopup.fromJson(response as Map<String, dynamic>);
   }
 

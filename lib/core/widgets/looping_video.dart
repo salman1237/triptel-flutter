@@ -28,6 +28,22 @@ class _LoopingVideoState extends State<LoopingVideo> {
   VideoPlayerController? _controller;
   bool _ready = false;
 
+  /// False while this sits in an offstage tab (IndexedStack turns tickers
+  /// off there) or under a pushed route: the clip pauses instead of
+  /// decoding in the background.
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.of(context);
+    if (visible == _visible) return;
+    _visible = visible;
+    final c = _controller;
+    if (c == null || !_ready) return;
+    visible ? c.play() : c.pause();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +53,10 @@ class _LoopingVideoState extends State<LoopingVideo> {
   Future<void> _start() async {
     try {
       final controller = (widget.createController ??
-          () => VideoPlayerController.asset(widget.asset))();
+          () => VideoPlayerController.asset(widget.asset,
+              // Muted decoration: never take audio focus (it would pause
+              // the customer's music or podcast).
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true)))();
       _controller = controller;
       await controller.initialize();
       if (!mounted) return;
@@ -45,7 +64,7 @@ class _LoopingVideoState extends State<LoopingVideo> {
       await controller.setLooping(true);
       if (!mounted) return;
       setState(() => _ready = true);
-      await controller.play();
+      if (_visible) await controller.play();
     } catch (_) {
       // The fallback stays up; nothing else depends on the clip.
     }

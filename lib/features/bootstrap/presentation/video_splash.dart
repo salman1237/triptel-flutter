@@ -46,7 +46,8 @@ class _VideoSplashState extends State<VideoSplash> {
   Future<void> _start() async {
     try {
       final controller = (widget.createController ??
-          () => VideoPlayerController.asset(splashVideoAsset))();
+          () => VideoPlayerController.asset(splashVideoAsset,
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true)))();
       _controller = controller;
       await controller.initialize();
       if (!mounted || _finished) return;

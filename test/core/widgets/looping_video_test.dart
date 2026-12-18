@@ -27,8 +27,13 @@ class _FakeController extends VideoPlayerController {
   @override
   Future<void> setLooping(bool looping) async => this.looping = looping;
 
+  bool paused = false;
+
   @override
   Future<void> play() async => played = true;
+
+  @override
+  Future<void> pause() async => paused = true;
 }
 
 Future<void> _pump(WidgetTester tester, _FakeController c) async {
@@ -60,5 +65,28 @@ void main() {
     await _pump(tester, _FakeController(failInit: true));
     expect(find.byKey(const ValueKey('fb')), findsOneWidget);
     expect(find.byKey(const ValueKey('looping-video')), findsNothing);
+  });
+
+  testWidgets('FR-G02: pauses while offstage (another tab), resumes after',
+      (tester) async {
+    final c = _FakeController();
+    Widget app(bool enabled) => MaterialApp(
+          home: TickerMode(
+            enabled: enabled,
+            child: LoopingVideo(
+              asset: 'x.mp4',
+              fallback: const SizedBox(),
+              createController: () => c,
+            ),
+          ),
+        );
+    await tester.pumpWidget(app(true));
+    await tester.pump();
+    expect(c.played, isTrue);
+    await tester.pumpWidget(app(false));
+    expect(c.paused, isTrue);
+    c.played = false;
+    await tester.pumpWidget(app(true));
+    expect(c.played, isTrue);
   });
 }

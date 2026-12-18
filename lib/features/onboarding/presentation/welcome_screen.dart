@@ -137,11 +137,22 @@ class WelcomeScreen extends ConsumerWidget {
                             onPressed: () => leave('/register'),
                           ),
                           const SizedBox(height: 12),
-                          PillButton(
+                          // White outline on the dark video: the regular
+                          // secondary pill (primary text) is ~2.6:1 here,
+                          // under WCAG AA.
+                          OutlinedButton(
                             key: const ValueKey('welcome-log-in'),
-                            label: 'Log in',
-                            variant: PillButtonVariant.secondary,
                             onPressed: () => leave('/login'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.surface,
+                              side: const BorderSide(
+                                  color: AppColors.surface, width: 1.5),
+                              minimumSize: const Size.fromHeight(56),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text('Log in',
+                                style: AppTypography.label(
+                                    color: AppColors.surface)),
                           ),
                           const SizedBox(height: 4),
                           TextButton(

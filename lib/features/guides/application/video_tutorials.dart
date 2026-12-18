@@ -8,7 +8,12 @@ class VideoTutorial {
     required this.asset,
     required this.poster,
     required this.length,
+    this.androidOnly = false,
   });
+
+  /// The eSIM adapter is Android-only (Rules: iOS shows no adapter entry
+  /// points at all), so its how-to is too.
+  final bool androidOnly;
 
   /// Route id: `/support/tutorials/<id>`.
   final String id;
@@ -38,6 +43,7 @@ const videoTutorials = <VideoTutorial>[
     asset: 'assets/videos/tutorial_adapter.mp4',
     poster: 'assets/videos/posters/tutorial_adapter.jpg',
     length: Duration(milliseconds: 55700),
+    androidOnly: true,
   ),
   VideoTutorial(
     id: 'troubleshooting',
@@ -48,6 +54,12 @@ const videoTutorials = <VideoTutorial>[
     length: Duration(milliseconds: 49400),
   ),
 ];
+
+/// The tutorials this platform shows (FR-G08).
+List<VideoTutorial> tutorialsFor({required bool isAndroid}) => [
+      for (final t in videoTutorials)
+        if (isAndroid || !t.androidOnly) t,
+    ];
 
 VideoTutorial? videoTutorialById(String id) {
   for (final t in videoTutorials) {

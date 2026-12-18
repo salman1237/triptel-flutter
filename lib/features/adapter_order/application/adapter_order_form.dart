@@ -10,15 +10,25 @@ Map<String, String> validateAdapterOrder({
   required int quantity,
 }) {
   final errors = <String, String>{};
-  if (fullName.trim().length < 2) errors['name'] = 'Enter your name.';
+  final name = fullName.trim();
+  if (name.length < 2) {
+    errors['name'] = 'Enter your name.';
+  } else if (name.length > 120) {
+    errors['name'] = 'Use at most 120 characters.';
+  }
   final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
-  if (digits.length < 6) errors['phone'] = 'Enter a phone number we can call.';
+  if (digits.length < 6 || phone.trim().length > 40) {
+    errors['phone'] = 'Enter a phone number we can call.';
+  }
   final e = email.trim();
   if (e.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
     errors['email'] = 'Enter a valid email, or leave it empty.';
   }
-  if (address.trim().length < 8) {
+  final addr = address.trim();
+  if (addr.length < 8) {
     errors['address'] = 'Enter the full delivery address.';
+  } else if (addr.length > 1000) {
+    errors['address'] = 'Use at most 1000 characters.';
   }
   if (quantity < 1 || quantity > 10) {
     errors['quantity'] = 'Order 1 to 10 adapters.';

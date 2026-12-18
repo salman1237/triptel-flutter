@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:triptel/core/platform/platform_providers.dart';
 import 'package:triptel/features/guides/application/video_tutorials.dart';
 import 'package:triptel/features/guides/presentation/video_tutorial_screen.dart';
 import 'package:triptel/features/guides/presentation/video_tutorials_section.dart';
@@ -59,6 +61,13 @@ void main() {
     expect(videoTutorialById('nope'), isNull);
   });
 
+  test('FR-G08: the adapter how-to is Android-only', () {
+    expect(tutorialsFor(isAndroid: true).map((t) => t.id),
+        ['buy-install', 'adapter', 'troubleshooting']);
+    expect(tutorialsFor(isAndroid: false).map((t) => t.id),
+        ['buy-install', 'troubleshooting']);
+  });
+
   test('FR-G08: clip lengths read like a player', () {
     expect(formatClipLength(const Duration(milliseconds: 43500)), '0:44');
     expect(formatClipLength(const Duration(seconds: 65)), '1:05');
@@ -80,8 +89,22 @@ void main() {
             return const Text('player');
           }),
     ]);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(ProviderScope(
+        overrides: [isAndroidProvider.overrideWithValue(true)],
+        child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('video-tutorial-adapter')), findsOneWidget);
+    // Screen readers can press a card (excludeSemantics keeps the tap).
+    expect(
+        tester.getSemantics(
+            find.byKey(const ValueKey('video-tutorial-buy-install'))),
+        matchesSemantics(
+            hasTapAction: true,
+            isButton: true,
+            label: 'Play video: How to get a Triptel eSIM, 0:44'));
+    handle.dispose();
 
     expect(find.text('Video tutorials'), findsOneWidget);
     expect(find.text('How to get a Triptel eSIM'), findsOneWidget);
