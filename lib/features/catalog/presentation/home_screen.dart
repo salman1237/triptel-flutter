@@ -15,6 +15,7 @@ import '../application/catalog_providers.dart';
 import '../application/home_usage_card_shape.dart';
 import '../application/home_v2.dart';
 import '../data/models/country.dart';
+import 'home_esim_support_card.dart';
 import 'home_usage_card.dart';
 
 /// FR-R05 Home v2 (screenbook p02): logo + currency pill, greeting from
@@ -24,7 +25,8 @@ import 'home_usage_card.dart';
 /// user with a genuinely active eSIM (FR-201b) also gets the compact usage
 /// card under the greeting. Every block fails soft: anything still loading
 /// or failed is left out rather than shown with made-up content. "Chat with
-/// Support" and the compatibility promo live on the Support tab (FR-R03).
+/// Support" lives on the Support tab (FR-R03); FR-G06 brought this phone's
+/// eSIM support back to Home (the user's request, 2026-12-18).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -56,6 +58,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            // FR-G06: does this phone support eSIM? Right on the first page.
+            const _Pad(child: HomeEsimSupportCard()),
             if (signedIn) const _UsageCardSlot(),
             const _FeaturedBanner(),
             const SizedBox(height: 20),

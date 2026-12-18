@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:triptel/features/catalog/presentation/home_esim_support_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -82,11 +83,12 @@ void main() {
   });
 
   testWidgets(
-      'FR-953: Home and Account have no compatibility card (Support is the '
-      'one place, by request)', (tester) async {
+      'FR-953/FR-G06: Home shows this phone\'s eSIM support (FR-G06, the '
+      'user asked for it on the first page); Account has no card',
+      (tester) async {
     await _pumpApp(tester);
+    expect(find.byType(HomeEsimSupportCard), findsOneWidget);
     expect(find.text('Check device compatibility'), findsNothing);
-    expect(find.text('Device compatibility'), findsNothing);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
