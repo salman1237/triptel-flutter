@@ -2173,6 +2173,14 @@
         ],
         "notes": "Device: curved bar on Home/Support/Account, selected tab raised. shell tests (labels, semantics, RTL, 360dp@1.3). Review FAILs fixed in cef305b; full suite 1401 passed, analyze+format clean."
       }
+    },
+    {
+      "id": "FR-G12",
+      "behavior": "Native libraries are 16 KB page-aligned (Android 15+/Google Play requirement): no 'Android app compatibility' warning on a 16 KB device. Likely needs a Flutter upgrade (3.27's engine libs aren't aligned) plus NDK r28 for libtriptel-lpa-jni.so; verify with zipalign -P 16 / the device warning.",
+      "verification": "zipalign -c -P 16 -v 4 build/app/outputs/flutter-apk/app-release.apk && device launch on SM-A165F with no warning",
+      "state": "not_started",
+      "evidence": {},
+      "notes": "Found 2026-12-18 on a Galaxy A16 (Android 16): debug build warns 'not 16 KB-compatible' for libc++_shared, libtriptel-lpa-jni, libflutter, etc. Not started: a Flutter upgrade touches the whole app; ask the user first."
     }
   ]
 }

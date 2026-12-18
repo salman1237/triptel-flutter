@@ -85,3 +85,5 @@ Override the device with `DEVICE=<serial> bash harness.sh ...` (default is the v
   same Google Cloud project as the web client `1095507553767-…`.
 - Flutter upgrade to ≥ 3.35 to enable the Dart MCP server (optional).
 - Release keystore before any store build.
+
+| Third test device | Samsung Galaxy A16 `SM-A165F`, serial `R58Y30N6A5Y`, Android 16 (verified 2026-12-18): `telephony.euicc` = **false** (the "no eSIM" case: FR-G06 adapter card, FR-G07), `usb.host` = true. Uses 16 KB memory pages: debug builds show an "Android app compatibility" warning until FR-G12. |

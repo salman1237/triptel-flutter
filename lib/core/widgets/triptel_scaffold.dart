@@ -36,8 +36,15 @@ class TriptelScaffold extends StatelessWidget {
           children: [
             if (hero != null) hero!,
             Expanded(
-              child:
-                  scrollable ? SingleChildScrollView(child: content) : content,
+              child: scrollable
+                  ? SingleChildScrollView(
+                      // The end of the content clears the system navigation
+                      // bar (Android 15+ draws edge to edge). Inside the
+                      // tab shell this is 0: the navbar already took it.
+                      padding: EdgeInsets.only(
+                          bottom: MediaQuery.paddingOf(context).bottom),
+                      child: content)
+                  : content,
             ),
           ],
         ),
