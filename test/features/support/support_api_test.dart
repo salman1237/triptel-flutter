@@ -116,7 +116,7 @@ void main() {
 
     expect(result, bytes);
     expect(adapter.seenUri.toString(),
-        'https://beta.triptel.co/api/v1/support/attachments/att-1');
+        'https://triptel.co/api/v1/support/attachments/att-1');
   });
 
   test(

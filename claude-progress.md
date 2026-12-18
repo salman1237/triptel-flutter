@@ -1,6 +1,40 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-18 — Feedback round 2: FR-G01..G11 (videos, BDT, chat, adapter, prod, curved navbar)
+- **Asked:** five client videos (splash, welcome, 3 tutorials) plus: default
+  currency BDT; first support chat not answering; WhatsApp/Call/Email on
+  Support; eSIM support on Home; adapter ordering (app, website, email,
+  WhatsApp, call) that lands in the web admin + email; video tutorials in
+  Support. Later: point the app at triptel.co; use `curved_navigation_bar`.
+- **Shipped (all pushed to main):** G09 timeouts (cause of the old "stuck on
+  splash" APK), G01 splash clip, G02 video welcome + signed-out Account
+  header, G03 BDT, G04 chat fix (root cause: the screen listened to a
+  disposed autoDispose socket in a new chat), G05 contact buttons, G06 Home
+  eSIM card, G07 adapter order screen, G08 tutorials, G10 production API,
+  G11 curved navbar. Backend FR-A01 (D:\eSim, development): POST
+  /adapter-orders, admin "Adapter Orders" tab, website /adapter page.
+- **Review:** reviewer agent FAILed G09 (wallet top-up still 30 s; timeout
+  said "try again"), G05/G08 (no screen-reader tap), G02 (Log in 2.6:1
+  contrast), adapter tutorial on iOS; plus audio focus, offstage video,
+  form max lengths. All fixed in cef305b with tests.
+- **Device evidence (Pinehurst, production build unless noted):**
+  FR-G01-1..3.png (native splash -> clip), FR-G02.png (welcome),
+  FR-G02-account.png, FR-G05.png, FR-G08.png, FR-G08-player.png,
+  FR-G11.png; beta build: FR-G04-typing.png + FR-G04.png (first guest
+  message -> "Triptel AI is typing" -> reply with Thailand cards, no reopen).
+  FR-G07: phone supports eSIM, so the adapter screen isn't reachable on it;
+  verified by widget tests + a beta test order ADP-A14AA9 (row stored, team
+  email sent, BCC) via the same endpoint.
+- **Gotchas:** D: was 100% full (APK build failed): cleared ~15.6 GB of
+  regenerable build/cache dirs across projects. curved_navigation_bar draws
+  the selected item twice (tests tap `.last`). A token stored from beta made
+  the first production launch skip the welcome (by design; next launch
+  showed it).
+- **User actions pending:** merge D:\eSim development -> main so adapter
+  orders work on production (the app now talks to production).
+- **Next step:** none queued after G11; FR-L917..L922 stay blocked.
+
 ## 2026-12-09 — FR-F19 plans page decluttered (+ sort direction)
 - **Asked:** the user said the plans page had too much on it. They approved
   a 7-point redesign ("yes, all of them"), then asked for ascending (arrow
