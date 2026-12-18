@@ -38,15 +38,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('EUR €'), findsOneWidget);
+    // FR-G03: BDT by default.
+    expect(find.text('BDT ৳'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('currency-pill')));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose currency'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('currency-option-BDT')));
+    await tester.tap(find.byKey(const ValueKey('currency-option-EUR')));
     await tester.pumpAndSettle();
 
-    expect(find.text('BDT ৳'), findsOneWidget);
+    expect(find.text('EUR €'), findsOneWidget);
   });
 }

@@ -46,23 +46,40 @@ void main() {
       expect(result, 'BDT');
     });
 
-    test('falls back to the default when nothing was stored', () {
+    test('FR-G03: nothing stored -> BDT when the backend offers BDT', () {
       final result = resolveInitialCurrency(
         storedCode: null,
+        defaultCurrency: 'EUR',
+        availableCodes: ['EUR', 'BDT'],
+      );
+      expect(result, 'BDT');
+    });
+
+    test('FR-G03: a stored EUR choice still wins over BDT', () {
+      final result = resolveInitialCurrency(
+        storedCode: 'EUR',
         defaultCurrency: 'EUR',
         availableCodes: ['EUR', 'BDT'],
       );
       expect(result, 'EUR');
     });
 
-    test('falls back to the default when the stored code is no longer offered',
-        () {
+    test('FR-G03: no BDT rate published -> the platform default', () {
+      final result = resolveInitialCurrency(
+        storedCode: null,
+        defaultCurrency: 'EUR',
+        availableCodes: ['EUR', 'USD'],
+      );
+      expect(result, 'EUR');
+    });
+
+    test('a stored code no longer offered falls back (to BDT here)', () {
       final result = resolveInitialCurrency(
         storedCode: 'JPY',
         defaultCurrency: 'EUR',
         availableCodes: ['EUR', 'BDT'],
       );
-      expect(result, 'EUR');
+      expect(result, 'BDT');
     });
   });
 }

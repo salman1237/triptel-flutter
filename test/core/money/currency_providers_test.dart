@@ -21,7 +21,7 @@ final _sampleBootstrap = BootstrapData(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('defaults to the platform currency when nothing is stored', () async {
+  test('FR-G03: defaults to BDT when nothing is stored', () async {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(
       overrides: [
@@ -31,7 +31,7 @@ void main() {
     addTearDown(container.dispose);
 
     final code = await container.read(currencyPreferenceProvider.future);
-    expect(code, 'EUR');
+    expect(code, 'BDT');
   });
 
   test('select() persists the choice so the next read picks it up', () async {
@@ -96,7 +96,8 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    expect(await container.read(selectedCurrencyRateProvider.future), 1.0);
+    expect(
+        await container.read(selectedCurrencyRateProvider.future), 141.656046);
 
     await container.read(currencyPreferenceProvider.notifier).select('USD');
     expect(await container.read(selectedCurrencyRateProvider.future), 1.08);

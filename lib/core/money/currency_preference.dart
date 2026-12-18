@@ -1,9 +1,15 @@
 import '../../features/bootstrap/data/models/currency_rate.dart';
 
+/// FR-G03: the app shows prices in Bangladeshi taka unless the customer
+/// picks another currency (the user's request, 2026-12-18). Display only:
+/// every amount stays EUR underneath (Rules: Money).
+const appDefaultCurrency = 'BDT';
+
 /// FR-005's pure selection rule, kept out of the Riverpod notifier so it's
 /// unit-testable without a provider container (Architecture.md). A stored
 /// choice wins only if it's still one of the currencies the backend offers;
-/// otherwise fall back to the platform default.
+/// otherwise BDT when the backend publishes a BDT rate (FR-G03), else the
+/// platform default.
 String resolveInitialCurrency({
   required String? storedCode,
   required String defaultCurrency,
@@ -12,6 +18,7 @@ String resolveInitialCurrency({
   if (storedCode != null && availableCodes.contains(storedCode)) {
     return storedCode;
   }
+  if (availableCodes.contains(appDefaultCurrency)) return appDefaultCurrency;
   return defaultCurrency;
 }
 
