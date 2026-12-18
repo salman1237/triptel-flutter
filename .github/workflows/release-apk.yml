@@ -25,6 +25,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Keep Gradle's downloads between runs: Maven Central rate-limits
+          # (HTTP 429) GitHub's shared runners, and every request saved helps.
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -33,10 +36,18 @@ jobs:
 
       - run: flutter pub get
 
+      # Maven Central answers 429 (Too Many Requests) to busy shared runners
+      # now and then (run 50322870021): wait and try again instead of
+      # failing the release on a transient rate limit.
       - name: Build release APK (production API)
-        run: >
-          flutter build apk --release
-          --dart-define=API_BASE_URL=https://triptel.co/api/v1
+        run: |
+          for attempt in 1 2 3 4; do
+            flutter build apk --release \
+              --dart-define=API_BASE_URL=https://triptel.co/api/v1 && exit 0
+            echo "Build attempt $attempt failed; retrying in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Rename APK
         run: |
