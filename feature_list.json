@@ -2034,8 +2034,12 @@
       "id": "FR-G09",
       "behavior": "ApiClient sets connect 10 s / receive 30 s timeouts; a stalled bootstrap ends in the retry screen, never an endless splash",
       "verification": "flutter test test/core/network",
-      "state": "not_started",
-      "evidence": {}
+      "state": "passing",
+      "evidence": {
+        "commit": "a0cec05",
+        "screens": [],
+        "notes": "3 tests in test/core/network; 2 fail with api_client.dart reverted. checkout tests green. Device evidence: n/a (no UI)."
+      }
     },
     {
       "id": "FR-G01",
