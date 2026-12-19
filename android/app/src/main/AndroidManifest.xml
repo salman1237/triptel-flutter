@@ -4,6 +4,8 @@
          (mobile_scanner). Denial is a normal state: the other three
          input sources (gallery, clipboard, manual) stay available. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- FR-G18: Android 13+ asks before showing push notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- FR-L910: a removable eSIM adapter over a USB CCID smart-card
          reader. No special permission beyond unprivileged UsbManager
@@ -17,6 +19,16 @@
         android:label="Triptel"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- FR-G18: pushes FCM shows itself (app in background/closed). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_triptel" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="triptel_alerts" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -775,3 +775,22 @@ No price or payment exists for the adapter: the team is emailed and calls the
 customer to confirm price and delivery. Staff work the orders in the web
 admin console (`/admin/adapter-orders`, staff-only, never called by the app).
 The website's order form is `https://<host>/adapter`.
+
+## 16. Push notifications (backend FR-N01..N03, added 2026-12-19)
+All need the user's bearer token.
+
+`POST /notifications/devices` `{token (FCM registration token), platform:
+"android" | "ios", app_version?}` → `204`. Upsert by token: whoever registered
+it last owns it. `DELETE /notifications/devices/{token}` → `204` (own only).
+
+`GET /notifications?limit=50` → `[{id, kind: "ADMIN" | "EXPIRY" | "LOW_DATA",
+title, body, data: {string: string}, created_at}]`, newest first: the user's
+own plus broadcasts sent after they signed up.
+
+Push payload (FCM): `notification {title, body}`, Android channel
+`triptel_alerts`, `data` = the same `data` map. Package alerts send
+`{"type": "esim", "esim_id": "<id>"}` → the app opens `/my-esims/<id>`.
+Alerts fire once per eSIM per threshold: <= 3 days left, <= 1 day left,
+<= 20 % data left (hourly job). Staff send from the web admin
+(`/admin/push-notifications`, staff-only, never called by the app).
+

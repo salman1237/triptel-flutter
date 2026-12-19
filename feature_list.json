@@ -2176,11 +2176,81 @@
     },
     {
       "id": "FR-G12",
-      "behavior": "Native libraries are 16 KB page-aligned (Android 15+/Google Play requirement): no 'Android app compatibility' warning on a 16 KB device. Likely needs a Flutter upgrade (3.27's engine libs aren't aligned) plus NDK r28 for libtriptel-lpa-jni.so; verify with zipalign -P 16 / the device warning.",
-      "verification": "zipalign -c -P 16 -v 4 build/app/outputs/flutter-apk/app-release.apk && device launch on SM-A165F with no warning",
-      "state": "not_started",
-      "evidence": {},
-      "notes": "Found 2026-12-18 on a Galaxy A16 (Android 16): debug build warns 'not 16 KB-compatible' for libc++_shared, libtriptel-lpa-jni, libflutter, etc. Not started: a Flutter upgrade touches the whole app; ask the user first."
+      "behavior": "Native libraries are 16 KB page-aligned (Android 15+/Google Play requirement): libtriptel-lpa-jni.so linked with -z max-page-size=16384, no libc++_shared (APP_STL none). Flutter 3.27's engine libs were already aligned (measured), so no Flutter upgrade.",
+      "verification": "CI 'Check 16 KB alignment' step on the AAB+APK && release APK launched on SM-A165F with no compatibility warning",
+      "state": "active",
+      "evidence": {
+        "checks": "release APK: every 64-bit .so LOAD align >= 16384 (ELF), zipalign -c -P 16 OK on all 25 .so; release build launches clean on Pinehurst",
+        "pending": "launch on the 16 KB Galaxy A16 (SM-A165F) with no compatibility warning; CI alignment step"
+      }
+    },
+    {
+      "id": "FR-G13",
+      "behavior": "Release builds signed with the Play upload key (android/key.properties, git-ignored); retrievable copy in private repo salman1237/triptel-secrets, write-only ANDROID_* Actions secrets for CI; package co.triptel.app",
+      "verification": "keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab shows CN=Triptel SHA1 97:B7:59:...",
+      "state": "passing",
+      "evidence": {
+        "checks": "apksigner: V2 signer CN=Triptel, SHA-1 97b75936fa0ac8248879841bff5a886fb2cd163a on the release APK; AAB keytool same; key.properties/jks git-ignored; backup in private salman1237/triptel-secrets; 4 ANDROID_* Actions secrets set"
+      }
+    },
+    {
+      "id": "FR-G14",
+      "behavior": "CI builds a signed, R8-shrunk .aab + .apk (split Dart debug info, versionCode 100+run) and publishes both to the 'latest' release",
+      "verification": "release-apk.yml run green with triptel-latest.aab attached",
+      "state": "active",
+      "evidence": {
+        "checks": "local signed AAB 54.8 MB (R8 + shrinkResources), release APK runs on device with no missing-class errors",
+        "pending": "first green release-apk.yml run with triptel-latest.aab attached"
+      }
+    },
+    {
+      "id": "FR-G15",
+      "behavior": "Google sign-in works on release builds: R8 keep rule for Credential Manager; Android OAuth clients for the upload-key and Play-signing SHA-1s (user action)",
+      "verification": "release APK on a phone: Google sign-in completes",
+      "state": "blocked",
+      "evidence": {
+        "checks": "release APK on Pinehurst: Google account picker opens; Google then returns 'This android application is not registered to use OAuth2.0 ... package name and SHA-1' -> config, not code"
+      },
+      "blocked_reason": "User action: Google Cloud Console (project 1095507553767) -> Credentials -> Create OAuth client ID -> Android, package co.triptel.app, SHA-1 97:B7:59:36:FA:0A:C8:24:88:79:84:1B:FF:5A:88:6F:B2:CD:16:3A; later a second one with Play App Signing's SHA-1."
+    },
+    {
+      "id": "FR-G16",
+      "behavior": "Swipe left/right between the bottom-navbar tabs; navbar follows, tap jumps, tabs keep state, off-screen tickers stop",
+      "verification": "flutter test test/app/shell_test.dart && device swipe",
+      "state": "passing",
+      "evidence": {
+        "tests": "test/app/shell_test.dart FR-G16 group (fail with indexedStack restored, per review)",
+        "screens": [
+          "artifacts/FR-G16-1.png",
+          "artifacts/FR-G16-2.png",
+          "artifacts/FR-G16-3.png",
+          "artifacts/FR-G16-home.png",
+          "artifacts/FR-G16-esims.png",
+          "artifacts/FR-G16-back.png"
+        ],
+        "notes": "release APK on Pinehurst: Wallet->Support->Account, Home->My eSIMs (never opened, preloaded, not blank)->Home; navbar follows"
+      }
+    },
+    {
+      "id": "FR-G17",
+      "behavior": "Play in-app updates: flexible download + Restart snackbar; priority>=4 immediate; silent when not Play-installed",
+      "verification": "flutter test test/features/notifications/push_test.dart (decision) ; live check needs a Play-installed build",
+      "state": "blocked",
+      "evidence": {
+        "tests": "decideUpdate unit tests (push_test.dart FR-G17 group)"
+      },
+      "blocked_reason": "Play In-App Updates only work for a copy installed from Google Play: needs the app on a Play testing track with two versions."
+    },
+    {
+      "id": "FR-G18",
+      "behavior": "FCM push: token registered to the signed-in account (backend FR-N01), invalidated on sign-out; foreground pushes shown locally; tap routes to the eSIM or inbox; /notifications inbox + Home bell",
+      "verification": "flutter test test/features/notifications && a real push received on a phone (needs the Firebase project)",
+      "state": "blocked",
+      "evidence": {
+        "tests": "push_test.dart: routing, registrar (sign-in/out, rotation, offline retry, ordered sessions), Firebase config, inbox screen",
+        "notes": "backend FR-N01..N03 on beta (D:\\\\eSim 2206550 + 6a7fcdd)"
+      },
+      "blocked_reason": "User action: Firebase project with Android app co.triptel.app -> google-services.json values as FIREBASE_* secrets, service-account key as backend FIREBASE_SERVICE_ACCOUNT_JSON. Then a real push on a phone (foreground/background/swiped away)."
     }
   ]
 }

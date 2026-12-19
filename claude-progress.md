@@ -1,6 +1,48 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-19/20 — Store release round: FR-G12..G18
+- **Asked:** swipe between tabs; Play Store auto-update; push notifications
+  (package expiry / low data + admin-sent, managed in the web admin);
+  package name co.triptel.app; keystore + passwords saved retrievably with
+  GitHub; an optimized .aab; Google sign-in working on release builds.
+- **Shipped:** G12 16 KB alignment (measured: only our JNI lib + libc++_shared
+  were 4 KB; fixed with `-z max-page-size=16384` + `APP_STL := none`, no
+  Flutter upgrade). G13 upload key (`C:\Users\salman\.triptel-keys`, private
+  repo salman1237/triptel-secrets, ANDROID_* Actions secrets). G14 R8 + resource
+  shrinking, keep rules, CI builds signed APK + AAB with alignment/signer
+  checks. G16 swipeable shell (PageView of branch navigators, preloaded).
+  G17 in_app_update. G18 FCM push + inbox (`/notifications`, Home bell).
+  Backend (D:\eSim, development): FR-N01..N03 (2206550, 6a7fcdd).
+- **Package name:** already co.triptel.app (Android + iOS) -- nothing to change.
+- **Device (Pinehurst, release APK signed with the upload key):** launches
+  clean (no R8/missing-class errors), welcome video; swipe Wallet -> Support
+  -> Account with navbar following (artifacts/FR-G16-1..3.png). zipalign
+  -P 16 OK on every .so.
+- **Google sign-in on release:** account picker opens, then Google returns
+  "This android application is not registered to use OAuth2.0 ... package
+  name and SHA-1" -> needs an Android OAuth client for the upload key SHA-1
+  (user action). Code side (Credential Manager keep rule) is in.
+- **Review:** reviewer FAILed G18 (unused fake param -> analyze red; sign-out
+  only invalidated a token registered in the same run) and backend N03 (low
+  data alert ignored expiry -> would message past customers). Fixed:
+  always deleteToken on sign-out, sessions serialized, act only on resolved
+  auth; backend skips finished plans, re-arms after top-up, skips short
+  plans, pages candidates. Plus: preload tabs (no blank first swipe), lazy
+  video start, downloaded-update restart, monochrome status-bar icon + FCM
+  manifest defaults, CI fails on a debug-signed AAB, minSdk 24.
+- **User actions pending:**
+  1. Google Cloud: Android OAuth client `co.triptel.app` + SHA-1
+     `97:B7:59:36:FA:0A:C8:24:88:79:84:1B:FF:5A:88:6F:B2:CD:16:3A`; after the
+     first Play upload, another for Play App Signing's SHA-1.
+  2. Firebase project (Android app co.triptel.app): send google-services.json
+     (-> FIREBASE_* secrets) and a service-account key (-> backend
+     FIREBASE_SERVICE_ACCOUNT_JSON on beta, then prod).
+  3. Play Console: create the app, upload `triptel-latest.aab`.
+- **Next:** with Firebase values: set secrets, real push on a phone (app in
+  foreground, background and swiped away), then mark G18 passing; G17 can
+  only be proven on a Play-installed build (internal testing track).
+
 ## 2026-12-18 — Feedback round 2: FR-G01..G11 (videos, BDT, chat, adapter, prod, curved navbar)
 - **Asked:** five client videos (splash, welcome, 3 tutorials) plus: default
   currency BDT; first support chat not answering; WhatsApp/Call/Email on

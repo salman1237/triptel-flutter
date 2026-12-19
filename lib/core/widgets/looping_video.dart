@@ -33,21 +33,25 @@ class _LoopingVideoState extends State<LoopingVideo> {
   /// decoding in the background.
   bool _visible = true;
 
+  bool _started = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final visible = TickerMode.of(context);
+    // Start decoding only once first on screen: FR-G16 preloads every tab,
+    // and the Account tab's clip shouldn't spin up a decoder at launch.
+    if (visible && !_started) {
+      _started = true;
+      _visible = true;
+      _start();
+      return;
+    }
     if (visible == _visible) return;
     _visible = visible;
     final c = _controller;
     if (c == null || !_ready) return;
     visible ? c.play() : c.pause();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _start();
   }
 
   Future<void> _start() async {

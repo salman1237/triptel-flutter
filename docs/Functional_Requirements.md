@@ -867,6 +867,50 @@ update list. Same rules as §Q/§R: real data only; nothing invented.
   FR-F16's floating bar. Same five tabs and routes, Triptel colours, the
   selected tab raised in the curve, labels kept for clarity, 48 dp targets.
 
+## T. Store release round (added 2026-12-19)
+
+The user's list: swipe between tabs, Play Store auto-update, push
+notifications (package alerts + admin-sent, managed from the web admin),
+package name `co.triptel.app`, keystore/passwords saved with GitHub so they
+can be retrieved, an optimized `.aab`, and Google sign-in working on release.
+
+- **FR-G12 16 KB page alignment.** Every 64-bit native library is 16 KB
+  aligned (Android 15+ devices with 16 KB pages; Google Play requirement):
+  the JNI library links with `-z max-page-size=16384` and ships no C++
+  runtime (`APP_STL := none`, it's plain C). Flutter 3.27's own engine
+  libraries were already aligned -- no Flutter upgrade needed.
+- **FR-G13 Release signing + key custody.** A Play upload key (RSA 4096,
+  valid to 2056) signs release builds via the git-ignored
+  `android/key.properties`. Retrievable copy: private repo
+  `salman1237/triptel-secrets`; write-only copies: this repo's
+  `ANDROID_*` Actions secrets for CI. The package name is `co.triptel.app`
+  on Android and iOS (already, since FR-001).
+- **FR-G14 Optimized AAB.** CI builds a signed `.aab` (and APK) with R8 code
+  + resource shrinking, split Dart debug info (symbols kept as a CI
+  artifact), versionCode = 100 + run number; keep rules for the JNI bridge
+  and Credential Manager. Published on the rolling "latest" release.
+- **FR-G15 Google sign-in on release builds.** The release-only failure
+  modes are covered in code (R8 keep rule for Credential Manager's Play
+  Services provider); the rest is Google Cloud config: an Android OAuth
+  client for `co.triptel.app` + the upload key's SHA-1, and later one for
+  Play App Signing's SHA-1 (user action, see DECISIONS.md).
+- **FR-G16 Swipe between tabs.** Swiping left/right on a tab moves to the
+  next/previous navbar tab; the navbar follows; a navbar tap jumps directly;
+  each tab keeps its state; off-screen tabs' tickers (videos) stop.
+- **FR-G17 Play in-app updates.** On launch (Play-installed release builds),
+  a newer Play version downloads in the background and a "Restart" snackbar
+  installs it; a release with update priority >= 4 updates immediately.
+- **FR-G18 Push notifications.** Firebase Cloud Messaging: the install's
+  token is registered to the signed-in account (backend FR-N01) and
+  invalidated on sign-out; foreground pushes show as local notifications on
+  the `triptel_alerts` channel; tapping a package alert opens that eSIM,
+  anything else the inbox. Inbox screen (`/notifications`, Home bell for
+  signed-in customers) lists the backend's notifications. Package alerts
+  (backend FR-N03: <= 3 days / 1 day left, <= 20 % data) and staff pushes
+  from the web admin (backend FR-N02). Firebase client config comes from
+  `--dart-define-from-file=firebase.json`; without it push is off and the
+  inbox still works.
+
 ---
 
 ## Traceability: web customer routes → FRs (nothing left out)

@@ -47,6 +47,9 @@ include $(CLEAR_VARS)
 # device-verified Kotlin CcidTransceiver/ApduChannel (FR-L912/L913).
 LOCAL_MODULE := triptel-lpa-jni
 LOCAL_STATIC_LIBRARIES := lpac-euicc
+# FR-G12: 16 KB-aligned LOAD segments, required on Android 15+ devices with
+# 16 KB pages and by Google Play since 2025-11-01.
+LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384
 LOCAL_C_INCLUDES := \
 	$(LOCAL_PATH)/$(LPAC_EUICC_DIR)
 LOCAL_SRC_FILES := \

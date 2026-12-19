@@ -10,6 +10,7 @@ import '../features/auth/presentation/suspended_screen.dart';
 import '../features/catalog/presentation/browse_screen.dart';
 import '../features/catalog/presentation/destination_plans_screen.dart';
 import '../features/catalog/presentation/home_screen.dart';
+import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/checkout/presentation/checkout_review_screen.dart';
 import '../features/compatibility/presentation/compatibility_intro_screen.dart';
 import '../features/compatibility/presentation/compatibility_result_screen.dart';
@@ -52,6 +53,7 @@ import '../features/withdrawals/presentation/withdrawal_request_screen.dart';
 import '../features/adapter_order/presentation/adapter_order_screen.dart';
 import '../features/guides/presentation/video_tutorial_screen.dart';
 import 'app_shell.dart';
+import 'swipeable_branches.dart';
 import 'back_guards.dart';
 
 /// FR-004/FR-R03's 5-tab shell, one branch per tab so each keeps its own navigation
@@ -337,17 +339,32 @@ final appRouter = GoRouter(
       builder: (context, state) => HomeFallbackBackGuard(
           child: LegalDocumentScreen(slug: state.pathParameters['slug']!)),
     ),
-    StatefulShellRoute.indexedStack(
+    // FR-G18: the push-notification inbox (Home bell, tapped pushes).
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    StatefulShellRoute(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),
+      // FR-G16: tabs live in a swipeable PageView instead of an IndexedStack.
+      navigatorContainerBuilder: (context, navigationShell, children) =>
+          SwipeableBranches(
+              navigationShell: navigationShell, children: children),
       branches: [
         StatefulShellBranch(
+          // FR-G16: built up front, so swiping into a tab that was never
+          // opened shows it instead of a blank page.
+          preload: true,
           routes: [
             GoRoute(
                 path: '/home', builder: (context, state) => const HomeScreen())
           ],
         ),
         StatefulShellBranch(
+          // FR-G16: built up front, so swiping into a tab that was never
+          // opened shows it instead of a blank page.
+          preload: true,
           routes: [
             GoRoute(
                 path: '/my-esims',
@@ -355,6 +372,9 @@ final appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          // FR-G16: built up front, so swiping into a tab that was never
+          // opened shows it instead of a blank page.
+          preload: true,
           routes: [
             GoRoute(
                 path: '/wallet',
@@ -362,6 +382,9 @@ final appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          // FR-G16: built up front, so swiping into a tab that was never
+          // opened shows it instead of a blank page.
+          preload: true,
           routes: [
             GoRoute(
                 path: '/support-home',
@@ -369,6 +392,9 @@ final appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          // FR-G16: built up front, so swiping into a tab that was never
+          // opened shows it instead of a blank page.
+          preload: true,
           routes: [
             GoRoute(
                 path: '/account',

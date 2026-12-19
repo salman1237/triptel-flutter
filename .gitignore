@@ -51,3 +51,8 @@ artifacts/
 
 # Eclipse/Buildship IDE settings from a Gradle import
 android/.settings/
+
+# FR-G18: Firebase client config for --dart-define-from-file (CI writes it)
+firebase.json
+# FR-G13: upload keystore written by CI
+android/app/upload.jks

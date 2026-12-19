@@ -2000,3 +2000,42 @@ the selected item twice (faded in the row and raised in its circle), so the
 selected tab is a white icon in the purple circle and the other four keep
 icon + label. It has no safe-area handling: the shell adds the system bottom
 inset under it. It ignores taps while its animation runs (package behaviour).
+
+## 2026-12-19 — Store release round (FR-G12..G18)
+- **Key custody (FR-G13).** "Save keystore and passwords ... with GitHub so
+  that in future we can retrieve it": Actions secrets are write-only, so they
+  can't be the retrievable copy. The upload keystore, its passwords and
+  fingerprints live in a new **private** repo `salman1237/triptel-secrets`
+  (plus `C:\Users\salman\.triptel-keys` locally); CI gets write-only copies
+  as Actions secrets. With Play App Signing a lost upload key is resettable
+  in Play Console, so this key isn't a single point of failure.
+- **No Flutter upgrade for 16 KB (FR-G12).** Measured instead of assumed:
+  only `libtriptel-lpa-jni.so` and `libc++_shared.so` (both ours) were
+  4 KB-aligned; Flutter 3.27's engine libs were already 64 KB-aligned. NDK
+  r27's `APP_SUPPORT_FLEXIBLE_PAGE_SIZES` did not change the output; an
+  explicit `-Wl,-z,max-page-size=16384` did. The C++ runtime was dropped
+  (`APP_STL := none`): the code is C.
+- **R8 on (FR-G14)** with keep rules for `co.triptel.app.lpa/ccid` (JNI calls
+  Kotlin methods by name) and Credential Manager's Play Services provider
+  (Google sign-in breaks in release builds without it). No Dart
+  `--obfuscate`: it renames types that some code may print/compare, for a
+  few percent of size; `--split-debug-info` already strips Dart symbols.
+- **Push without google-services.json (FR-G18).** Firebase is initialised
+  from `--dart-define-from-file=firebase.json` (CI writes it from secrets),
+  not the Gradle google-services plugin: a checkout or CI run without
+  Firebase config still builds, with push off. The config isn't secret but
+  stays out of this public repo (GitHub secret scanning flags the API key).
+- **Registration tokens, not FIDs.** firebase_messaging 17 deprecates
+  `getToken` in favour of FID "direct send"; the backend sends with FCM
+  HTTP v1 `message.token`, which these tokens are for, so the deprecated
+  calls are kept (file-level ignore, explained) until the server moves.
+- **minSdk 23 → 24** (firebase_core 5 requires it): drops Android 6 only,
+  and no Android 6 phone has eSIM.
+- **Swipe (FR-G16)** replaces the shell's IndexedStack with a PageView of
+  the same branch navigators (kept alive, TickerMode off when off-screen).
+  Safe because every shell branch has exactly one route; detail screens are
+  pushed over the shell, so a swipe never strands a sub-page.
+- **In-app update (FR-G17):** flexible by default (download in background,
+  "Restart" snackbar), immediate only for a release uploaded with priority
+  >= 4 (Play Developer API; the Play Console UI can't set priority).
+

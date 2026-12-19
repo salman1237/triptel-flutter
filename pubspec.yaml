@@ -54,6 +54,10 @@ dependencies:
   mobile_scanner: ^6.0.11
   video_player: ^2.10.0
   curved_navigation_bar: 1.0.6
+  in_app_update: ^4.2.5
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
+  flutter_local_notifications: ^19.5.0
 
 dev_dependencies:
   flutter_test:

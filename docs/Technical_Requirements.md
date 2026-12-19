@@ -81,9 +81,22 @@ Override the device with `DEVICE=<serial> bash harness.sh ...` (default is the v
 | `dart` (`dart mcp-server`) | Official Dart/Flutter MCP: analyzer errors, widget tree, hot reload, runtime errors | **Requires Dart ≥ 3.9 (Flutter ≥ 3.35).** Installed is 3.6 → server won't start until `flutter upgrade` |
 
 ## Known setup gaps (user action)
-- Google Sign-In: Android OAuth client for `co.triptel.app` + debug SHA-1 in the
-  same Google Cloud project as the web client `1095507553767-…`.
+- Google Sign-In: Android OAuth clients for `co.triptel.app` in the same Google
+  Cloud project as the web client `1095507553767-…`, one per signing SHA-1:
+  debug (done), **upload key** `97:B7:59:36:FA:0A:C8:24:88:79:84:1B:FF:5A:88:6F:B2:CD:16:3A`,
+  and **Play App Signing** (from Play Console → App integrity, after the first upload).
+- Firebase project (Android app `co.triptel.app`) for push: client config →
+  `FIREBASE_*` Actions secrets / local `firebase.json`; service-account key →
+  backend `FIREBASE_SERVICE_ACCOUNT_JSON`.
 - Flutter upgrade to ≥ 3.35 to enable the Dart MCP server (optional).
-- Release keystore before any store build.
 
-| Third test device | Samsung Galaxy A16 `SM-A165F`, serial `R58Y30N6A5Y`, Android 16 (verified 2026-12-18): `telephony.euicc` = **false** (the "no eSIM" case: FR-G06 adapter card, FR-G07), `usb.host` = true. Uses 16 KB memory pages: debug builds show an "Android app compatibility" warning until FR-G12. |
+## Release signing (FR-G13)
+- Upload key: `C:\Users\salman\.triptel-keys\triptel-upload.jks` (alias `upload`),
+  retrievable copy + passwords in the private repo `salman1237/triptel-secrets`.
+- Local release builds: copy its `key.properties` to `android/key.properties`
+  (git-ignored). Without it a release build falls back to the debug key.
+- CI: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`,
+  `ANDROID_KEY_ALIAS` secrets; the workflow refuses to publish without them.
+- minSdk 24 (firebase_core 5); core library desugaring on (flutter_local_notifications).
+
+| Third test device | Samsung Galaxy A16 `SM-A165F`, serial `R58Y30N6A5Y`, Android 16 (verified 2026-12-18): `telephony.euicc` = **false** (the "no eSIM" case: FR-G06 adapter card, FR-G07), `usb.host` = true. Uses 16 KB memory pages (FR-G12 checks alignment; older builds showed an "Android app compatibility" warning). |

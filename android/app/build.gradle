@@ -5,12 +5,26 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// FR-G13: release signing. android/key.properties is git-ignored; locally it
+// is copied from the private salman1237/triptel-secrets repo, in CI it is
+// written from the ANDROID_* Actions secrets (release-apk.yml).
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+} else {
+    logger.warn("android/key.properties not found: release builds will be signed with the DEBUG key " +
+            "(not uploadable to Google Play). See docs/Technical_Requirements.md -> Release signing.")
+}
+
 android {
     namespace = "co.triptel.app"
     compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // FR-G18: flutter_local_notifications uses java.time on old Androids.
+        coreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -25,7 +39,9 @@ android {
         applicationId = "co.triptel.app"
         // flutter_secure_storage needs 23; EuiccManager (eSIM detection) needs 28
         // and is guarded at runtime, so older phones report "unknown", not a crash.
-        minSdk = 23
+        // 24 since FR-G18 (2026-12-19): firebase_core 5 requires it. Drops
+        // Android 6 only -- no Android 6 phone supports eSIM anyway.
+        minSdk = 24
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -46,10 +62,27 @@ android {
         }
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            release {
+                keyAlias = keystoreProperties["keyAlias"]
+                keyPassword = keystoreProperties["keyPassword"]
+                storeFile = file(keystoreProperties["storeFile"])
+                storePassword = keystoreProperties["storePassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO before store release: real upload keystore.
-            signingConfig = signingConfigs.debug
+            // Upload key when key.properties exists (CI always writes it and
+            // refuses to publish without it); debug key otherwise, so a
+            // checkout without the secrets can still build a release locally.
+            signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            // FR-G14: R8 code shrinking + resource shrinking.
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
 }
@@ -62,4 +95,6 @@ dependencies {
     // FR-L912: JVM unit tests for the CCID framing/ATR parser (pure
     // Kotlin, no Android framework, no device needed to run these).
     testImplementation "junit:junit:4.13.2"
+    // FR-G18: see compileOptions.coreLibraryDesugaringEnabled.
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
 }

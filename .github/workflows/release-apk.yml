@@ -1,9 +1,14 @@
 name: Build and publish APK
 
-# Builds a release APK against the production API on every push to main and
-# publishes it to a rolling "latest" GitHub Release -- the binary never
-# lives in git history (GitHub hard-blocks files over 100MB, and a growing
-# APK in every commit would bloat this public repo's clone size forever).
+# Builds a release APK + a Play Store app bundle (AAB) against the production
+# API on every push to main and publishes both to a rolling "latest" GitHub
+# Release -- binaries never live in git history (GitHub hard-blocks files over
+# 100MB, and a growing APK in every commit would bloat this public repo).
+#
+# FR-G13/G14: both are signed with the Play *upload key* from the
+# ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_PASSWORD /
+# ANDROID_KEY_ALIAS secrets (backup: private repo salman1237/triptel-secrets).
+# versionCode = 100 + run number, so every build can be uploaded to Play.
 on:
   push:
     branches: [main]
@@ -36,23 +41,105 @@ jobs:
 
       - run: flutter pub get
 
+      # FR-G13: never publish a debug-signed build. key.properties and the
+      # .jks are written into the runner only, both git-ignored.
+      - name: Write the upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PW" ] || [ -z "$KEY_PW" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Signing secrets missing -- refusing to publish an unsigned build"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > android/app/upload.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload.jks\n' \
+            "$STORE_PW" "$KEY_PW" "$KEY_ALIAS" > android/key.properties
+
+      # FR-G18: Firebase client config (not secret, but kept out of this
+      # public repo). Missing secrets = push disabled, the build still works.
+      - name: Write the Firebase config
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          keys = ["FIREBASE_API_KEY", "FIREBASE_APP_ID", "FIREBASE_SENDER_ID", "FIREBASE_PROJECT_ID"]
+          cfg = {k: os.environ.get(k, "") for k in keys}
+          json.dump(cfg, open("firebase.json", "w"))
+          print("push", "ENABLED" if all(cfg.values()) else "disabled (no Firebase secrets)")
+          PY
+
       # Maven Central answers 429 (Too Many Requests) to busy shared runners
       # now and then (run 50322870021): wait and try again instead of
       # failing the release on a transient rate limit.
-      - name: Build release APK (production API)
+      - name: Build release APK + AAB (production API)
         run: |
-          for attempt in 1 2 3 4; do
-            flutter build apk --release \
-              --dart-define=API_BASE_URL=https://triptel.co/api/v1 && exit 0
-            echo "Build attempt $attempt failed; retrying in $((attempt * 60)) s"
-            sleep $((attempt * 60))
-          done
-          exit 1
+          set -u
+          ARGS="--release --build-number=$((100 + ${{ github.run_number }})) \
+            --dart-define=API_BASE_URL=https://triptel.co/api/v1 \
+            --dart-define-from-file=firebase.json \
+            --split-debug-info=build/symbols"
+          build() {
+            for attempt in 1 2 3 4; do
+              flutter build "$1" $ARGS && return 0
+              echo "Build attempt $attempt failed; retrying in $((attempt * 60)) s"
+              sleep $((attempt * 60))
+            done
+            return 1
+          }
+          build apk && build appbundle
 
-      - name: Rename APK
+      # FR-G12: Play rejects native libraries that aren't 16 KB-aligned.
+      - name: Check 16 KB alignment and signer
+        run: |
+          python3 - <<'PY'
+          import struct, sys, zipfile
+          bad = []
+          for path in ["build/app/outputs/bundle/release/app-release.aab",
+                       "build/app/outputs/flutter-apk/app-release.apk"]:
+              z = zipfile.ZipFile(path)
+              for n in z.namelist():
+                  if not n.endswith(".so") or "arm64-v8a" not in n and "x86_64" not in n:
+                      continue
+                  d = z.read(n)
+                  phoff = struct.unpack_from("<Q", d, 0x20)[0]
+                  es, num = struct.unpack_from("<HH", d, 0x36)
+                  al = min(struct.unpack_from("<Q", d, phoff + i * es + 48)[0]
+                           for i in range(num) if struct.unpack_from("<I", d, phoff + i * es)[0] == 1)
+                  if al < 16384:
+                      bad.append(f"{path}:{n} ({al})")
+          print("\n".join(bad) or "all 64-bit native libraries are 16 KB-aligned")
+          sys.exit(1 if bad else 0)
+          PY
+          # The APK's zip entries must be 16 KB-aligned too, not just the ELF segments.
+          ZIPALIGN=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
+          "$ZIPALIGN" -c -P 16 -v 4 build/app/outputs/flutter-apk/app-release.apk > /dev/null
+          echo "APK zip entries 16 KB-aligned"
+          # Never publish a debug-signed build (FR-G13).
+          SIGNER=$(keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab)
+          echo "$SIGNER" | grep -E "Owner|SHA1"
+          if echo "$SIGNER" | grep -q "CN=Android Debug"; then
+            echo "::error::AAB is debug-signed"; exit 1
+          fi
+
+      - name: Rename outputs
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/triptel-latest.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/triptel-latest.aab
+
+      # Dart symbols for de-symbolising crash stack traces of this build.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dart-symbols-${{ github.run_number }}
+          path: build/symbols
+          retention-days: 90
 
       - name: Publish to the rolling "latest" release
         uses: softprops/action-gh-release@v2
@@ -60,7 +147,12 @@ jobs:
           tag_name: latest
           name: Latest build (${{ github.sha }})
           body: |
-            Automatically built from commit ${{ github.sha }} on `main`.
-            Debug-signed production build (`API_BASE_URL=https://triptel.co/api/v1`) --
-            not a store release.
-          files: dist/triptel-latest.apk
+            Automatically built from commit ${{ github.sha }} on `main` (versionCode ${{ github.run_number }} + 100).
+            Production API (`https://triptel.co/api/v1`), signed with the Play upload key.
+            - `triptel-latest.apk`: install directly on a phone (testing). It is signed with the
+              upload key, not Google Play's app-signing key, so a phone with this APK can't take
+              Play updates: uninstall it before installing from Play.
+            - `triptel-latest.aab`: upload to Google Play Console.
+          files: |
+            dist/triptel-latest.apk
+            dist/triptel-latest.aab

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FR-G14 resource shrinking: these are referenced by name at runtime
+     (flutter_local_notifications) or only from manifest meta-data. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_triptel,@color/notification_accent" />

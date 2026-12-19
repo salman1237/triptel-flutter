@@ -45,7 +45,7 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.only(bottom: AppSpacing.gutter),
           children: [
-            const _Pad(child: _TopBar()),
+            _Pad(child: _TopBar(signedIn: signedIn)),
             const SizedBox(height: 18),
             _Pad(child: _Greeting(signedIn: signedIn)),
             const SizedBox(height: 16),
@@ -94,7 +94,9 @@ class _Pad extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
+  const _TopBar({required this.signedIn});
+
+  final bool signedIn;
 
   @override
   Widget build(BuildContext context) {
@@ -109,8 +111,16 @@ class _TopBar extends StatelessWidget {
             semanticLabel: 'Triptel',
           ),
           const Spacer(),
-          // FR-005's real currency switcher sits where p02 has a bell --
-          // there's no notifications backend to put behind a bell.
+          // FR-G18: p02's bell, now backed by the push inbox. Signed-in
+          // customers only (guests get no notifications).
+          if (signedIn)
+            IconButton(
+              key: const ValueKey('home-notifications-bell'),
+              tooltip: 'Notifications',
+              icon: const Icon(Icons.notifications_none_rounded,
+                  color: AppColors.ink),
+              onPressed: () => context.push('/notifications'),
+            ),
           const CurrencyPillSwitcher(),
         ],
       ),

@@ -124,6 +124,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
   });
+  group('FR-G16 swipe between tabs', () {
+    int barIndex(WidgetTester tester) => tester
+        .widget<CurvedNavigationBar>(
+            find.byKey(const ValueKey('curved-navbar')))
+        .index;
+
+    Future<void> swipe(WidgetTester tester, {required bool left}) async {
+      await tester.fling(find.byKey(const ValueKey('shell-pages')),
+          Offset(left ? -400 : 400, 0), 1500);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'swiping left/right moves to the next/previous tab and the '
+        'navbar follows', (tester) async {
+      await _pumpApp(tester);
+      expect(barIndex(tester), 0);
+
+      await swipe(tester, left: true);
+      expect(barIndex(tester), 1);
+      expect(find.byType(MyEsimsScreen), findsOneWidget);
+
+      await swipe(tester, left: true);
+      expect(barIndex(tester), 2);
+      expect(find.byType(WalletScreen), findsOneWidget);
+
+      await swipe(tester, left: false);
+      expect(barIndex(tester), 1);
+
+      // A swipe right on the first tab goes nowhere.
+      await tester.tap(_tab('Home'));
+      await tester.pumpAndSettle();
+      await swipe(tester, left: false);
+      expect(barIndex(tester), 0);
+    });
+
+    testWidgets(
+        'a navbar tap jumps straight to the tab, then swiping '
+        'continues from there', (tester) async {
+      await _pumpApp(tester);
+      await tester.tap(_tab('Account'));
+      await tester.pumpAndSettle();
+      expect(barIndex(tester), 4);
+      expect(find.byType(AccountScreen), findsOneWidget);
+
+      await swipe(tester, left: false);
+      expect(barIndex(tester), 3);
+      expect(find.byType(SupportHomeScreen), findsOneWidget);
+    });
+
+    testWidgets(
+        'only the visible tab keeps its tickers running (videos '
+        'pause off-screen)', (tester) async {
+      await _pumpApp(tester);
+      // The router outlives a test: start from Home so it has been built.
+      await tester.tap(_tab('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(_tab('Wallet'));
+      await tester.pumpAndSettle();
+      final home = tester.element(find.byType(HomeScreen, skipOffstage: false));
+      final wallet = tester.element(find.byType(WalletScreen));
+      expect(TickerMode.of(home), isFalse);
+      expect(TickerMode.of(wallet), isTrue);
+    });
+  });
+
   group('FR-G11 curved navbar', () {
     testWidgets(
         'the curved_navigation_bar package; the selected tab rises as a '
