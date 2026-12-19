@@ -2181,7 +2181,8 @@
       "state": "active",
       "evidence": {
         "checks": "release APK: every 64-bit .so LOAD align >= 16384 (ELF), zipalign -c -P 16 OK on all 25 .so; release build launches clean on Pinehurst",
-        "pending": "launch on the 16 KB Galaxy A16 (SM-A165F) with no compatibility warning; CI alignment step"
+        "pending": "launch on the 16 KB Galaxy A16 (SM-A165F) with no compatibility warning; CI alignment step",
+        "ci": "run 50522225206: alignment step passed on AAB + APK"
       }
     },
     {
@@ -2197,10 +2198,11 @@
       "id": "FR-G14",
       "behavior": "CI builds a signed, R8-shrunk .aab + .apk (split Dart debug info, versionCode 100+run) and publishes both to the 'latest' release",
       "verification": "release-apk.yml run green with triptel-latest.aab attached",
-      "state": "active",
+      "state": "passing",
       "evidence": {
-        "checks": "local signed AAB 54.8 MB (R8 + shrinkResources), release APK runs on device with no missing-class errors",
-        "pending": "first green release-apk.yml run with triptel-latest.aab attached"
+        "commit": "0bce610",
+        "ci": "release-apk.yml run 50522225206 green: AAB 58.1 MB + APK published to 'latest', signer CN=Triptel SHA1 97:B7:59:...",
+        "checks": "CI: all 64-bit .so 16 KB-aligned, APK zip entries 16 KB-aligned"
       }
     },
     {
