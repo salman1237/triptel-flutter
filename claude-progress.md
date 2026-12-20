@@ -1,6 +1,18 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-20 — Production release build checked on device (builds 350-352)
+
+- Release APK (upload key, prod API, push on) installed on the Pinehurst. Google sign-in now works on it (Android OAuth client exists).
+  Prod registered the device; real prod pushes (to the triptelcom test account only) arrived.
+- Checked: splash, welcome video, sign-in, permission prompt, Home (bell, BDT, eSIM card), swipe through all 5 tabs with the curved navbar,
+  China plans in BDT from prod, Support contact buttons + tutorial playback, empty inbox. Not done on prod: support chat (would open a real ticket).
+- Bugs found on the release build and fixed: tapping a push with the inbox already open stacked a second inbox showing the old list (`c66a836`,
+  `0a17658`: reload on tap/arrival/resume, check the top screen via router.state, refreshable empty state). The notification icon is now the
+  Triptel mark instead of a plane glyph (`0a17658`). Re-verified on build 352.
+- Mishap: while scrolling the notification shade to find a test push, a swipe most likely hit "Clear all" and dismissed the user's other
+  notifications. Don't scroll the shade; find a notification by text with uiautomator and tap only if it's visible.
+
 ## 2026-12-20 — Firebase live: FR-G18 passing
 
 - User sent `google-services.json` + an FCM service account for Firebase project `triptel-58234`. Both stored only in the private
