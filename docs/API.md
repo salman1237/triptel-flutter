@@ -169,6 +169,17 @@ Clears `must_change_password`. 400s: wrong current password · `< 8` chars · sa
 `{"token":"...","new_password":"..."}`. Token comes from the emailed link, which
 points to the **web** (`/auth/reset-password?token=`). 400: invalid/used/expired/short.
 
+### `GET /auth/me/deletion` (auth) — FR-U01 / app FR-G19
+→ `{"can_delete":bool,"blockers":[{"code","message"}],"requires_password":bool,"confirm_word":"DELETE"}`.
+Blocker codes: `BUSINESS_ACCOUNT` (staff/merchant/agent — support closes it) · `WALLET_BALANCE`
+(DEFAULT wallet > 0) · `PENDING_WITHDRAWAL` · `ORDER_IN_PROGRESS` (PAID/PROCESSING). Show `message` as-is.
+`requires_password` is false for Google sign-up accounts (their password is random).
+### `POST /auth/me/delete` (auth, 5/min)
+`{"confirm":"DELETE","password":"..."}` (password only when required) → `{"status":"deleted"}`.
+400: wrong word / wrong or missing password · 409 `{"detail":{"message","blockers":[...]}}`.
+After success every token for the account is rejected with 401. Personal data is scrubbed; orders,
+payments and withdrawals are kept. Web equivalent: `https://triptel.co/account/delete`.
+
 ---
 
 ## 3. Catalog (public)

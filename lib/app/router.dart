@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../features/account/presentation/delete_account_screen.dart';
 import '../features/account/presentation/account_screen.dart';
 import '../features/account/presentation/profile_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
@@ -106,6 +107,10 @@ final appRouter = GoRouter(
         path: '/set-password',
         builder: (context, state) =>
             const HomeFallbackBackGuard(child: SetPasswordScreen())),
+    // FR-G19: self-service account deletion (Google Play requirement).
+    GoRoute(
+        path: '/account/delete',
+        builder: (context, state) => const DeleteAccountScreen()),
     GoRoute(
         path: '/suspended',
         builder: (context, state) =>

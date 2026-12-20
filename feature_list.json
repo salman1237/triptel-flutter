@@ -2249,6 +2249,13 @@
       "verification": "flutter test test/features/notifications && a real push received on a phone (needs the Firebase project)",
       "state": "passing",
       "evidence": "2026-12-20, real device (Pinehurst TMRV07P5G), debug build with the Firebase project triptel-58234 against beta: Google sign-in as the triptelcom test account -> Android permission prompt -> push_devices row on beta (android, 142-char token). Real FCM sends from the beta backend (push_svc.create_and_send, sent_count=1, failed_count=0) arrived with the app in the background, on screen (heads-up banner) and closed (process killed); tapping opened the inbox listing all of them. Found and fixed on device: a launch-opened inbox was alone on the stack so Back closed the app; now goes Home (tests in push_test.dart, re-checked on device). Prod and beta backends: FIREBASE_SERVICE_ACCOUNT_JSON set, OAuth token + FCM validate_only 200 from inside both containers. Release workflow run 50563533397 built with push ENABLED. Not run: admin-panel send (same create_and_send path; covered by backend tests)."
+    },
+    {
+      "id": "FR-G19",
+      "behavior": "Account -> Delete account: explains what is deleted/kept, shows blockers, asks DELETE (+ password for password accounts), deletes via POST /auth/me/delete, signs out and returns Home. Google Play requirement.",
+      "verification": "flutter test test/features/account/delete_account_screen_test.dart",
+      "state": "active",
+      "evidence": "5 widget tests (password+word gating, Google word-only, blockers, 400 message, 409 reload). Pending: backend FR-U01 on prod + device check."
     }
   ]
 }

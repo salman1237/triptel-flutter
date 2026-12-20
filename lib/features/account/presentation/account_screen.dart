@@ -225,6 +225,14 @@ class _AuthedBody extends ConsumerWidget {
                 title: 'Contact us',
                 onTap: () => context.push('/support/contact'),
               ),
+              // FR-G19: Google Play requires account deletion in the app.
+              IconTileRow(
+                key: const ValueKey('account-delete-row'),
+                icon: Icons.delete_outline,
+                accent: AppColors.danger,
+                title: 'Delete account',
+                onTap: () => context.push('/account/delete'),
+              ),
             ],
           ),
           // FR-L9xx adapter tools (rested by the user 2026-12-07, left as
