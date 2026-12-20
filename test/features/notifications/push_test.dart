@@ -248,6 +248,10 @@ void main() {
               path: '/my-esims/:id',
               builder: (_, s) => Text('esim ${s.pathParameters['id']}',
                   key: const ValueKey('esim-page'))),
+          GoRoute(
+              path: '/home',
+              builder: (_, __) =>
+                  const Text('home', key: ValueKey('home-page'))),
         ],
       );
       await tester.pumpWidget(ProviderScope(
@@ -284,6 +288,33 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('notification-row-n1')));
       await tester.pumpAndSettle();
       expect(find.text('esim e-9'), findsOneWidget);
+    });
+
+    testWidgets(
+        'opened with nothing underneath (a launch notification), '
+        'the back arrow and system Back go Home, not out of the app',
+        (tester) async {
+      await pump(tester, const []);
+      await tester.tap(find.byKey(const ValueKey('notifications-home')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
+
+      await pump(tester, const []);
+      final handled = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(handled, isTrue, reason: 'Back must not close the app');
+      expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
+    });
+
+    testWidgets('pushed on top of a screen it uses the normal back arrow',
+        (tester) async {
+      final router = await pump(tester, const []);
+      router.go('/home');
+      await tester.pumpAndSettle();
+      router.push('/notifications');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('notifications-home')), findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
     });
 
     testWidgets('empty inbox explains what will appear', (tester) async {

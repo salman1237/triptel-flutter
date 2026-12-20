@@ -19,41 +19,59 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(notificationsProvider);
-    return TriptelScaffold(
-      key: const ValueKey('notifications-screen'),
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text('Notifications', style: AppTypography.headline()),
-      ),
-      scrollable: false,
-      body: switch (async) {
-        AsyncData(:final value) => value.isEmpty
-            ? const Center(
-                child: EmptyState(
-                  icon: Icons.notifications_none_rounded,
-                  message:
-                      "No notifications yet. We'll tell you here when a plan "
-                      'is about to expire or running low on data.',
-                ),
-              )
-            : RefreshIndicator(
-                onRefresh: () => ref.refresh(notificationsProvider.future),
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  itemCount: value.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) =>
-                      _NotificationRow(notification: value[i]),
-                ),
-              ),
-        AsyncError() => Center(
-            child: ErrorState(
-              message: "We couldn't load your notifications.",
-              onRetry: () => ref.invalidate(notificationsProvider),
-            ),
-          ),
-        _ => const Center(child: CircularProgressIndicator()),
+    // Opened straight from a notification there may be nothing underneath:
+    // Back then goes Home instead of closing the app.
+    final canPop = context.canPop();
+    void goHome() => context.go('/home');
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) goHome();
       },
+      child: TriptelScaffold(
+        key: const ValueKey('notifications-screen'),
+        appBar: AppBar(
+          centerTitle: true,
+          leading: canPop
+              ? null
+              : IconButton(
+                  key: const ValueKey('notifications-home'),
+                  tooltip: 'Back to Home',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: goHome,
+                ),
+          title: Text('Notifications', style: AppTypography.headline()),
+        ),
+        scrollable: false,
+        body: switch (async) {
+          AsyncData(:final value) => value.isEmpty
+              ? const Center(
+                  child: EmptyState(
+                    icon: Icons.notifications_none_rounded,
+                    message:
+                        "No notifications yet. We'll tell you here when a plan "
+                        'is about to expire or running low on data.',
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: () => ref.refresh(notificationsProvider.future),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    itemCount: value.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) =>
+                        _NotificationRow(notification: value[i]),
+                  ),
+                ),
+          AsyncError() => Center(
+              child: ErrorState(
+                message: "We couldn't load your notifications.",
+                onRetry: () => ref.invalidate(notificationsProvider),
+              ),
+            ),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
     );
   }
 }

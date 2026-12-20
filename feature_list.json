@@ -2213,7 +2213,7 @@
       "evidence": {
         "checks": "release APK on Pinehurst: Google account picker opens; Google then returns 'This android application is not registered to use OAuth2.0 ... package name and SHA-1' -> config, not code"
       },
-      "blocked_reason": "User action: Google Cloud Console (project 1095507553767) -> Credentials -> Create OAuth client ID -> Android, package co.triptel.app, SHA-1 97:B7:59:36:FA:0A:C8:24:88:79:84:1B:FF:5A:88:6F:B2:CD:16:3A; later a second one with Play App Signing's SHA-1."
+      "blocked_reason": "User action: Google Cloud Console (project 1095507553767) -> Credentials -> Create OAuth client ID -> Android, package co.triptel.app, SHA-1 97:B7:59:36:FA:0A:C8:24:88:79:84:1B:FF:5A:88:6F:B2:CD:16:3A; later a second one with Play App Signing's SHA-1. Note 2026-12-20: Firebase is project triptel-58234, but Google sign-in's web client is in project 1095507553767; the Android OAuth client (co.triptel.app + upload-key SHA-1) must be created in 1095507553767."
     },
     {
       "id": "FR-G16",
@@ -2247,12 +2247,8 @@
       "id": "FR-G18",
       "behavior": "FCM push: token registered to the signed-in account (backend FR-N01), invalidated on sign-out; foreground pushes shown locally; tap routes to the eSIM or inbox; /notifications inbox + Home bell",
       "verification": "flutter test test/features/notifications && a real push received on a phone (needs the Firebase project)",
-      "state": "blocked",
-      "evidence": {
-        "tests": "push_test.dart: routing, registrar (sign-in/out, rotation, offline retry, ordered sessions), Firebase config, inbox screen",
-        "notes": "backend FR-N01..N03 on beta (D:\\\\eSim 2206550 + 6a7fcdd)"
-      },
-      "blocked_reason": "User action: Firebase project with Android app co.triptel.app -> google-services.json values as FIREBASE_* secrets, service-account key as backend FIREBASE_SERVICE_ACCOUNT_JSON. Then a real push on a phone (foreground/background/swiped away)."
+      "state": "passing",
+      "evidence": "2026-12-20, real device (Pinehurst TMRV07P5G), debug build with the Firebase project triptel-58234 against beta: Google sign-in as the triptelcom test account -> Android permission prompt -> push_devices row on beta (android, 142-char token). Real FCM sends from the beta backend (push_svc.create_and_send, sent_count=1, failed_count=0) arrived with the app in the background, on screen (heads-up banner) and closed (process killed); tapping opened the inbox listing all of them. Found and fixed on device: a launch-opened inbox was alone on the stack so Back closed the app; now goes Home (tests in push_test.dart, re-checked on device). Prod and beta backends: FIREBASE_SERVICE_ACCOUNT_JSON set, OAuth token + FCM validate_only 200 from inside both containers. Release workflow run 50563533397 built with push ENABLED. Not run: admin-panel send (same create_and_send path; covered by backend tests)."
     }
   ]
 }

@@ -1,6 +1,21 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-20 — Firebase live: FR-G18 passing
+
+- User sent `google-services.json` + an FCM service account for Firebase project `triptel-58234`. Both stored only in the private
+  `salman1237/triptel-secrets` repo (`firebase/`), with the derived `firebase.json`. Service account verified first (OAuth token + FCM `validate_only` 200).
+- Actions secrets FIREBASE_API_KEY/APP_ID/SENDER_ID/PROJECT_ID set; release run 50563533397 built with push ENABLED.
+- Backend `FIREBASE_SERVICE_ACCOUNT_JSON` (base64) set in Dokploy on `esim-stack-beta`, then `esim-stack`; both redeployed and
+  send-verified from inside the containers.
+- Device test (beta, debug build, triptelcom via Google): background, foreground and killed-app pushes all arrived; tap opens the inbox.
+  Bug found on device and fixed: inbox opened from a closed app was alone on the stack, so Back left the app; launch opens now go Home first
+  and the inbox's Back falls back to Home.
+- Not done: admin-panel send through the API (minting an admin token was refused by the permission check; same sending code is proven).
+- The phone is left on the beta debug build, signed in as triptelcom.
+- Still blocked: FR-G15 (Android OAuth client must go in GCP project 1095507553767, not the Firebase project), FR-G17 (needs a Play install),
+  FR-G12 final A16 check.
+
 ## 2026-12-19/20 — Store release round: FR-G12..G18
 - **Asked:** swipe between tabs; Play Store auto-update; push notifications
   (package expiry / low data + admin-sent, managed in the web admin);

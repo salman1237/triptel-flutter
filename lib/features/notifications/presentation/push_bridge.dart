@@ -72,13 +72,25 @@ class _PushBridgeState extends ConsumerState<PushBridge> {
     final launch = _pendingLaunch;
     if (userId != null && launch != null) {
       _pendingLaunch = null;
-      _open(launch);
+      _open(launch, fromLaunch: true);
     }
   }
 
-  void _open(Map<String, String> data) {
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => appRouter.push(routeForPushData(data)));
+  /// A push that launched the app can land before the router has settled on
+  /// its first screen, which left the opened screen alone on the stack: Back
+  /// closed the app (found on device 2026-12-20). So a launch open goes Home
+  /// first, then pushes the target on top of it a frame later.
+  void _open(Map<String, String> data, {bool fromLaunch = false}) {
+    final route = routeForPushData(data);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!fromLaunch) {
+        appRouter.push(route);
+        return;
+      }
+      appRouter.go('/home');
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => appRouter.push(route));
+    });
   }
 
   @override
