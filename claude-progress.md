@@ -1,6 +1,18 @@
 # claude-progress.md
 Session log. Read first at session start, update last at session end.
 
+## 2026-12-20 — FR-G19 delete account + Play Console setup
+
+- FR-G19 (28b6ad4): Account -> Delete account (backend FR-U01 in the web repo). 5 widget tests; 1433 total green.
+- Play Console (app created in the "K M ABIR MAHMUD" personal developer account at the user's choice): saved privacy policy
+  (triptel.co/legal/privacy), Ads=No, Advertising ID=No, Government=No, Health=none, content rating (IARC terms accepted per the
+  user's "do everything"; Everyone/PEGI 3, Brazil 14+ for purchases), category Travel & local, contact support@triptel.co +
+  https://triptel.co, store listing text + icon + feature graphic + 5 screenshots (artifacts/play/, git-ignored).
+- Data safety: draft saved through "collects data / encrypted / username+password & OAuth / delete URL"; Play reported the
+  delete URL as 404 until FR-U01 reaches production, so data types are not filled yet.
+- User's to do: Sign-in details (reviewer credentials, which Claude may not type; it also unlocks Target audience), Financial features,
+  Trader status, the store listing's AI-asset declaration.
+
 ## 2026-12-20 — Production release build checked on device (builds 350-352)
 
 - Release APK (upload key, prod API, push on) installed on the Pinehurst. Google sign-in now works on it (Android OAuth client exists).
