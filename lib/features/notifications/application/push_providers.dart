@@ -94,6 +94,12 @@ class PushRegistrar {
 }
 
 /// FR-G18 inbox: the signed-in customer's notifications, newest first.
+/// Whether opening [route] from a tapped notification should push a new
+/// screen: not when that exact screen is already on top (it is refreshed
+/// instead), so the inbox doesn't stack on itself.
+bool shouldPushForNotification(String currentPath, String route) =>
+    currentPath != route;
+
 final notificationsProvider =
     FutureProvider.autoDispose<List<AppNotification>>((ref) async {
   final userId = ref.watch(sessionUserIdProvider);

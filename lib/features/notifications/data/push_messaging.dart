@@ -38,6 +38,10 @@ abstract class PushMessaging {
 
   /// The data payload of the notification that launched the app, if any.
   Future<Map<String, String>?> initialOpened();
+
+  /// Fires when a push arrives while the app is open, so an inbox on screen
+  /// can reload instead of showing a stale list.
+  Stream<void> get onReceived;
 }
 
 /// Android channel for every Triptel push; must match the backend's
@@ -51,6 +55,7 @@ class FirebasePushMessaging implements PushMessaging {
   final FirebaseOptions? _options;
   final _local = FlutterLocalNotificationsPlugin();
   final _opened = StreamController<Map<String, String>>.broadcast();
+  final _received = StreamController<void>.broadcast();
   bool _ready = false;
 
   static Map<String, String> _strings(Map<String, dynamic> data) =>
@@ -89,6 +94,7 @@ class FirebasePushMessaging implements PushMessaging {
       // While the app is open, FCM doesn't show the notification itself:
       // show it as a local one so it isn't silently swallowed.
       FirebaseMessaging.onMessage.listen((message) {
+        _received.add(null);
         final n = message.notification;
         if (n == null) return;
         _local.show(
@@ -150,6 +156,9 @@ class FirebasePushMessaging implements PushMessaging {
 
   @override
   Stream<Map<String, String>> get onOpened => _opened.stream;
+
+  @override
+  Stream<void> get onReceived => _received.stream;
 
   @override
   Future<Map<String, String>?> initialOpened() async {

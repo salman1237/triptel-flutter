@@ -27,6 +27,7 @@ class PushBridge extends ConsumerStatefulWidget {
 class _PushBridgeState extends ConsumerState<PushBridge> {
   PushRegistrar? _registrar;
   StreamSubscription<Map<String, String>>? _opened;
+  StreamSubscription<void>? _received;
   Map<String, String>? _pendingLaunch;
 
   @override
@@ -52,6 +53,8 @@ class _PushBridgeState extends ConsumerState<PushBridge> {
     if (!mounted || !await registrar.start() || !mounted) return;
     _registrar = registrar;
     _opened = messaging.onOpened.listen(_open);
+    _received = messaging.onReceived
+        .listen((_) => ref.invalidate(notificationsProvider));
     _pendingLaunch = await messaging.initialOpened();
     _onAuth(ref.read(authNotifierProvider));
   }
@@ -82,9 +85,12 @@ class _PushBridgeState extends ConsumerState<PushBridge> {
   /// first, then pushes the target on top of it a frame later.
   void _open(Map<String, String> data, {bool fromLaunch = false}) {
     final route = routeForPushData(data);
+    // The tapped push is new: whatever inbox is already loaded is stale.
+    ref.invalidate(notificationsProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!fromLaunch) {
-        appRouter.push(route);
+        final current = appRouter.routerDelegate.currentConfiguration.uri.path;
+        if (shouldPushForNotification(current, route)) appRouter.push(route);
         return;
       }
       appRouter.go('/home');
@@ -96,6 +102,7 @@ class _PushBridgeState extends ConsumerState<PushBridge> {
   @override
   void dispose() {
     _opened?.cancel();
+    _received?.cancel();
     _registrar?.dispose();
     super.dispose();
   }

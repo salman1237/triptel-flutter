@@ -13,11 +13,35 @@ import '../data/notifications_api.dart';
 /// expiring, data running low, Triptel announcements), newest first, so a
 /// dismissed phone notification isn't lost. Opened from the Home bell and
 /// from tapping a push that isn't about one eSIM.
-class NotificationsScreen extends ConsumerWidget {
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  // A push that arrived while the app was in the background is on the
+  // server but not in this list: reload when the app comes back.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(notificationsProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final async = ref.watch(notificationsProvider);
     // Opened straight from a notification there may be nothing underneath:
     // Back then goes Home instead of closing the app.
@@ -45,12 +69,26 @@ class NotificationsScreen extends ConsumerWidget {
         scrollable: false,
         body: switch (async) {
           AsyncData(:final value) => value.isEmpty
-              ? const Center(
-                  child: EmptyState(
-                    icon: Icons.notifications_none_rounded,
-                    message:
-                        "No notifications yet. We'll tell you here when a plan "
-                        'is about to expire or running low on data.',
+              ? RefreshIndicator(
+                  onRefresh: () => ref.refresh(notificationsProvider.future),
+                  child: LayoutBuilder(
+                    builder: (context, box) => ListView(
+                      key: const ValueKey('notifications-empty'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: box.maxHeight,
+                          child: const Center(
+                            child: EmptyState(
+                              icon: Icons.notifications_none_rounded,
+                              message: "No notifications yet. We'll tell you "
+                                  'here when a plan is about to expire or '
+                                  'running low on data.',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : RefreshIndicator(

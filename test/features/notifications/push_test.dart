@@ -39,6 +39,8 @@ class _FakeMessaging implements PushMessaging {
   @override
   Stream<Map<String, String>> get onOpened => const Stream.empty();
   @override
+  Stream<void> get onReceived => const Stream.empty();
+  @override
   Future<Map<String, String>?> initialOpened() async => null;
 }
 
@@ -62,8 +64,9 @@ class _SlowDeleteMessaging extends _FakeMessaging {
 class _FakeApi implements NotificationsApi {
   _FakeApi({this.items = const [], this.fail = false});
 
-  final List<AppNotification> items;
+  List<AppNotification> items;
   bool fail;
+  int lists = 0;
   final registered = <String>[];
 
   @override
@@ -76,7 +79,10 @@ class _FakeApi implements NotificationsApi {
   }
 
   @override
-  Future<List<AppNotification>> list() async => items;
+  Future<List<AppNotification>> list() async {
+    lists++;
+    return items;
+  }
 }
 
 PushRegistrar _registrar(_FakeMessaging m, _FakeApi api) => PushRegistrar(
@@ -92,6 +98,14 @@ void main() {
       expect(routeForPushData({}), '/notifications');
       expect(routeForPushData({'type': 'esim'}), '/notifications');
       expect(routeForPushData({'type': 'promo'}), '/notifications');
+    });
+    test('a tap for the screen already on top does not stack a second copy',
+        () {
+      expect(shouldPushForNotification('/notifications', '/notifications'),
+          isFalse);
+      expect(shouldPushForNotification('/home', '/notifications'), isTrue);
+      expect(
+          shouldPushForNotification('/notifications', '/my-esims/e-1'), isTrue);
     });
   });
 
@@ -237,7 +251,7 @@ void main() {
 
   group('FR-G18 inbox screen', () {
     Future<GoRouter> pump(WidgetTester tester, List<AppNotification> items,
-        {String? userId = 'user-1'}) async {
+        {String? userId = 'user-1', _FakeApi? api}) async {
       final router = GoRouter(
         initialLocation: '/notifications',
         routes: [
@@ -257,7 +271,8 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           sessionUserIdProvider.overrideWithValue(userId),
-          notificationsApiProvider.overrideWithValue(_FakeApi(items: items)),
+          notificationsApiProvider
+              .overrideWithValue(api ?? _FakeApi(items: items)),
         ],
         child: MaterialApp.router(routerConfig: router),
       ));
@@ -315,6 +330,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('notifications-home')), findsNothing);
       expect(find.byType(BackButton), findsOneWidget);
+    });
+
+    testWidgets('an empty inbox can be pulled to refresh', (tester) async {
+      final api = _FakeApi();
+      await pump(tester, const [], api: api);
+      api.items = const [
+        AppNotification(
+            id: 'n7', kind: 'ADMIN', title: 'Fresh', body: 'b', data: {}),
+      ];
+      await tester.fling(find.byKey(const ValueKey('notifications-empty')),
+          const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Fresh'), findsOneWidget);
+    });
+
+    testWidgets('coming back to the app reloads the inbox', (tester) async {
+      final api = _FakeApi();
+      await pump(tester, const [], api: api);
+      final before = api.lists;
+      api.items = const [
+        AppNotification(
+            id: 'n8', kind: 'ADMIN', title: 'While away', body: 'b', data: {}),
+      ];
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(api.lists, greaterThan(before));
+      expect(find.text('While away'), findsOneWidget);
     });
 
     testWidgets('empty inbox explains what will appear', (tester) async {
