@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/firebase_config.dart';
@@ -99,6 +100,11 @@ class PushRegistrar {
 /// instead), so the inbox doesn't stack on itself.
 bool shouldPushForNotification(String currentPath, String route) =>
     currentPath != route;
+
+/// The location of the screen on top, pushed screens included. (The
+/// router's `currentConfiguration.uri` stays on the screen underneath a
+/// push, which let the inbox stack on itself -- found on device.)
+String topLocation(GoRouter router) => router.state.matchedLocation;
 
 final notificationsProvider =
     FutureProvider.autoDispose<List<AppNotification>>((ref) async {

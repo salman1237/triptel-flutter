@@ -332,6 +332,22 @@ void main() {
       expect(find.byType(BackButton), findsOneWidget);
     });
 
+    testWidgets(
+        'the top location is the pushed inbox, so a second tap is not pushed',
+        (tester) async {
+      final router = await pump(tester, const []);
+      router.go('/home');
+      await tester.pumpAndSettle();
+      router.push('/notifications');
+      await tester.pumpAndSettle();
+      expect(topLocation(router), '/notifications');
+      expect(shouldPushForNotification(topLocation(router), '/notifications'),
+          isFalse);
+      router.push('/my-esims/e-3');
+      await tester.pumpAndSettle();
+      expect(topLocation(router), '/my-esims/e-3');
+    });
+
     testWidgets('an empty inbox can be pulled to refresh', (tester) async {
       final api = _FakeApi();
       await pump(tester, const [], api: api);

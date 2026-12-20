@@ -89,8 +89,9 @@ class _PushBridgeState extends ConsumerState<PushBridge> {
     ref.invalidate(notificationsProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!fromLaunch) {
-        final current = appRouter.routerDelegate.currentConfiguration.uri.path;
-        if (shouldPushForNotification(current, route)) appRouter.push(route);
+        if (shouldPushForNotification(topLocation(appRouter), route)) {
+          appRouter.push(route);
+        }
         return;
       }
       appRouter.go('/home');
