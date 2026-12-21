@@ -22,6 +22,8 @@ class _FakeMessaging implements PushMessaging {
 
   final bool available;
   String? token = 'tok-1';
+  @override
+  bool Function(Map<String, String> data)? showWhileOpen;
   int permissionRequests = 0;
   int deletes = 0;
   final refresh = StreamController<String>.broadcast();
@@ -98,6 +100,14 @@ void main() {
       expect(routeForPushData({}), '/notifications');
       expect(routeForPushData({'type': 'esim'}), '/notifications');
       expect(routeForPushData({'type': 'promo'}), '/notifications');
+      // FR-N04: the customer's own events.
+      expect(routeForPushData({'type': 'support', 'ticket_id': 't-9'}),
+          '/support/t-9');
+      expect(routeForPushData({'type': 'support'}), '/notifications');
+      expect(
+          routeForPushData({'type': 'wallet', 'order_no': 'ORD-1'}), '/wallet');
+      expect(routeForPushData({'type': 'withdrawal', 'withdrawal_id': 'w'}),
+          '/wallet/withdraw/history');
     });
     test('a tap for the screen already on top does not stack a second copy',
         () {

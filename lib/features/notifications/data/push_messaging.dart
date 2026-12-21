@@ -42,6 +42,11 @@ abstract class PushMessaging {
   /// Fires when a push arrives while the app is open, so an inbox on screen
   /// can reload instead of showing a stale list.
   Stream<void> get onReceived;
+
+  /// Decides whether a push arriving while the app is open is shown as a
+  /// banner. Set by the bridge: one for the screen already on display (the
+  /// support chat it's replying in) would just be noise.
+  bool Function(Map<String, String> data)? showWhileOpen;
 }
 
 /// Android channel for every Triptel push; must match the backend's
@@ -57,6 +62,9 @@ class FirebasePushMessaging implements PushMessaging {
   final _opened = StreamController<Map<String, String>>.broadcast();
   final _received = StreamController<void>.broadcast();
   bool _ready = false;
+
+  @override
+  bool Function(Map<String, String> data)? showWhileOpen;
 
   static Map<String, String> _strings(Map<String, dynamic> data) =>
       {for (final e in data.entries) e.key: '${e.value}'};
@@ -97,6 +105,7 @@ class FirebasePushMessaging implements PushMessaging {
         _received.add(null);
         final n = message.notification;
         if (n == null) return;
+        if (!(showWhileOpen?.call(_strings(message.data)) ?? true)) return;
         _local.show(
           message.hashCode,
           n.title,

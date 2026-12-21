@@ -53,6 +53,10 @@ class _PushBridgeState extends ConsumerState<PushBridge> {
     if (!mounted || !await registrar.start() || !mounted) return;
     _registrar = registrar;
     _opened = messaging.onOpened.listen(_open);
+    // No banner for a push about the screen already open (a reply in the
+    // chat being read).
+    messaging.showWhileOpen =
+        (data) => topLocation(appRouter) != routeForPushData(data);
     _received = messaging.onReceived
         .listen((_) => ref.invalidate(notificationsProvider));
     _pendingLaunch = await messaging.initialOpened();

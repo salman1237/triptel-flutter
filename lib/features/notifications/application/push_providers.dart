@@ -8,15 +8,23 @@ import '../../auth/application/auth_providers.dart';
 import '../data/notifications_api.dart';
 import '../data/push_messaging.dart';
 
-/// FR-G18: where a tapped notification goes. Package alerts carry
-/// `{"type": "esim", "esim_id": ...}` (backend push_svc); anything else
-/// opens the inbox.
+/// FR-G18/N04: where a tapped notification goes, from its `type` (backend
+/// push_svc / push_events): an eSIM opens that eSIM, a support reply its
+/// chat, wallet credit/refunds the wallet, a withdrawal decision the
+/// withdrawal history. Anything else (staff announcements) opens the inbox.
 String routeForPushData(Map<String, String> data) {
-  final esimId = data['esim_id'];
-  if (data['type'] == 'esim' && esimId != null && esimId.isNotEmpty) {
-    return '/my-esims/$esimId';
+  String? id(String key) {
+    final v = data[key];
+    return v == null || v.isEmpty ? null : Uri.encodeComponent(v);
   }
-  return '/notifications';
+
+  return switch (data['type']) {
+    'esim' when id('esim_id') != null => '/my-esims/${id('esim_id')}',
+    'support' when id('ticket_id') != null => '/support/${id('ticket_id')}',
+    'wallet' => '/wallet',
+    'withdrawal' => '/wallet/withdraw/history',
+    _ => '/notifications',
+  };
 }
 
 final pushMessagingProvider = Provider<PushMessaging>(

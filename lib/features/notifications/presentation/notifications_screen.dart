@@ -125,6 +125,15 @@ class _NotificationRow extends StatelessWidget {
     final (icon, accent) = switch (n.kind) {
       'EXPIRY' => (Icons.schedule_rounded, AppColors.warning),
       'LOW_DATA' => (Icons.data_usage_rounded, AppColors.danger),
+      'SUPPORT_REPLY' => (Icons.support_agent_rounded, AppColors.sky),
+      'ESIM_READY' => (Icons.sim_card_rounded, AppColors.success),
+      'ESIM_TOPUP' => (Icons.add_chart_rounded, AppColors.primary),
+      'ORDER_REFUNDED' => (Icons.replay_rounded, AppColors.warning),
+      'WALLET_CREDIT' => (
+          Icons.account_balance_wallet_outlined,
+          AppColors.success
+        ),
+      'WITHDRAWAL' => (Icons.payments_outlined, AppColors.primary),
       _ => (Icons.campaign_outlined, AppColors.primary),
     };
     final route = routeForPushData(n.data);
