@@ -969,8 +969,6 @@ class _TopupOptionRow extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 14, 14),
               child: Row(
                 children: [
-                  const TintedIcon(icon: Icons.add_chart_rounded, size: 40),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
