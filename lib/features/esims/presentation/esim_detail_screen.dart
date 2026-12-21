@@ -25,6 +25,7 @@ import '../../wallet/application/wallet_balance.dart';
 import '../../wallet/application/wallet_providers.dart';
 import '../../wallet/data/models/wallet.dart';
 import '../../catalog/application/catalog_providers.dart';
+import '../../catalog/application/plan_shape.dart' show fixedSizeLabel;
 import '../../catalog/data/models/country.dart';
 import '../application/esim_card_shape.dart';
 import '../application/esim_history_shape.dart';
@@ -91,15 +92,21 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
     super.dispose();
   }
 
-  void _scheduleCooldownRefresh() {
+  /// Whole seconds left before Refresh is allowed again; a one-second
+  /// timer counts it down so the "wait Ns" label ticks.
+  int _cooldownSeconds = 0;
+
+  void _startCooldown() {
     _cooldownTimer?.cancel();
     final remaining =
         refreshCooldownRemaining(_lastRefreshedAt, DateTime.now());
-    if (remaining > Duration.zero) {
-      _cooldownTimer = Timer(remaining, () {
-        if (mounted) setState(() {});
-      });
-    }
+    _cooldownSeconds = (remaining.inMilliseconds / 1000).ceil();
+    if (_cooldownSeconds <= 0) return;
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _cooldownSeconds--);
+      if (_cooldownSeconds <= 0) t.cancel();
+    });
   }
 
   Future<void> _onRefresh() async {
@@ -112,7 +119,7 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
         _override = fresh;
         _lastRefreshedAt = DateTime.now();
       });
-      _scheduleCooldownRefresh();
+      setState(_startCooldown);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -294,7 +301,6 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
         ref.watch(topupOptionsProvider(widget.esimId)).valueOrNull ??
             const <TopupOption>[];
     final shareUrl = statusAsync.valueOrNull?.shareUrl;
-    final loaded = statusAsync.valueOrNull;
     final countries =
         ref.watch(allCountriesProvider).valueOrNull ?? const <Country>[];
 
@@ -305,58 +311,12 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
         scrolledUnderElevation: 0,
         centerTitle: true,
         title: Text('eSIM Details', style: AppTypography.headline()),
-        actions: [
-          PopupMenuButton<String>(
-            key: const ValueKey('esim-overflow-menu'),
-            tooltip: 'More',
-            icon: const Icon(Icons.more_vert),
-            onSelected: (id) {
-              switch (id) {
-                case 'receipt':
-                  context.push('/my-esims/${widget.esimId}/print');
-                case 'share':
-                  if (shareUrl != null) _shareTrackingLink(shareUrl);
-                case 'report':
-                  if (loaded != null) _onReportProblem(_override ?? loaded);
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                key: ValueKey('esim-view-receipt'),
-                value: 'receipt',
-                child: ListTile(
-                  leading: Icon(Icons.receipt_long),
-                  title: Text('View receipt'),
-                ),
-              ),
-              if (shareUrl != null)
-                const PopupMenuItem(
-                  key: ValueKey('esim-share-tracking-link'),
-                  value: 'share',
-                  child: ListTile(
-                    leading: Icon(Icons.share),
-                    title: Text('Share tracking link'),
-                  ),
-                ),
-              if (loaded != null)
-                const PopupMenuItem(
-                  key: ValueKey('esim-report-problem-button'),
-                  value: 'report',
-                  child: ListTile(
-                    leading: Icon(Icons.report_problem_outlined),
-                    title: Text('Report a problem'),
-                  ),
-                ),
-            ],
-          ),
-        ],
       ),
       body: switch (statusAsync) {
         AsyncData(:final value) => _Body(
             status: _override ?? value,
             refreshing: _refreshing,
-            cooldownRemaining:
-                refreshCooldownRemaining(_lastRefreshedAt, DateTime.now()),
+            cooldownRemaining: Duration(seconds: _cooldownSeconds),
             onRefresh: _onRefresh,
             verdict: verdictAsync.valueOrNull ??
                 const EsimVerdict(
@@ -373,6 +333,11 @@ class _EsimDetailScreenState extends ConsumerState<EsimDetailScreen> {
             topupKey: _topupKey,
             onViewInstall: () => _scrollTo(_installKey),
             onRefill: () => _scrollTo(_topupKey),
+            onViewReceipt: () =>
+                context.push('/my-esims/${widget.esimId}/print'),
+            onShareTracking:
+                shareUrl == null ? null : () => _shareTrackingLink(shareUrl),
+            onReportProblem: () => _onReportProblem(_override ?? value),
           ),
         AsyncError() => Center(
             child: ErrorState(
@@ -401,6 +366,9 @@ class _Body extends StatelessWidget {
     required this.onTopupOptionTap,
     required this.installKey,
     required this.topupKey,
+    required this.onViewReceipt,
+    required this.onShareTracking,
+    required this.onReportProblem,
     required this.onViewInstall,
     required this.onRefill,
     this.country,
@@ -419,6 +387,9 @@ class _Body extends StatelessWidget {
   final ValueChanged<TopupOption> onTopupOptionTap;
   final Key installKey;
   final Key topupKey;
+  final VoidCallback onViewReceipt;
+  final VoidCallback? onShareTracking;
+  final VoidCallback onReportProblem;
   final VoidCallback onViewInstall;
   final VoidCallback onRefill;
   final Country? country;
@@ -532,7 +503,7 @@ class _Body extends StatelessWidget {
                     label: refreshing
                         ? 'Refreshing...'
                         : cooldownRemaining > Duration.zero
-                            ? 'Refresh (wait ${cooldownRemaining.inSeconds + 1}s)'
+                            ? 'Refresh (wait ${cooldownRemaining.inSeconds}s)'
                             : 'Refresh',
                     variant: PillButtonVariant.text,
                     fullWidth: false,
@@ -569,6 +540,12 @@ class _Body extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 12),
+          _QuickActions(
+            onViewReceipt: onViewReceipt,
+            onShareTracking: onShareTracking,
+            onReportProblem: onReportProblem,
           ),
           const SizedBox(height: 20),
           if (lifecycleMessage == null)
@@ -655,15 +632,25 @@ class _Body extends StatelessWidget {
             KeyedSubtree(key: topupKey, child: const SizedBox.shrink()),
             Align(
               alignment: Alignment.centerLeft,
-              child: Text('Top up', style: AppTypography.headline()),
+              child: Text('Top up data', style: AppTypography.headline()),
             ),
-            const SizedBox(height: 8),
-            for (final option in topupOptions)
+            const SizedBox(height: 4),
+            Text(
+              'Add more data to this eSIM. It goes on the eSIM you already '
+              'installed -- no new QR code, no reinstall.',
+              key: const ValueKey('topup-explainer'),
+              style: AppTypography.caption(color: AppColors.inkMuted),
+            ),
+            const SizedBox(height: 12),
+            for (final (i, option)
+                in sortedTopupOptions(topupOptions).indexed) ...[
+              if (i > 0) const SizedBox(height: 10),
               _TopupOptionRow(
                 key: ValueKey('topup-option-${option.packageCode}'),
                 option: option,
                 onTap: () => onTopupOptionTap(option),
               ),
+            ],
           ],
           if (hasHistorySection(status.history, status.dailyBreakdown)) ...[
             const SizedBox(height: 32),
@@ -831,6 +818,116 @@ class _CopyRow extends StatelessWidget {
   }
 }
 
+/// The cheapest first, so the list reads like the plans screen; ties keep
+/// the supplier's order.
+List<TopupOption> sortedTopupOptions(List<TopupOption> options) {
+  final indexed = options.indexed.toList()
+    ..sort((a, b) {
+      final byPrice =
+          a.$2.retailPrice.eurCents.compareTo(b.$2.retailPrice.eurCents);
+      return byPrice != 0 ? byPrice : a.$1.compareTo(b.$1);
+    });
+  return [for (final e in indexed) e.$2];
+}
+
+/// "5 GB", "500 MB": the top-up's data, in the plans screen's words.
+String topupDataLabel(TopupOption option) =>
+    fixedSizeLabel(option.dataAmountGb);
+
+/// The receipt / share / report actions as labelled icons, always visible
+/// (they used to hide behind the app bar's three-dot menu).
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({
+    required this.onViewReceipt,
+    required this.onShareTracking,
+    required this.onReportProblem,
+  });
+
+  final VoidCallback onViewReceipt;
+  final VoidCallback? onShareTracking;
+  final VoidCallback onReportProblem;
+
+  @override
+  Widget build(BuildContext context) {
+    return _DetailCard(
+      key: const ValueKey('esim-quick-actions'),
+      child: Row(
+        children: [
+          Expanded(
+            child: _QuickAction(
+              key: const ValueKey('esim-view-receipt'),
+              icon: Icons.receipt_long_outlined,
+              label: 'Receipt',
+              onTap: onViewReceipt,
+            ),
+          ),
+          if (onShareTracking != null)
+            Expanded(
+              child: _QuickAction(
+                key: const ValueKey('esim-share-tracking-link'),
+                icon: Icons.share_outlined,
+                accent: AppColors.sky,
+                label: 'Share',
+                onTap: onShareTracking!,
+              ),
+            ),
+          Expanded(
+            child: _QuickAction(
+              key: const ValueKey('esim-report-problem-button'),
+              icon: Icons.report_problem_outlined,
+              accent: AppColors.danger,
+              label: 'Report',
+              onTap: onReportProblem,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.accent = AppColors.primary,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TintedIcon(icon: icon, accent: accent, size: 44),
+                const SizedBox(height: 6),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption(color: AppColors.ink)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// A top-up as a plan card, like the plans screen: "5 GB · 30 days" big,
+/// the price in brand purple with its per-GB hint, and a "Top up" chip.
 class _TopupOptionRow extends StatelessWidget {
   const _TopupOptionRow({super.key, required this.option, required this.onTap});
 
@@ -842,31 +939,97 @@ class _TopupOptionRow extends StatelessWidget {
     return Consumer(builder: (context, ref, _) {
       final rateAsync = ref.watch(selectedCurrencyRateProvider);
       final currencyAsync = ref.watch(currencyPreferenceProvider);
-      final priceText = switch ((rateAsync, currencyAsync)) {
-        (AsyncData(value: final rate), AsyncData(value: final code)) =>
-          formatMoney(option.retailPrice, currencyCode: code, rateToBase: rate),
-        _ => '',
-      };
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(option.title, style: AppTypography.body()),
-                    Text(dayCountLabel(option.validityDays),
-                        style:
-                            AppTypography.caption(color: AppColors.inkMuted)),
-                  ],
-                ),
+      String money(Money m) => switch ((rateAsync, currencyAsync)) {
+            (AsyncData(value: final rate), AsyncData(value: final code)) =>
+              formatMoney(m, currencyCode: code, rateToBase: rate),
+            _ => '',
+          };
+      final priceText = money(option.retailPrice);
+      final perGb = option.dataAmountGb > 1
+          ? money(Money(
+              (option.retailPrice.eurCents / option.dataAmountGb).round()))
+          : '';
+      final radius = BorderRadius.circular(AppRadius.card);
+      final data = topupDataLabel(option);
+      final days = dayCountLabel(option.validityDays);
+      return Semantics(
+        button: true,
+        label: 'Top up $data for $days, $priceText',
+        excludeSemantics: true,
+        child: Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: const BorderSide(color: AppColors.line),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 14, 14),
+              child: Row(
+                children: [
+                  const TintedIcon(icon: Icons.add_chart_rounded, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(TextSpan(children: [
+                          TextSpan(text: data, style: AppTypography.headline()),
+                          TextSpan(
+                              text:
+                                  '  ·\u00A0${days.replaceAll(' ', '\u00A0')}',
+                              style: AppTypography.body(
+                                  color: AppColors.inkMuted)),
+                        ])),
+                        Text(option.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(
+                                color: AppColors.inkMuted)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 120),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(priceText,
+                              maxLines: 1,
+                              style: AppTypography.headline(
+                                  color: AppColors.primary)),
+                        ),
+                        if (perGb.isNotEmpty)
+                          Text('$perGb/GB',
+                              maxLines: 1,
+                              style: AppTypography.caption(
+                                  color: AppColors.inkMuted)),
+                        const SizedBox(height: 4),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: AppColors.lilac100,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 3),
+                            child: Text('Top up',
+                                style: AppTypography.caption(
+                                    color: AppColors.primary)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              Text(priceText, style: AppTypography.body()),
-            ],
+            ),
           ),
         ),
       );

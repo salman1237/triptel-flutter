@@ -9,6 +9,7 @@ import 'package:triptel/features/auth/data/google_auth_service.dart';
 import 'package:triptel/features/auth/data/models/auth_token.dart';
 import 'package:triptel/features/auth/data/models/current_user.dart';
 import 'package:triptel/features/auth/presentation/login_screen.dart';
+import 'package:triptel/features/auth/presentation/register_screen.dart';
 import 'package:triptel/features/bootstrap/application/bootstrap_providers.dart';
 import 'package:triptel/features/bootstrap/data/models/bootstrap_data.dart';
 import 'package:triptel/features/bootstrap/data/models/public_settings.dart';
@@ -79,11 +80,16 @@ BootstrapData _bootstrap({String? googleClientId}) => BootstrapData(
     );
 
 Widget _testApp(
-    {required BootstrapData bootstrap, GoogleAuthService? googleAuthService}) {
+    {required BootstrapData bootstrap,
+    GoogleAuthService? googleAuthService,
+    String initialLocation = '/login'}) {
   final router = GoRouter(
-    initialLocation: '/login',
+    initialLocation: initialLocation,
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+          path: '/register',
+          builder: (context, state) => const RegisterScreen()),
       GoRoute(
           path: '/home',
           builder: (context, state) => const Text('home-placeholder')),
@@ -151,5 +157,38 @@ void main() {
 
     expect(find.text('home-placeholder'), findsNothing);
     expect(find.byKey(const ValueKey('login-google')), findsOneWidget);
+  });
+
+  group('Create account: Sign up with Google', () {
+    testWidgets('shows "Sign up with Google" and signs up on success',
+        (tester) async {
+      await tester.pumpWidget(_testApp(
+        bootstrap: _bootstrap(googleClientId: 'web-client-id'),
+        googleAuthService: _FakeGoogleAuthService(),
+        initialLocation: '/register',
+      ));
+      await tester.pumpAndSettle();
+
+      final button = find.byKey(const ValueKey('register-google'));
+      expect(button, findsOneWidget);
+      expect(find.text('Sign up with Google'), findsOneWidget);
+
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('home-placeholder'), findsOneWidget);
+    });
+
+    testWidgets('hidden when no google_client_id is configured',
+        (tester) async {
+      await tester.pumpWidget(_testApp(
+        bootstrap: _bootstrap(googleClientId: null),
+        initialLocation: '/register',
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('register-google')), findsNothing);
+    });
   });
 }

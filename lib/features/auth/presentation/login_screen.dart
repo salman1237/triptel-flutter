@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../bootstrap/application/bootstrap_providers.dart';
 import '../application/auth_providers.dart';
 import '../application/post_auth_navigation.dart';
 import 'auth_widgets.dart';
+import 'google_auth_button.dart';
 
 /// FR-102: email-or-username + password. `must_change_password` is
 /// persisted by `AuthNotifier.login()` (API.md §2 — only `Token` responses
@@ -28,7 +27,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   String? _error;
   bool _submitting = false;
-  bool _googleSubmitting = false;
   bool _obscurePassword = true;
 
   @override
@@ -36,43 +34,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _emailOrUsernameController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  Future<void> _signInWithGoogle() async {
-    final bootstrap = ref.read(bootstrapProvider).valueOrNull;
-    final serverClientId = bootstrap?.settings.googleClientId;
-    if (serverClientId == null) {
-      setState(() => _error = 'Google sign-in is not configured yet.');
-      return;
-    }
-
-    setState(() {
-      _googleSubmitting = true;
-      _error = null;
-    });
-
-    try {
-      final idToken = await ref
-          .read(googleAuthServiceProvider)
-          .signIn(serverClientId: serverClientId);
-      if (idToken == null) return; // user cancelled
-      await ref
-          .read(authNotifierProvider.notifier)
-          .loginWithGoogle(credential: idToken);
-      if (mounted) {
-        await navigateAfterAuth(
-            context, ref, ref.read(authNotifierProvider).value!);
-      }
-    } on GoogleSignInException catch (e) {
-      if (mounted) {
-        setState(
-            () => _error = 'Google sign-in failed: ${e.description ?? e.code}');
-      }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _googleSubmitting = false);
-    }
   }
 
   Future<void> _submit() async {
@@ -105,9 +66,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasGoogleClientId =
-        ref.watch(bootstrapProvider).valueOrNull?.settings.googleClientId !=
-            null;
+    final hasGoogleClientId = googleSignInAvailable(ref);
 
     return AuthLayout(
       key: const ValueKey('login-screen'),
@@ -174,12 +133,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 16),
           const AuthOrDivider(),
           const SizedBox(height: 16),
-          PillButton(
+          GoogleAuthButton(
             key: const ValueKey('login-google'),
-            label: _googleSubmitting ? 'Signing in…' : 'Continue with Google',
-            variant: PillButtonVariant.secondary,
-            leading: const GoogleLogo(),
-            onPressed: _googleSubmitting ? null : _signInWithGoogle,
+            label: 'Continue with Google',
+            onError: (e) => setState(() => _error = e),
           ),
         ],
       ],

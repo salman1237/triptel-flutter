@@ -14,6 +14,7 @@ import '../application/auth_providers.dart';
 import '../application/post_auth_navigation.dart';
 import '../application/register_validation.dart';
 import 'auth_widgets.dart';
+import 'google_auth_button.dart';
 
 /// FR-101/FR-803: email/username/password (+ optional phone/full name/
 /// referral code, pre-filled from a `?ref=` link via FR-007, live-
@@ -36,6 +37,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _referralController = TextEditingController();
 
   String? _error;
+  // Shown under the Google button, which sits above the long form.
+  String? _googleError;
   bool _submitting = false;
   bool _prefilledReferral = false;
   bool _obscurePassword = true;
@@ -153,6 +156,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       children: [
         Text('Create your account', style: AppTypography.title()),
         const SizedBox(height: 20),
+        // Quickest way in: one tap, no password to make up.
+        if (googleSignInAvailable(ref)) ...[
+          GoogleAuthButton(
+            key: const ValueKey('register-google'),
+            label: 'Sign up with Google',
+            onError: (e) => setState(() => _googleError = e),
+          ),
+          if (_googleError != null) ...[
+            const SizedBox(height: 8),
+            Text(_googleError!,
+                key: const ValueKey('register-google-error'),
+                style: AppTypography.caption(color: AppColors.danger)),
+          ],
+          const SizedBox(height: 16),
+          const AuthOrDivider(),
+          const SizedBox(height: 16),
+        ],
         TextField(
           key: const ValueKey('register-email'),
           controller: _emailController,

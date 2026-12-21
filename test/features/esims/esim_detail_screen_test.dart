@@ -364,6 +364,21 @@ void main() {
     final button = tester
         .widget<PillButton>(find.byKey(const ValueKey('esim-refresh-button')));
     expect(button.onPressed, isNull);
+
+    // The cooldown label counts down every second, then re-enables.
+    expect(find.text('Refresh (wait 30s)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Refresh (wait 25s)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('Refresh (wait 15s)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 16));
+    expect(find.text('Refresh'), findsOneWidget);
+    expect(
+        tester
+            .widget<PillButton>(
+                find.byKey(const ValueKey('esim-refresh-button')))
+            .onPressed,
+        isNotNull);
   });
 
   testWidgets('a refresh error shows the real server message, never crashes',
@@ -699,7 +714,7 @@ void main() {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
 
-      expect(find.text('Top up'), findsNothing);
+      expect(find.text('Top up data'), findsNothing);
     });
 
     testWidgets(
@@ -726,13 +741,19 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Top up'), findsOneWidget);
+      expect(find.text('Top up data'), findsOneWidget);
       expect(find.text('Japan 1GB 7Days'), findsOneWidget);
-      expect(find.text('7 days'), findsOneWidget);
+      expect(find.textContaining('1 GB', findRichText: true), findsOneWidget);
+      expect(find.textContaining('7\u00A0days', findRichText: true),
+          findsOneWidget);
       expect(find.text('€2.10'), findsOneWidget);
       expect(find.text('Japan 3GB 15Days'), findsOneWidget);
-      expect(find.text('15 days'), findsOneWidget);
+      expect(find.textContaining('15\u00A0days', findRichText: true),
+          findsOneWidget);
       expect(find.text('€5.10'), findsOneWidget);
+      expect(find.byKey(const ValueKey('topup-explainer')), findsOneWidget);
+      // Each option is a plan card: "1 GB · 7 days" and a "Top up" chip.
+      expect(find.text('Top up'), findsNWidgets(2));
     });
 
     testWidgets(
@@ -754,7 +775,7 @@ void main() {
 
       expect(
           find.byKey(const ValueKey('esim-lifecycle-banner')), findsOneWidget);
-      expect(find.text('Top up'), findsNothing);
+      expect(find.text('Top up data'), findsNothing);
     });
 
     testWidgets(
@@ -766,7 +787,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Top up'), findsNothing);
+      expect(find.text('Top up data'), findsNothing);
       expect(find.text('Japan 100MB 7Days'), findsOneWidget);
     });
   });
@@ -1023,14 +1044,43 @@ void main() {
     });
   });
 
+  testWidgets('top-up cards are listed cheapest first', (tester) async {
+    await tester.pumpWidget(_app(_FakeEsimStatusApi(
+      _status(),
+      topupOptions: const [
+        TopupOption(
+            packageCode: 'BIG',
+            title: 'Japan 10GB 30Days',
+            dataAmountGb: 10.0,
+            validityDays: 30,
+            retailPrice: Money(1500)),
+        TopupOption(
+            packageCode: 'SMALL',
+            title: 'Japan 1GB 7Days',
+            dataAmountGb: 1.0,
+            validityDays: 7,
+            retailPrice: Money(210)),
+      ],
+    )));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('topup-option-BIG')));
+    await tester.pumpAndSettle();
+
+    final small =
+        tester.getTopLeft(find.byKey(const ValueKey('topup-option-SMALL')));
+    final big =
+        tester.getTopLeft(find.byKey(const ValueKey('topup-option-BIG')));
+    expect(small.dy, lessThan(big.dy));
+    // The per-GB hint, like the plans screen.
+    expect(find.text('€1.50/GB'), findsOneWidget);
+  });
+
   group('FR-409: share tracking link and receipt', () {
     testWidgets('no share item when shareUrl is null', (tester) async {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
-      await tester.pumpAndSettle();
 
-      // The menu is open (receipt is there), but share isn't.
+      // The receipt action is always shown; share only with a link.
       expect(find.byKey(const ValueKey('esim-view-receipt')), findsOneWidget);
       expect(
           find.byKey(const ValueKey('esim-share-tracking-link')), findsNothing);
@@ -1047,8 +1097,8 @@ void main() {
       ))));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('esim-share-tracking-link')));
       await tester.tap(find.byKey(const ValueKey('esim-share-tracking-link')));
       await tester.pumpAndSettle();
 
@@ -1061,8 +1111,8 @@ void main() {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
-      await tester.pumpAndSettle();
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('esim-view-receipt')));
       await tester.tap(find.byKey(const ValueKey('esim-view-receipt')));
       await tester.pumpAndSettle();
 
@@ -1077,8 +1127,8 @@ void main() {
       await tester.pumpWidget(_app(_FakeEsimStatusApi(_status())));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('esim-overflow-menu')));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('esim-report-problem-button')));
       await tester
           .tap(find.byKey(const ValueKey('esim-report-problem-button')));
       await tester.pumpAndSettle();
@@ -1103,6 +1153,10 @@ void main() {
       expect(find.byKey(const ValueKey('esim-refill-button')), findsNothing);
 
       final setupGuide = find.byKey(const ValueKey('esim-setup-guide-link'));
+      // The quick actions push the button below the test viewport.
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('esim-view-install-button')));
+      await tester.pumpAndSettle();
       final before = tester.getTopLeft(setupGuide).dy;
       await tester.tap(find.byKey(const ValueKey('esim-view-install-button')));
       await tester.pumpAndSettle();
@@ -1126,6 +1180,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final option = find.byKey(const ValueKey('topup-option-TOPUP_JC063'));
+      // The quick actions push the button below the test viewport.
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('esim-refill-button')));
+      await tester.pumpAndSettle();
       final before = tester.getTopLeft(option).dy;
       await tester.tap(find.byKey(const ValueKey('esim-refill-button')));
       await tester.pumpAndSettle();
