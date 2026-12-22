@@ -55,12 +55,12 @@
                 <data android:scheme="triptel" />
             </intent-filter>
             <!-- FR-007: incoming https://triptel.co/track/<token> and
-                 https://beta.triptel.co/track/<token> links. Best-effort
-                 (no autoVerify): the backend has no /.well-known/assetlinks.json
-                 yet, so Android can't auto-verify app ownership of the domain
-                 and will offer a disambiguation chooser rather than opening
-                 this app directly. See claude-progress.md "Blocked on backend" #7. -->
-            <intent-filter>
+                 https://beta.triptel.co/track/<token> links, verified App
+                 Links: both domains serve /.well-known/assetlinks.json
+                 (esim-marketplace frontend/public) listing the Play
+                 app-signing key and the upload key, so Android opens these
+                 in the app directly instead of offering a chooser. -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
